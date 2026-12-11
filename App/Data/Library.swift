@@ -37,3 +37,23 @@ final class Library {
         }
     }
 
+    private var saved: Saved
+    private let file: URL
+    private var canSave = true
+
+    init(folder: URL = .applicationSupportDirectory) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        file = folder.appending(path: "library.json")
+        if let data = try? Data(contentsOf: file) {
+            if let old = try? JSONDecoder().decode(Saved.self, from: data) {
+                saved = old
+                return
+            }
+            // Never overwrite a file that can't be read; keep it aside.
+            try? FileManager.default.moveItem(at: file, to: folder.appending(path: "library-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
+        }
+        // There, but not readable right now (a phone just restarted and still locked): leave it alone.
+        canSave = !FileManager.default.fileExists(atPath: file.path())
+        saved = Saved()
+    }
+
