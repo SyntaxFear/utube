@@ -21,3 +21,19 @@ final class Account {
     private var subscribed: [String: Tap<Bool>] = [:]
     private var kept: [String: Tap<Bool>] = [:]
     private var put: [String: Tap<Bool>] = [:]
+    private struct Tap<Value: Equatable> {
+        var value: Value
+        /// What YouTube has for sure. Shown again when it refuses the change.
+        var settled: Value
+        var pending = 0
+        var at = Date()
+        var isRecent: Bool { pending > 0 || Date().timeIntervalSince(at) < 60 }
+    }
+    @ObservationIgnored private(set) var hasChecked = false
+    @ObservationIgnored private var lastChange: Task<Void, Never>?
+    @ObservationIgnored private let send: (YouTube.Change) async throws -> Void
+    @ObservationIgnored private let store: WKWebsiteDataStore
+    static let site = "https://m.youtube.com"
+    /// What YouTube remembers about a phone without an account. Signing out leaves it alone.
+    private static let anonymous: Set = ["VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA", "PREF", "SOCS", "YSC"]
+
