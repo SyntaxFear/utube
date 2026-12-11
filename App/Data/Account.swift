@@ -113,3 +113,36 @@ final class Account {
         })
     }
 
+    func isIn(_ video: String, _ option: SaveOption) -> Bool { put[video + option.id]?.value ?? option.isIn }
+    func put(_ video: String, in playlist: String, _ on: Bool, refused: @escaping () -> Void = {}) {
+        change(.put(video: video, playlist: playlist, on), \.put, video + playlist, from: !on, to: on, refused: refused)
+    }
+    /// The list was just loaded, so it knows better than older taps.
+    func freshOptions() { put = put.filter { $0.value.isRecent } }
+
+    /// One after another, so tapping twice quickly ends the way you left it.
+    private func change<Value>(_ change: YouTube.Change, _ taps: ReferenceWritableKeyPath<Account, [String: Tap<Value>]>, _ id: String,
+                               from now: Value, to value: Value, show: @escaping (Value) -> Void = { _ in },
+                               done: @escaping () -> Void = {}, refused: @escaping () -> Void = {}) {
+        let before = self[keyPath: taps][id]
+        let isWaiting = (before?.pending ?? 0) > 0
+        self[keyPath: taps][id] = Tap(value: value, settled: isWaiting ? before!.settled : now, pending: (before?.pending ?? 0) + 1)
+        show(value)
+        let turn = switches
+        lastChange = Task { [lastChange] in
+            await lastChange?.value
+            var problem: Error?
+            do { try await send(change) } catch { problem = error }
+            Timings.note("account: \(change.question.what) \(problem.map { "failed, " + (($0 as? YouTube.Problem).map { "\($0)" } ?? "internet") } ?? "done")")
+            // Signed out in the meantime: none of this belongs here any more.
+            guard turn == switches, var tap = self[keyPath: taps][id] else { return }
+            tap.pending -= 1
+            tap.at = Date()
+            if problem == nil { tap.settled = value } else if tap.pending == 0 && tap.value != tap.settled { tap.value = tap.settled; show(tap.settled) }
+            self[keyPath: taps][id] = tap
+            if let problem { self.problem = plainWords(problem); refused() } else { done() }
+        }
+    }
+    /// For the tests.
+    func changesDone() async { await lastChange?.value }
+
