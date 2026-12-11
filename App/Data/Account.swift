@@ -187,3 +187,11 @@ final class Account {
                 "Cookie": cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")]
     }
 
+    /// Signing in happens on Google's pages, which end on YouTube. Nothing else opens there.
+    static func isSignInPage(_ url: URL) -> Bool {
+        if url.scheme == "about" { return true }
+        guard url.scheme == "https", let host = url.host()?.lowercased() else { return false }
+        return ["google.com", "youtube.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+            || host.wholeMatch(of: /accounts\.google\.(com?\.)?[a-z]{2}/) != nil
+    }
+}
