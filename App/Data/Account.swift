@@ -165,3 +165,25 @@ final class Account {
         await check()
     }
 
+    private func headers() async -> [String: String] { Self.headers(for: await cookies(), at: Date()) }
+
+    /// Only the cookies a browser would send to YouTube's mobile site.
+    private func cookies() async -> [HTTPCookie] {
+        await store.httpCookieStore.allCookies().filter {
+            [".youtube.com", "m.youtube.com"].contains($0.domain) && $0.path == "/" && ($0.expiresDate ?? .distantFuture) > .now
+        }
+    }
+
+    private static func key(in cookies: [HTTPCookie]) -> String? {
+        (cookies.first { $0.name == "SAPISID" } ?? cookies.first { $0.name == "__Secure-3PAPISID" })?.value
+    }
+
+    /// Written the way YouTube's own site signs its questions.
+    static func headers(for cookies: [HTTPCookie], at date: Date) -> [String: String] {
+        guard let key = key(in: cookies) else { return [:] }
+        let seconds = Int(date.timeIntervalSince1970)
+        let proof = Insecure.SHA1.hash(data: Data("\(seconds) \(key) \(site)".utf8)).map { String(format: "%02x", $0) }.joined()
+        return ["Authorization": "SAPISIDHASH \(seconds)_\(proof)", "Origin": site, "X-Origin": site, "X-Goog-AuthUser": "0",
+                "Cookie": cookies.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")]
+    }
+
