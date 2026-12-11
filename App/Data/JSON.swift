@@ -39,3 +39,18 @@ struct JSON {
         return JSON(nil)
     }
 
+    /// Every value stored under this name, in page order.
+    func all(_ name: String) -> [JSON] {
+        if let dict = raw as? [String: Any] {
+            return dict.keys.sorted().flatMap { $0 == name ? [JSON(dict[$0])] : JSON(dict[$0]).all(name) }
+        }
+        return (raw as? [Any] ?? []).flatMap { JSON($0).all(name) }
+    }
+
+    /// The biggest picture in a list of sizes, up to about the width of a phone.
+    var picture: URL? {
+        let list = self["thumbnails"].exists ? self["thumbnails"] : self["sources"]
+        guard let address = list.array.last?["url"].string else { return nil }
+        return URL(string: address.hasPrefix("//") ? "https:" + address : address)
+    }
+}
