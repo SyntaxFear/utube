@@ -16,3 +16,26 @@ struct JSON {
     var int: Int? { raw as? Int }
     var array: [JSON] { (raw as? [Any] ?? []).map(JSON.init) }
 
+    /// YouTube writes text in several ways; this understands all of them.
+    var text: String {
+        string ?? self["content"].string ?? self["simpleText"].string
+            ?? self["runs"].array.compactMap { $0["text"].string }.joined()
+    }
+
+    /// The first value stored under this name, at any depth.
+    func first(_ name: String) -> JSON {
+        if let dict = raw as? [String: Any] {
+            if let hit = dict[name] { return JSON(hit) }
+            for key in dict.keys.sorted() {
+                let hit = JSON(dict[key]).first(name)
+                if hit.exists { return hit }
+            }
+        } else if let list = raw as? [Any] {
+            for value in list {
+                let hit = JSON(value).first(name)
+                if hit.exists { return hit }
+            }
+        }
+        return JSON(nil)
+    }
+
