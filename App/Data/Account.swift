@@ -58,3 +58,25 @@ final class Account {
         if signedIn { Task { await refresh() } }
     }
 
+    /// Your playlists and channels. What was there before stays when YouTube can't be reached.
+    func refresh() async {
+        guard isSignedIn else { return }
+        #if DEBUG
+        if TestSupport.pretendsAccount { return }
+        #endif
+        await lastChange?.value
+        let turn = switches
+        async let newPlaylists = YouTube.myPlaylists()
+        async let newChannels = YouTube.myChannels()
+        var problem: String?
+        do {
+            let list = try await newPlaylists
+            if turn == switches { playlists = update(\.kept, with: list, old: playlists) }
+        } catch { problem = plainWords(error) }
+        do {
+            let list = try await newChannels
+            if turn == switches { channels = update(\.subscribed, with: list, old: channels) }
+        } catch { problem = plainWords(error) }
+        if turn == switches { listsProblem = problem }
+    }
+
