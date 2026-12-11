@@ -57,3 +57,18 @@ final class Library {
         saved = Saved()
     }
 
+    var following: [Channel] { saved.following }
+    var watched: [Watched] { saved.watched }
+    var searches: [String] { saved.searches }
+
+    func follows(_ channel: Channel) -> Bool { saved.following.contains(channel) }
+
+    func toggleFollow(_ channel: Channel) {
+        if follows(channel) {
+            saved.following.removeAll { $0 == channel }
+        } else {
+            saved.following.insert(channel, at: 0)
+        }
+        save()
+    }
+
