@@ -80,3 +80,20 @@ final class Account {
         if turn == switches { listsProblem = problem }
     }
 
+    /// YouTube's lists follow a change with some delay, so what you tapped in the last minute counts more.
+    /// After that the list knows best.
+    private func update<Item: Identifiable>(_ taps: ReferenceWritableKeyPath<Account, [String: Tap<Bool>]>, with list: [Item], old: [Item]) -> [Item]
+    where Item.ID == String {
+        for (id, tap) in self[keyPath: taps] where !tap.isRecent { self[keyPath: taps][id]?.value = list.contains { $0.id == id } }
+        let tapped = self[keyPath: taps]
+        let missing = old.filter { item in tapped[item.id]?.value == true && !list.contains { $0.id == item.id } }
+        return missing + list.filter { tapped[$0.id]?.value != false }
+    }
+
+    // MARK: Changes. Shown at once, and taken back if YouTube refuses.
+
+    func rating(of video: String, known: Rating) -> Rating { ratings[video]?.value ?? known }
+    func rate(_ video: String, _ rating: Rating, known: Rating, refused: @escaping () -> Void = {}) {
+        change(.rate(video: video, rating), \.ratings, video, from: self.rating(of: video, known: known), to: rating, refused: refused)
+    }
+
