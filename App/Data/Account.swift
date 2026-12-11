@@ -146,3 +146,22 @@ final class Account {
     /// For the tests.
     func changesDone() async { await lastChange?.value }
 
+    #if DEBUG
+    /// Looks signed in, for pictures in the simulator. Nothing is asked or changed.
+    func pretend() {
+        isSignedIn = true
+        playlists = [("Morning", "24 videos"), ("Georgian songs", "61 videos"), ("Work focus", "12 videos")].enumerated()
+            .map { Playlist(id: "PL\($0)", title: $1.0, channel: "Private", count: $1.1, picture: URL(string: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")) }
+        channels = [Channel(id: "UCuAXFkgsw1L7xaCfnd5JJOw", name: "Rick Astley")]
+    }
+    #endif
+
+    func signOut() async {
+        for cookie in await store.httpCookieStore.allCookies() {
+            let isGoogle = cookie.domain.contains("google.")
+            let isYouTube = cookie.domain.hasSuffix("youtube.com") && !Self.anonymous.contains(cookie.name)
+            if isGoogle || isYouTube { await store.httpCookieStore.deleteCookie(cookie) }
+        }
+        await check()
+    }
+
