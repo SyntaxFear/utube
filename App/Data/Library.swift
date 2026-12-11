@@ -107,3 +107,12 @@ final class Library {
         save()
     }
 
+    func forgetSearch(_ words: String) { saved.searches.removeAll { $0 == words }; save() }
+
+    private func save() {
+        guard canSave else { return }
+        do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) } catch {
+            NSLog("QuietTube: could not save: \(error)")
+        }
+    }
+}
