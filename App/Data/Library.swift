@@ -72,3 +72,19 @@ final class Library {
         save()
     }
 
+    func progress(of id: String) -> Double { saved.watched.first { $0.id == id }?.progress ?? 0 }
+
+    /// Where to continue. Songs and other short videos, and ones nearly finished or barely started, begin again.
+    func resumePoint(for id: String) -> Double {
+        guard let old = saved.watched.first(where: { $0.id == id }), old.length > 420, old.seconds > 15, old.progress < 0.95 else { return 0 }
+        return old.seconds
+    }
+
+    func remember(_ video: Video) {
+        let old = saved.watched.first { $0.id == video.id }
+        saved.watched.removeAll { $0.id == video.id }
+        saved.watched.insert(Watched(video: video, seconds: old?.seconds ?? 0, length: old?.length ?? 0, day: Date()), at: 0)
+        saved.watched = Array(saved.watched.prefix(500))
+        save()
+    }
+
