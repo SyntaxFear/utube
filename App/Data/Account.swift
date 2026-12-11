@@ -37,3 +37,24 @@ final class Account {
     /// What YouTube remembers about a phone without an account. Signing out leaves it alone.
     private static let anonymous: Set = ["VISITOR_INFO1_LIVE", "VISITOR_PRIVACY_METADATA", "PREF", "SOCS", "YSC"]
 
+    init(store: WKWebsiteDataStore? = nil, send: @escaping (YouTube.Change) async throws -> Void = YouTube.make) {
+        self.store = store ?? .default()
+        self.send = send
+        // Lists are asked for outside the web page, so they need the same proof of who is asking.
+        YouTube.accountHeaders = { [weak self] in await self?.headers() ?? [:] }
+        Task { await check() }
+    }
+
+    func check() async {
+        #if DEBUG
+        if TestSupport.pretendsAccount { return pretend() }
+        #endif
+        let signedIn = Self.key(in: await cookies()) != nil
+        defer { hasChecked = true }
+        guard signedIn != isSignedIn else { return }
+        isSignedIn = signedIn
+        if hasChecked { switches += 1 }
+        (playlists, channels, ratings, subscribed, kept, put, listsProblem) = ([], [], [:], [:], [:], [:], nil)
+        if signedIn { Task { await refresh() } }
+    }
+
