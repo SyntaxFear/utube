@@ -88,3 +88,22 @@ final class Library {
         save()
     }
 
+    func note(_ id: String, seconds: Double, length: Double) {
+        guard let index = saved.watched.firstIndex(where: { $0.id == id }), length > 0 else { return }
+        saved.watched[index].seconds = seconds
+        saved.watched[index].length = length
+        save()
+    }
+
+    /// Takes a video out that never played. One that did keeps its place in history.
+    func forgetUnplayed(_ id: String) { if progress(of: id) == 0 { forget(id) } }
+    func forget(_ id: String) { saved.watched.removeAll { $0.id == id }; save() }
+    func forgetAllWatched() { saved.watched = []; save() }
+
+    func rememberSearch(_ words: String) {
+        saved.searches.removeAll { $0.caseInsensitiveCompare(words) == .orderedSame }
+        saved.searches.insert(words, at: 0)
+        saved.searches = Array(saved.searches.prefix(20))
+        save()
+    }
+
