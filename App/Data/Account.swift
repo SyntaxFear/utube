@@ -97,3 +97,19 @@ final class Account {
         change(.rate(video: video, rating), \.ratings, video, from: self.rating(of: video, known: known), to: rating, refused: refused)
     }
 
+    func isSubscribed(to channel: Channel, known: Bool = false) -> Bool { subscribed[channel.id]?.value ?? (known || channels.contains(channel)) }
+    func subscribe(to channel: Channel, _ on: Bool, done: @escaping () -> Void = {}) {
+        change(.subscribe(channel: channel.id, on), \.subscribed, channel.id, from: !on, to: on, show: { on in
+            self.channels.removeAll { $0 == channel }
+            if on { self.channels.insert(channel, at: 0) }
+        }, done: done)
+    }
+
+    func keeps(_ playlist: Playlist) -> Bool { kept[playlist.id]?.value ?? playlists.contains { $0.id == playlist.id } }
+    func keep(_ playlist: Playlist, _ on: Bool) {
+        change(.keep(playlist: playlist.id, on), \.kept, playlist.id, from: !on, to: on, show: { on in
+            self.playlists.removeAll { $0.id == playlist.id }
+            if on { self.playlists.insert(playlist, at: 0) }
+        })
+    }
+
