@@ -61,3 +61,25 @@
     setTimeout(check, CHECK_MS);
   }
 
+  document.addEventListener('pause', (event) => {
+    const video = event.target;
+    if (!(video instanceof HTMLMediaElement) || video.ended || askedToPause.has(video)) return;
+    lastSystemPause = { video, at: performance.now() };
+    if (leaving || performance.now() - leftAt < WINDOW_MS) resume(video);
+  }, true);
+
+  Object.defineProperty(window, '__quietTubeBackground', { value: {
+    // The app says so at the first sign of a lock or swipe, before iOS pauses anything.
+    // It ends by itself, so a pause made later in Control Center or by Siri is respected.
+    setLeaving: (value) => {
+      leaving = value;
+      clearTimeout(leavingEnds);
+      if (value) leavingEnds = setTimeout(() => { leaving = false; }, 4000);
+    },
+    left: () => {
+      leaving = false;
+      leftAt = performance.now();
+      if (leftAt - lastSystemPause.at < WINDOW_MS) resume(lastSystemPause.video);
+    },
+  } });
+})();
