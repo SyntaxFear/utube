@@ -180,3 +180,21 @@ enum Reader {
         return TextLink(start: start, length: length, url: url)
     }
 
+    /// "671K views", "81 watching" or "No views", but not a channel called "Harvard Business Review".
+    private static func isCount(_ text: String) -> Bool {
+        text.wholeMatch(of: #/(No|[\d.,]+[KMB]?) (views?|watching)/#) != nil
+    }
+
+    static func comments(_ json: JSON) -> (list: [Comment], more: String?) {
+        let list = json.all("commentRenderer").compactMap { c -> Comment? in
+            guard let id = c["commentId"].string else { return nil }
+            return Comment(id: id, author: c["authorText"].text, avatar: c["authorThumbnail"].picture,
+                           text: c["contentText"].text, date: c["publishedTimeText"].text,
+                           likes: c["voteCount"].text, replyCount: c["replyCount"].int ?? 0)
+        }
+        // The key for more comments sits next to the threads, not inside them.
+        let more = json.all("continuationItems").flatMap(\.array)
+            .compactMap { $0["continuationItemRenderer"].first("token").string }.last
+        return (list, more)
+    }
+
