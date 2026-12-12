@@ -163,3 +163,20 @@ enum Reader {
         return info
     }
 
+    private static func textLink(_ run: JSON) -> TextLink? {
+        guard let start = run["startIndex"].int, let length = run["length"].int else { return nil }
+        let target = run["onTap"]["innertubeCommand"]
+        let address: String?
+        if let id = target["watchEndpoint"]["videoId"].string {
+            address = "quiettube://video/\(id)?at=\(target["watchEndpoint"]["startTimeSeconds"].int ?? 0)"
+        } else if let id = target["browseEndpoint"]["browseId"].string {
+            address = id.hasPrefix("UC") ? "quiettube://channel/\(id)" : nil
+        } else if let link = target["urlEndpoint"]["url"].string {
+            // Outside links are wrapped in youtube.com/redirect?q=…
+            let parts = URLComponents(string: link)
+            address = parts?.path == "/redirect" ? parts?.queryItems?.first { $0.name == "q" }?.value : link
+        } else { address = nil }
+        guard let address, let url = URL(string: address), ["https", "http", "quiettube"].contains(url.scheme) else { return nil }
+        return TextLink(start: start, length: length, url: url)
+    }
+
