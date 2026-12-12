@@ -116,3 +116,24 @@ enum YouTube {
         return Reader.channelPage(answer, channel)
     }
 
+    /// A list of yours is never asked for without your account: it would only look empty.
+    static func playlist(_ id: String, isYours: Bool = false) async throws -> Page {
+        let question = ["browseId": "VL" + id]
+        let answer = try await isYours ? askSignedIn("browse", question) : ask("browse", question)
+        var list = try page(answer["contents"])
+        list.isMine = isYours && (["LL", "WL"].contains(id) || answer["contents"].first("playlistRemoveVideosAction").exists)
+        return list
+    }
+
+    static func moreBrowse(_ key: String) async throws -> Page {
+        try page(try await ask("browse", ["continuation": key]))
+    }
+
+    static func suggestions(_ words: String) async throws -> [String] {
+        var address = URLComponents(string: "https://suggestqueries.google.com/complete/search")!
+        address.queryItems = [.init(name: "client", value: "firefox"), .init(name: "ds", value: "yt"),
+                              .init(name: "oe", value: "utf-8"), .init(name: "q", value: words)]
+        let (data, _) = try await URLSession.shared.data(from: address.url!)
+        return try JSON(data: data)[1].array.compactMap(\.string)
+    }
+
