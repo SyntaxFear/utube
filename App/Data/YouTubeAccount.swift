@@ -20,3 +20,17 @@ extension YouTube {
         case keep(playlist: String, Bool)
         case put(video: String, playlist: String, Bool)
 
+        var question: (what: String, details: [String: Any]) {
+            switch self {
+            case .rate(let video, let rating):
+                (rating == .like ? "like/like" : rating == .dislike ? "like/dislike" : "like/removelike", ["target": ["videoId": video]])
+            case .subscribe(let channel, let on): (on ? "subscription/subscribe" : "subscription/unsubscribe", ["channelIds": [channel]])
+            case .keep(let playlist, let on): (on ? "like/like" : "like/removelike", ["target": ["playlistId": playlist]])
+            case .put(let video, let playlist, let on):
+                ("browse/edit_playlist", ["playlistId": playlist, "actions": [on
+                    ? ["action": "ACTION_ADD_VIDEO", "addedVideoId": video]
+                    : ["action": "ACTION_REMOVE_VIDEO_BY_VIDEO_ID", "removedVideoId": video]]])
+            }
+        }
+    }
+
