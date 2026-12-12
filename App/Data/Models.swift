@@ -26,3 +26,17 @@ struct Channel: Codable, Hashable, Identifiable {
 
     // The same channel can arrive with or without its subscriber count.
     static func == (a: Channel, b: Channel) -> Bool { a.id == b.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+struct Playlist: Hashable, Identifiable {
+    let id: String
+    var title: String
+    var channel = ""
+    var count = ""
+    var picture: URL?
+}
+
+enum FeedItem: Hashable, Identifiable {
+    case video(Video), channel(Channel), playlist(Playlist)
+
