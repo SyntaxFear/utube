@@ -61,3 +61,34 @@ enum Reader {
             isLive: badge["style"].string == "LIVE", picture: v["thumbnail"].picture)
     }
 
+    /// YouTube's newer box, used for videos, playlists and radio stations.
+    private static func lockup(_ l: JSON) -> FeedItem? {
+        guard let id = l["contentId"].string else { return nil }
+        let meta = l["metadata"]["lockupMetadataViewModel"]
+        let rows = meta["metadata"]["contentMetadataViewModel"]["metadataRows"].array
+            .map { $0["metadataParts"].array.map { $0["text"].text }.filter { !$0.isEmpty } }
+        let picture = l["contentImage"].first("image").picture
+        let badges = l["contentImage"].all("thumbnailBadgeViewModel")
+        let title = meta["title"].text
+        guard !title.isEmpty else { return nil }
+
+        let kind = l["contentType"].string ?? ""
+        if kind.hasSuffix("VIDEO") || kind.hasSuffix("STATION") {
+            let parts = rows.flatMap { $0 }
+            let isLive = badges.contains { $0["badgeStyle"].string?.hasSuffix("LIVE") == true }
+            let facts = parts.filter(isCount)
+            return .video(Video(
+                id: id, title: title,
+                channel: parts.first { !isCount($0) && !$0.hasSuffix(" ago") } ?? "",
+                channelID: meta["image"].first("browseId").string,
+                avatar: meta["image"].first("image").picture ?? meta["image"].first("avatarViewModel")["image"].picture,
+                views: facts.first ?? "", published: parts.first { $0.hasSuffix(" ago") } ?? "",
+                length: isLive ? "" : badges.map { $0["text"].text }.first { $0.contains(":") } ?? "",
+                isLive: isLive, picture: picture))
+        }
+        // "RD" lists are endless mixes that only exist inside YouTube's own player.
+        guard kind.hasSuffix("PLAYLIST") || kind.hasSuffix("PODCAST") || kind.hasSuffix("ALBUM"), !id.hasPrefix("RD") else { return nil }
+        return .playlist(Playlist(id: id, title: title, channel: rows.first?.first ?? "",
+                                  count: badges.map { $0["text"].text }.first { !$0.isEmpty } ?? "", picture: picture))
+    }
+
