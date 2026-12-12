@@ -28,3 +28,22 @@ enum YouTube {
         set { UserDefaults.standard.set(newValue, forKey: "visitor") }
     }
 
+    /// These questions carry your sign-in, so an answer may never send them on to another address.
+    private final class StaysHere: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+    private static let staysHere = StaysHere()
+
+    /// Says who is asking, when you are signed in. Empty without an account.
+    nonisolated(unsafe) static var accountHeaders: @Sendable () async -> [String: String] = { [:] }
+
+    private static func ask(_ what: String, _ question: [String: Any], patience: TimeInterval = 15) async throws -> JSON {
+        let account = await accountHeaders()
+        do { return try await ask(what, question, patience: patience, account: account) }
+        // A sign-in that YouTube no longer accepts must not empty the whole app.
+        catch Problem.refused(let code) where !account.isEmpty && (400..<404).contains(code) {
+            return try await ask(what, question, patience: patience, account: [:])
+        }
+    }
+
