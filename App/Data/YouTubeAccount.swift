@@ -65,3 +65,19 @@ extension YouTube {
         try await everything(["browseId": "FEchannels"]).compactMap { if case .channel(let c) = $0 { c } else { nil } }
     }
 
+    static func newFromMyChannels() async throws -> Page { Reader.page(try await askSignedIn("browse", ["browseId": "FEsubscriptions"])) }
+
+    private static func everything(_ list: [String: Any]) async throws -> [FeedItem] {
+        var page = Reader.page(try await askSignedIn("browse", list))
+        var items = page.items
+        // Thousands of channels would only be a broken "more" key.
+        for _ in 0..<20 {
+            guard let more = page.more else { break }
+            page = Reader.page(try await askSignedIn("browse", ["continuation": more]))
+            if page.items.isEmpty { break }
+            items += page.items
+        }
+        var seen = Set<String>()
+        return items.filter { seen.insert($0.id).inserted }
+    }
+
