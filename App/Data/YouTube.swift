@@ -137,3 +137,35 @@ enum YouTube {
         return try JSON(data: data)[1].array.compactMap(\.string)
     }
 
+    /// Newest videos and running streams of the followed channels, newest first.
+    /// Also says how many channels could not be read.
+    /// `early` gets what is there after a moment, so one slow channel doesn't keep the screen empty.
+    static func latest(from channels: [Channel], early: @MainActor ([Video]) -> Void = { _ in }) async throws -> (videos: [Video], missing: Int) {
+        try await withThrowingTaskGroup(of: Result<[Video], Error>.self) { group in
+            var waiting = channels.makeIterator()
+            func startNext() {
+                guard let next = waiting.next() else { return }
+                group.addTask { do { return .success(try await latest(of: next)) } catch { return .failure(error) } }
+            }
+            for _ in 0..<6 { startNext() }
+            var found: [Video] = []
+            var problem: Error?
+            var missing = 0
+            let start = Date()
+            var isEarly = true
+            for try await result in group {
+                switch result {
+                case .success(let videos): found += videos
+                case .failure(let error): problem = error; missing += 1
+                }
+                startNext()
+                if isEarly && !found.isEmpty && Date().timeIntervalSince(start) > 1.2 {
+                    isEarly = false
+                    await early(newestFirst(found))
+                }
+            }
+            if found.isEmpty, let problem { throw problem }
+            return (newestFirst(found), missing)
+        }
+    }
+
