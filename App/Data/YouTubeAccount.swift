@@ -34,3 +34,20 @@ extension YouTube {
         }
     }
 
+    static func make(_ change: Change) async throws {
+        let (what, details) = change.question
+        let answer = try await askSignedIn(what, details)
+        // Playlists answer politely even when nothing was changed.
+        if let status = answer["status"].string, status != "STATUS_SUCCEEDED" { throw Problem.notDone }
+    }
+
+    static func askSignedIn(_ what: String, _ question: [String: Any]) async throws -> JSON {
+        let account = await accountHeaders()
+        guard !account.isEmpty else { throw Problem.signedOut }
+        do {
+            let answer = try await ask(what, question, patience: 15, account: account)
+            if answer["responseContext"].first("loggedOut").raw as? Bool == true { throw Problem.signedOut }
+            return answer
+        } catch Problem.refused(401) { throw Problem.signedOut }
+    }
+
