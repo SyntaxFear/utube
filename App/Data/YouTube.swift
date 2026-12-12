@@ -187,3 +187,19 @@ enum YouTube {
         }.map(\.element)
     }
 
+    private static func latest(of followed: Channel) async throws -> [Video] {
+        // One slow channel must not hold up all the others for long.
+        let page = try await channel(followed, patience: 7)
+        // Streams have a list of their own.
+        let streams = page.tabs[.streams]
+        let live = streams == nil ? [] : (try? await channel(followed, tab: streams!, patience: 5))?.page.videos.prefix(4) ?? []
+        // Premieres and streams that have not started yet show no age, and are left out.
+        return (live + page.page.videos).filter { $0.isLive || !$0.published.isEmpty }.map { video in
+            var video = video
+            video.channel = page.channel.name
+            video.channelID = page.channel.id
+            video.avatar = page.channel.avatar
+            return video
+        }
+    }
+
