@@ -203,3 +203,13 @@ enum YouTube {
         }
     }
 
+    /// "3 hours ago" as a number of hours, for sorting.
+    static func age(_ text: String) -> Double {
+        let words = text.split(separator: " ")
+        guard let index = words.firstIndex(where: { Double($0) != nil }), index + 1 < words.count,
+              let number = Double(words[index]) else { return text.isEmpty ? 0 : .infinity }
+        let hours: [(String, Double)] = [("second", 1 / 3600), ("minute", 1 / 60), ("hour", 1), ("day", 24),
+                                         ("week", 168), ("month", 730), ("year", 8760)]
+        return number * (hours.first { words[index + 1].hasPrefix($0.0) }?.1 ?? .infinity)
+    }
+}
