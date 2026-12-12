@@ -115,3 +115,20 @@ enum Reader {
                         picture: p["thumbnailRenderer"].first("thumbnail").picture)
     }
 
+    /// Where the library's "View all" for playlists leads, if there are more than it shows.
+    static func allPlaylists(_ json: JSON) -> [String: Any]? {
+        for list in json.all("horizontalCardListRenderer") where list.first("playlistCardRenderer").exists {
+            let place = list["header"].first("browseEndpoint")
+            if let id = place["browseId"].string { return ["browseId": id, "params": place["params"].string].compactMapValues { $0 } }
+        }
+        return nil
+    }
+
+    static func saveOptions(_ json: JSON) -> [SaveOption] {
+        json.all("playlistAddToOptionRenderer").compactMap { option in
+            guard let id = option["playlistId"].string else { return nil }
+            return SaveOption(id: id, title: option["title"].text, isPrivate: option["privacy"].string == "PRIVATE",
+                              isIn: option["containsSelectedVideos"].string == "ALL")
+        }
+    }
+
