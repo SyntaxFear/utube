@@ -61,3 +61,28 @@ struct Page {
     var videos: [Video] { items.compactMap(\.video) }
 }
 
+/// A place in a description that can be tapped. YouTube shortens the visible text, so the real
+/// address comes with it. Videos, times and channels use the app's own "quiettube:" addresses.
+struct TextLink: Hashable {
+    var start: Int
+    var length: Int
+    var url: URL
+}
+
+extension Video {
+    // Parts that are missing, because an older version saved the file, get their usual value.
+    init(from decoder: Decoder) throws {
+        let parts = try decoder.container(keyedBy: CodingKeys.self)
+        id = try parts.decode(String.self, forKey: .id)
+        title = try parts.decodeIfPresent(String.self, forKey: .title) ?? ""
+        channel = try parts.decodeIfPresent(String.self, forKey: .channel) ?? ""
+        channelID = try parts.decodeIfPresent(String.self, forKey: .channelID)
+        avatar = try parts.decodeIfPresent(URL.self, forKey: .avatar)
+        views = try parts.decodeIfPresent(String.self, forKey: .views) ?? ""
+        published = try parts.decodeIfPresent(String.self, forKey: .published) ?? ""
+        length = try parts.decodeIfPresent(String.self, forKey: .length) ?? ""
+        isLive = try parts.decodeIfPresent(Bool.self, forKey: .isLive) ?? false
+        picture = try parts.decodeIfPresent(URL.self, forKey: .picture)
+    }
+}
+
