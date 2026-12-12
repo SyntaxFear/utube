@@ -112,3 +112,20 @@ struct WatchInfo {
     var comments: String?
 }
 
+struct Comment: Identifiable, Hashable {
+    let id: String
+    var author: String
+    var avatar: URL?
+    var text: String
+    var date: String
+    var likes: String
+    var replyCount: Int
+}
+
+struct ChannelPage {
+    enum Tab: String, CaseIterable { case videos = "Videos", streams = "Live", playlists = "Playlists" }
+    var channel: Channel
+    var tabs: [Tab: String] = [:]
+    var isSubscribed = false
+    var page = Page()
+}
