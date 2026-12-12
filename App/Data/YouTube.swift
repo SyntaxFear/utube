@@ -101,3 +101,18 @@ enum YouTube {
         try page(try await ask("next", ["continuation": key]))
     }
 
+    static func comments(_ key: String) async throws -> (list: [Comment], more: String?) {
+        let answer = try await ask("next", ["continuation": key])
+        let comments = Reader.comments(answer)
+        // No comments at all comes with a message saying so.
+        if comments.list.isEmpty && comments.more == nil && !answer.first("messageRenderer").exists { throw Problem.unreadable }
+        return comments
+    }
+
+    static let videosTab = "EgZ2aWRlb3PyBgQKAjoA"
+    static func channel(_ channel: Channel, tab: String = videosTab, patience: TimeInterval = 15) async throws -> ChannelPage {
+        let answer = try await ask("browse", ["browseId": channel.id, "params": tab], patience: patience)
+        _ = try page(answer["contents"])
+        return Reader.channelPage(answer, channel)
+    }
+
