@@ -16,3 +16,38 @@
       item.command?.reelWatchEndpoint?.adClientParams?.isAd === true
     );
 
+  const cleaned = new WeakSet();
+
+  // Walks the data once, deleting ad fields and dropping ad entries from lists.
+  function clean(root) {
+    if (!root || typeof root !== 'object' || cleaned.has(root)) return root;
+    cleaned.add(root);
+    const stack = [root];
+    while (stack.length) {
+      const node = stack.pop();
+      if (Array.isArray(node)) {
+        for (let i = node.length - 1; i >= 0; i--) {
+          const item = node[i];
+          if (isAdItem(item)) {
+            node.splice(i, 1);
+            stats.removed++;
+          } else if (item && typeof item === 'object') {
+            stack.push(item);
+          }
+        }
+        continue;
+      }
+      for (const key of AD_KEYS) {
+        if (key in node) {
+          delete node[key];
+          stats.removed++;
+        }
+      }
+      for (const key in node) {
+        const value = node[key];
+        if (value && typeof value === 'object') stack.push(value);
+      }
+    }
+    return root;
+  }
+
