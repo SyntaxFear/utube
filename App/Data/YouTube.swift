@@ -14,3 +14,17 @@ enum YouTube {
         }
     }
 
+    static let browser = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 "
+        + "(KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
+
+    /// The player's web page knows today's site version and this phone's anonymous visitor name.
+    /// The visitor name is what makes Home show recommendations without an account.
+    static var siteVersion: String {
+        get { UserDefaults.standard.string(forKey: "siteVersion") ?? "2.20261222.00.00" }
+        set { UserDefaults.standard.set(newValue, forKey: "siteVersion") }
+    }
+    static var visitor: String? {
+        get { UserDefaults.standard.string(forKey: "visitor") }
+        set { UserDefaults.standard.set(newValue, forKey: "visitor") }
+    }
+
