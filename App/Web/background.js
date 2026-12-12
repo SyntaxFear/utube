@@ -32,3 +32,32 @@
     return play.call(this);
   };
 
+  // Restarts at once, so there is no gap to hear. On a real iPhone a restart this early sometimes
+  // says "playing" while the sound stands still, so check that it moves and nudge it until it does.
+  const CHECK_MS = 150;
+  let watched = null;
+  function resume(video) {
+    if (!video || !video.paused || video.ended || askedToPause.has(video)) return;
+    play.call(video).catch(() => {});
+    if (watched === video) return;
+    watched = video;
+    let last = video.currentTime;
+    let moving = 0;
+    let checksLeft = 40;
+    const check = () => {
+      const now = video.currentTime;
+      moving = now > last ? moving + 1 : 0;
+      last = now;
+      if (askedToPause.has(video) || video.ended || moving >= 5 || --checksLeft <= 0) {
+        watched = null;
+        return;
+      }
+      if (!moving) {
+        pause.call(video);
+        play.call(video).catch(() => {});
+      }
+      setTimeout(check, CHECK_MS);
+    };
+    setTimeout(check, CHECK_MS);
+  }
+
