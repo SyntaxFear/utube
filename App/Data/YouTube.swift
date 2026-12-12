@@ -47,3 +47,27 @@ enum YouTube {
         }
     }
 
+    static func ask(_ what: String, _ question: [String: Any], patience: TimeInterval, account: [String: String]) async throws -> JSON {
+        // English answers, because the app sorts by phrases like "3 hours ago".
+        var client: [String: Any] = ["clientName": "MWEB", "clientVersion": siteVersion, "hl": "en",
+                                     "gl": Locale.current.region?.identifier ?? "US"]
+        client["visitorData"] = visitor
+        var request = URLRequest(url: URL(string: "https://m.youtube.com/youtubei/v1/\(what)?prettyPrint=false")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = patience
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(browser, forHTTPHeaderField: "User-Agent")
+        request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id")
+        request.httpShouldHandleCookies = false // Only the ones below, and none are kept.
+        for (name, value) in account { request.setValue(value, forHTTPHeaderField: name) }
+        request.httpBody = try JSONSerialization.data(
+            withJSONObject: question.merging(["context": ["client": client]]) { mine, _ in mine })
+        #if DEBUG && os(iOS)
+        if TestSupport.listsAreOffline { throw URLError(.notConnectedToInternet) }
+        #endif
+        let (data, answer) = try await URLSession.shared.data(for: request, delegate: staysHere)
+        let code = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw Problem.refused(code) }
+        return try JSON(data: data)
+    }
+
