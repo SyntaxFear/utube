@@ -198,3 +198,21 @@ enum Reader {
         return (list, more)
     }
 
+    static func channelPage(_ json: JSON, _ known: Channel) -> ChannelPage {
+        let header = json["header"].first("pageHeaderViewModel")
+        let facts = header.all("metadataParts").flatMap(\.array).map { $0["text"].text }
+        var result = ChannelPage(channel: Channel(
+            id: known.id, name: header["title"].first("text").text.isEmpty ? known.name : header["title"].first("text").text,
+            avatar: header["image"].first("image").picture ?? known.avatar,
+            subscribers: facts.first { $0.contains("subscriber") } ?? known.subscribers))
+        for tab in json["contents"].all("tabRenderer") {
+            guard let address = tab["endpoint"].first("url").string, let params = tab["endpoint"]["browseEndpoint"]["params"].string
+            else { continue }
+            for kind in ChannelPage.Tab.allCases where address.hasSuffix("/\(kind)") { result.tabs[kind] = params }
+        }
+        let state = json["frameworkUpdates"].first("subscriptionStateEntity")
+        result.isSubscribed = (state.exists ? state : json["header"].first("subscribeState"))["subscribed"].raw as? Bool ?? false
+        result.page = page(json["contents"])
+        return result
+    }
+}
