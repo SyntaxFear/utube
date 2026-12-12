@@ -132,3 +132,34 @@ enum Reader {
         }
     }
 
+    static func watch(_ json: JSON) -> WatchInfo {
+        let meta = json["contents"].first("videoMetadataViewModel")
+        let facts = meta["videoSubtitle"]["videoSubtitleViewModel"]
+        let bar = json["contents"].first("channelBarHeaderViewModel")
+        let panels = json["engagementPanels"]
+        let header = panels.first("videoDescriptionHeaderRenderer")
+        var info = WatchInfo()
+        info.title = meta["title"].text.isEmpty ? header["title"].text : meta["title"].text
+        info.views = facts["viewCount"].text
+        info.date = header["publishDate"].text.isEmpty ? facts["date"].text : header["publishDate"].text
+        info.likes = facts["likeCountIfIndifferent"]["likeCount"].text
+        info.rating = Rating(rawValue: json["contents"].first("likeStatusEntity")["likeStatus"].string ?? "") ?? .none
+        let state = json["frameworkUpdates"].first("subscriptionStateEntity")
+        info.isSubscribed = (state.exists ? state : json["contents"].first("subscribeState"))["subscribed"].raw as? Bool ?? false
+        let about = panels.first("attributedDescriptionBodyText")
+        info.about = about.text
+        info.aboutLinks = about["commandRuns"].array.compactMap(textLink)
+        if let id = bar.first("browseId").string {
+            let count = bar["subtitle"].text
+            info.channel = Channel(id: id, name: bar["title"].text, avatar: bar["avatar"].first("image").picture,
+                                   subscribers: count.isEmpty ? "" : "\(count) subscribers")
+        }
+        let now = json["currentVideoEndpoint"].first("videoId").string
+        info.mix = json["contents"].all("playlistPanelVideoRenderer").compactMap(video).filter { $0.id != now }
+        info.related = page(json)
+        info.comments = panels.array.map { $0["engagementPanelSectionListRenderer"] }
+            .first { $0["panelIdentifier"].string?.contains("comment") == true }?
+            .first("continuationItemRenderer").first("token").string
+        return info
+    }
+
