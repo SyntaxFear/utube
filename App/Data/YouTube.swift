@@ -71,3 +71,18 @@ enum YouTube {
         return try JSON(data: data)
     }
 
+    #if DEBUG
+    static func raw(_ what: String, _ question: [String: Any]) async throws -> JSON { try await ask(what, question) }
+    #endif
+
+    /// Videos that are there but can't be read mean YouTube renamed something, not that nothing was found.
+    private static func page(_ json: JSON) throws -> Page {
+        let page = Reader.page(json)
+        if page.items.isEmpty && page.more == nil && Reader.hasUnreadVideos(json) { throw Problem.unreadable }
+        return page
+    }
+
+    static func home() async throws -> Page {
+        try page(try await ask("browse", ["browseId": "FEwhat_to_watch"]))
+    }
+
