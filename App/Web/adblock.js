@@ -65,3 +65,18 @@
     return readText.call(this).then((text) => JSON.parse(text));
   };
 
+  // The first video's data is written straight into the page, not fetched.
+  for (const name of ['ytInitialPlayerResponse', 'ytInitialData', 'playerResponse']) {
+    let current;
+    Object.defineProperty(window, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => current,
+      set: (value) => { current = clean(value); },
+    });
+  }
+
+  // YouTube's server makes the player wait out the length of a removed ad (about 12 seconds).
+  // This request setting, also used by uBlock Origin, asks for the video without an ad slot.
+  // Many links carry their own setting. It is a list of numbered fields, so ours is added to the end.
+  const NO_AD_SLOT = '\x78\x01\x60\x01';
