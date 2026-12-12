@@ -86,3 +86,18 @@ enum YouTube {
         try page(try await ask("browse", ["browseId": "FEwhat_to_watch"]))
     }
 
+    /// `videosOnly` leaves out channels, playlists and the Shorts that often fill the first part.
+    static func search(_ words: String, videosOnly: Bool = false, more: String? = nil) async throws -> Page {
+        try page(try await ask("search", more.map { ["continuation": $0] } ?? (videosOnly ? ["query": words, "params": "EgIQAQ=="] : ["query": words])))
+    }
+
+    static func watch(_ id: String) async throws -> WatchInfo {
+        let info = Reader.watch(try await ask("next", ["videoId": id, "playlistId": "RD" + id]))
+        if info.title.isEmpty && info.related.items.isEmpty { throw Problem.unreadable }
+        return info
+    }
+
+    static func moreRelated(_ key: String) async throws -> Page {
+        try page(try await ask("next", ["continuation": key]))
+    }
+
