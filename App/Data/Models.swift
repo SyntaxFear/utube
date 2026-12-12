@@ -86,3 +86,29 @@ extension Video {
     }
 }
 
+extension Channel {
+    init(from decoder: Decoder) throws {
+        let parts = try decoder.container(keyedBy: CodingKeys.self)
+        id = try parts.decode(String.self, forKey: .id)
+        name = try parts.decodeIfPresent(String.self, forKey: .name) ?? ""
+        avatar = try parts.decodeIfPresent(URL.self, forKey: .avatar)
+        subscribers = try parts.decodeIfPresent(String.self, forKey: .subscribers) ?? ""
+    }
+}
+
+struct WatchInfo {
+    var title = ""
+    var channel: Channel?
+    var views = ""
+    var date = ""
+    var likes = ""
+    var rating = Rating.none
+    var isSubscribed = false
+    var about = ""
+    var aboutLinks: [TextLink] = []
+    /// Songs that go on in the same style. YouTube only offers this for music.
+    var mix: [Video] = []
+    var related = Page()
+    var comments: String?
+}
+
