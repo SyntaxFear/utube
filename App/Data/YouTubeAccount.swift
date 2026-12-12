@@ -51,3 +51,17 @@ extension YouTube {
         } catch Problem.refused(401) { throw Problem.signedOut }
     }
 
+    /// Your own playlists and the ones you saved. Liked videos and Watch later have their own place.
+    static func myPlaylists() async throws -> [Playlist] {
+        let library = try await askSignedIn("browse", ["browseId": "FElibrary"])
+        var items = Reader.page(library).items
+        // The library only shows the first few.
+        if let all = Reader.allPlaylists(library) { items = ((try? await everything(all)) ?? []) + items }
+        var seen: Set = ["LL", "WL"]
+        return items.compactMap { if case .playlist(let p) = $0, seen.insert(p.id).inserted { p } else { nil } }
+    }
+
+    static func myChannels() async throws -> [Channel] {
+        try await everything(["browseId": "FEchannels"]).compactMap { if case .channel(let c) = $0 { c } else { nil } }
+    }
+
