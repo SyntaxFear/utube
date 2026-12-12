@@ -80,3 +80,19 @@
   // This request setting, also used by uBlock Origin, asks for the video without an ad slot.
   // Many links carry their own setting. It is a list of numbered fields, so ours is added to the end.
   const NO_AD_SLOT = '\x78\x01\x60\x01';
+  function withoutAdSlot(params) {
+    try {
+      const own = atob(decodeURIComponent(params ?? '').replace(/-/g, '+').replace(/_/g, '/'));
+      if (own.endsWith(NO_AD_SLOT)) return params;
+      return encodeURIComponent(btoa(own + NO_AD_SLOT).replace(/\+/g, '-').replace(/\//g, '_'));
+    } catch {
+      return params;
+    }
+  }
+  const stringify = JSON.stringify;
+  JSON.stringify = function (value, ...rest) {
+    const request = value?.playerRequest ?? value;
+    if (request?.playbackContext?.contentPlaybackContext) request.params = withoutAdSlot(request.params);
+    return stringify.call(this, value, ...rest);
+  };
+
