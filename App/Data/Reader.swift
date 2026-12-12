@@ -92,3 +92,26 @@ enum Reader {
                                   count: badges.map { $0["text"].text }.first { !$0.isEmpty } ?? "", picture: picture))
     }
 
+    private static func channel(_ c: JSON) -> Channel? {
+        guard let id = c["channelId"].string else { return nil }
+        let facts = [c["videoCountText"].text, c["subscriberCountText"].text]
+        return Channel(id: id, name: c["title"].exists ? c["title"].text : c["displayName"].text,
+                       avatar: c["thumbnail"].picture, subscribers: facts.first { $0.contains("subscriber") } ?? "")
+    }
+
+    private static func playlist(_ p: JSON) -> Playlist? {
+        guard let id = p["playlistId"].string, !id.hasPrefix("RD") else { return nil }
+        return Playlist(id: id, title: p["title"].text, channel: p["shortBylineText"]["runs"][0]["text"].string ?? "",
+                        count: p["videoCountText"].text, picture: p["thumbnail"].picture)
+    }
+
+    /// How your own library shows playlists.
+    private static func playlistCard(_ p: JSON) -> Playlist? {
+        let place = p["navigationEndpoint"]["browseEndpoint"]["browseId"].string ?? ""
+        guard let id = p["playlistId"].string ?? (place.hasPrefix("VL") ? String(place.dropFirst(2)) : p.first("playlistId").string),
+              !id.hasPrefix("RD") else { return nil }
+        let counts = [p["videoCountText"], p.first("thumbnailOverlayBottomPanelRenderer")["text"], p.first("thumbnailOverlaySidePanelRenderer")["text"]]
+        return Playlist(id: id, title: p["title"].text, channel: p["bylineText"].text, count: counts.map(\.text).first { !$0.isEmpty } ?? "",
+                        picture: p["thumbnailRenderer"].first("thumbnail").picture)
+    }
+
