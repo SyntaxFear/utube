@@ -17,3 +17,33 @@
   let skipsFailures = false; // Moving on by itself passes over videos that can't be played.
   let failedId = null;
 
+  const { play } = HTMLMediaElement.prototype;
+  HTMLMediaElement.prototype.play = function () {
+    if (!wanted) return Promise.reject(new DOMException('Nothing chosen yet', 'NotAllowedError'));
+    const started = play.call(this);
+    // For the app's own notes: only the kind of refusal, never what was playing.
+    started?.catch?.((error) => { if (error?.name !== 'AbortError') tell({ refused: `${this.tagName} ${error?.name}` }); });
+    return started;
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    html, body { background: #000 !important; overflow: hidden !important; }
+    body * { visibility: hidden !important; }
+    #movie_player video, .caption-window, .caption-window * { visibility: visible !important; }
+    #player-container-id {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+      max-width: none !important; margin: 0 !important; padding: 0 !important; z-index: 100000 !important;
+    }
+    #player, #movie_player { width: 100% !important; height: 100% !important; padding: 0 !important; }
+    #movie_player video {
+      left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important;
+      object-fit: contain !important;
+    }
+    /* While the app's own buttons are there, captions move above them, or hide where there is no room. */
+    .caption-window { transition: translate .18s ease-out, opacity .18s ease-out; }
+    [data-raise] .caption-window { translate: 0 -58px; }
+    @media (max-height: 300px) { [data-raise] .caption-window { translate: none; opacity: 0; } }
+    [data-fill] #movie_player video { object-fit: cover !important; }`;
+  document.documentElement.append(style);
+
