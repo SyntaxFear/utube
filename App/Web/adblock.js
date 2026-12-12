@@ -96,3 +96,15 @@
     return stringify.call(this, value, ...rest);
   };
 
+  // Safety net: if an ad still starts, jump to its end.
+  setInterval(() => {
+    const player = document.querySelector('#movie_player.ad-showing, .html5-video-player.ad-showing');
+    if (!player) return;
+    const video = player.querySelector('video');
+    if (video && Number.isFinite(video.duration) && video.currentTime < video.duration - 0.2) {
+      video.currentTime = video.duration;
+      stats.skipped++;
+    }
+    player.querySelector('.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button')?.click();
+  }, 400);
+})();
