@@ -169,3 +169,21 @@ enum YouTube {
         }
     }
 
+    /// Puts newer videos of other channels into the first part of a list. Older ones would come before
+    /// the list's own next part, so they are left out.
+    static func mix(_ others: [Video], into page: Page) -> Page {
+        let oldest = page.videos.map { age($0.published) }.filter { $0 < .infinity }.max() ?? .infinity
+        var seen = Set<String>()
+        var page = page
+        page.items = newestFirst(page.videos + others.filter { page.more == nil || $0.isLive || age($0.published) <= oldest })
+            .filter { seen.insert($0.id).inserted }.map(FeedItem.video)
+        return page
+    }
+
+    static func newestFirst(_ videos: [Video]) -> [Video] {
+        videos.enumerated().sorted { a, b in
+            let (x, y) = (age(a.element.published), age(b.element.published))
+            return x == y ? a.offset < b.offset : x < y
+        }.map(\.element)
+    }
+
