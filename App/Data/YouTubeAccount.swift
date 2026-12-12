@@ -81,3 +81,14 @@ extension YouTube {
         return items.filter { seen.insert($0.id).inserted }
     }
 
+    static func saveOptions(for video: String) async throws -> [SaveOption] {
+        Reader.saveOptions(try await askSignedIn("playlist/get_add_to_playlist", ["videoIds": [video]]))
+    }
+
+    /// Private, like everything else in this app. It can be changed on YouTube.
+    static func newPlaylist(_ title: String, with video: String) async throws -> String {
+        let answer = try await askSignedIn("playlist/create", ["title": title, "videoIds": [video], "privacyStatus": "PRIVATE"])
+        guard let id = answer["playlistId"].string else { throw Problem.notDone }
+        return id
+    }
+}
