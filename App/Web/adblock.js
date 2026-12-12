@@ -51,3 +51,17 @@
     return root;
   }
 
+  const parse = JSON.parse;
+  JSON.parse = function (text, reviver) {
+    const value = parse.call(this, text, reviver);
+    if (typeof text !== 'string' || !value || typeof value !== 'object') return value;
+    if (HINT.test(text)) return clean(value);
+    cleaned.add(value);
+    return value;
+  };
+
+  const readText = Response.prototype.text;
+  Response.prototype.json = function () {
+    return readText.call(this).then((text) => JSON.parse(text));
+  };
+
