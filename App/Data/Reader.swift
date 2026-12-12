@@ -37,3 +37,27 @@ enum Reader {
         return page
     }
 
+    /// True when there are videos somewhere outside the parts that are skipped on purpose, like Shorts.
+    static func hasUnreadVideos(_ json: JSON) -> Bool {
+        if let dict = json.raw as? [String: Any] {
+            return dict.contains { key, value in
+                !skipped.contains(key) && ((key == "videoId" && value is String) || hasUnreadVideos(JSON(value)))
+            }
+        }
+        return json.array.contains(where: hasUnreadVideos)
+    }
+
+    private static func video(_ v: JSON) -> Video? {
+        guard let id = v["videoId"].string ?? v["navigationEndpoint"].first("videoId").string else { return nil }
+        let title = v["headline"].exists ? v["headline"].text : v["title"].text
+        guard !title.isEmpty else { return nil }
+        let badge = v.first("thumbnailOverlayTimeStatusRenderer")
+        let byline = v["shortBylineText"].exists ? v["shortBylineText"] : v["longBylineText"]
+        let views = v["shortViewCountText"].exists ? v["shortViewCountText"] : v["viewCountText"]
+        return Video(
+            id: id, title: title, channel: byline["runs"][0]["text"].string ?? byline.text,
+            channelID: byline.first("browseId").string, avatar: v["channelThumbnail"].first("thumbnail").picture,
+            views: views.text, published: v["publishedTimeText"].text, length: v["lengthText"].text,
+            isLive: badge["style"].string == "LIVE", picture: v["thumbnail"].picture)
+    }
+
