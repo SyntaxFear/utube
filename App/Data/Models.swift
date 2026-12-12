@@ -40,3 +40,24 @@ struct Playlist: Hashable, Identifiable {
 enum FeedItem: Hashable, Identifiable {
     case video(Video), channel(Channel), playlist(Playlist)
 
+    var id: String {
+        switch self {
+        case .video(let v): v.id
+        case .channel(let c): c.id
+        case .playlist(let p): p.id
+        }
+    }
+    var video: Video? { if case .video(let v) = self { v } else { nil } }
+}
+
+/// One screenful of a list, and the key for asking YouTube for the rest of it.
+struct Page {
+    var items: [FeedItem] = []
+    var more: String?
+    /// Something to tell about this list, for example that a part is missing.
+    var notice: String?
+    /// One of your own playlists, so videos can be taken out.
+    var isMine = false
+    var videos: [Video] { items.compactMap(\.video) }
+}
+
