@@ -120,3 +120,35 @@ final class Player {
         }
     }
 
+    /// Notes how much sound was lost each time the app is left and opened again.
+    private func measureLeaving() {
+        func clock() async -> [Double]? {
+            try? await page.webView.evaluateJavaScript("window.quietPlayer?.clock()") as? [Double]
+        }
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let id = self.video?.id else { return }
+                self.awayCheck = nil
+                Task {
+                    guard let left = await clock() else { return }
+                    try? await Task.sleep(for: .seconds(3))
+                    guard let away = await clock(), self.video?.id == id else { return }
+                    self.awayCheck = (id, away)
+                    Timings.note("left: \(Int(away[0] - left[0] - (away[1] - left[1]))) ms lost in the first 3 s away")
+                }
+            }
+        }
+        center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let check = self.awayCheck, check.id == self.video?.id else { return }
+                self.awayCheck = nil
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    guard let now = await clock(), self.video?.id == check.id else { return }
+                    Timings.note("returned: \(Int(now[0] - check.clock[0] - (now[1] - check.clock[1]))) ms lost, after \(Int((now[0] - check.clock[0]) / 1000)) s")
+                }
+            }
+        }
+    }
+
