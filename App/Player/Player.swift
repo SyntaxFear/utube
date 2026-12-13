@@ -195,3 +195,22 @@ final class Player {
         prepareNeighbours()
     }
 
+    func playNext(_ new: Video) {
+        if video == nil { return play(new) }
+        queue.removeAll { $0.id == new.id }
+        queue.insert(new, at: 0)
+        chosenIDs.insert(new.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        prepareNeighbours()
+    }
+
+    func playLast(_ new: Video) {
+        if video == nil { return play(new) }
+        queue.removeAll { $0.id == new.id }
+        chosenIDs.remove(new.id)
+        queue.append(new)
+        lastIDs.insert(new.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        prepareNeighbours()
+    }
+
