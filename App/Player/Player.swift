@@ -612,3 +612,22 @@ final class Player {
         }
     }
 
+    private func update(_ state: [String: Any]) {
+        guard state["id"] as? String == video?.id else { return }
+        let now = state["time"] as? Double ?? 0
+        let paused = state["paused"] as? Bool ?? false
+        let wide = state["wide"] as? Double ?? 0
+        length = state["length"] as? Double ?? 0
+        buffered = state["buffered"] as? Double ?? 0
+        isWaiting = state["waiting"] as? Bool ?? false
+        isLive = state["live"] as? Bool ?? false
+        isBehind = state["behind"] as? Bool ?? false
+        if !hasStarted && !paused && !isWaiting && now > 0 { started() }
+        guard hasStarted else { return }
+        if !isWaiting && !paused { endAskedTime() }
+        time = now
+        if wide > 0 { isUpright = (state["high"] as? Double ?? 0) > wide }
+        if paused && !isPaused { Timings.note("paused by iOS or YouTube (\(whereabouts))"); isPaused = true; note() } else if !paused { isPaused = false; isFinished = false }
+        if abs(now - lastNoted) > 5 { lastNoted = now; note() }
+    }
+
