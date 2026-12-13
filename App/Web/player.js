@@ -167,3 +167,21 @@
     },
   };
 
+  // Lock-screen and headphone buttons.
+  if (window.MediaSession && navigator.mediaSession) {
+    const buttons = {
+      // The app hears about these at once, also while a video is still loading.
+      play: () => { resume(); tell({ pressed: 'play' }); },
+      pause: () => { youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); },
+      nexttrack: goNext, previoustrack: goBack,
+      seekto: ({ seekTime }) => seek(seekTime),
+    };
+    const setHandler = MediaSession.prototype.setActionHandler;
+    MediaSession.prototype.setActionHandler = function () {};
+    const install = () => {
+      for (const name in buttons) setHandler.call(navigator.mediaSession, name, buttons[name]);
+    };
+    install();
+    document.addEventListener('playing', install, true);
+  }
+
