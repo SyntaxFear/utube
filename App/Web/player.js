@@ -68,3 +68,23 @@
     clearTimeout(fillerEnds);
     fillerEnds = setTimeout(endFiller, 45000); // Nothing came: don't keep the phone awake for nothing.
   }
+  function endFiller() {
+    clearTimeout(fillerEnds);
+    filler?.pause();
+  }
+
+  function load(id, start) {
+    wanted = id;
+    fillGap();
+    failedId = null;
+    skipsFailures = false;
+    const player = youTube();
+    player.unMute?.();
+    player.loadVideoById({ videoId: id, startSeconds: start || 0 });
+  }
+  const seek = (seconds) => youTube()?.seekTo(seconds, true);
+  const resume = () => {
+    if (video()?.ended) seek(0);
+    youTube()?.playVideo();
+  };
+
