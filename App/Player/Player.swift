@@ -214,3 +214,25 @@ final class Player {
         prepareNeighbours()
     }
 
+    /// Plays a video from the queue and leaves out the ones before it.
+    func jump(to index: Int) {
+        guard queue.indices.contains(index) else { return }
+        let new = queue[index]
+        queue.removeFirst(index)
+        prepareNeighbours()
+        advance(to: new, skipped: problem?.isRefused == true)
+        load(from: library.resumePoint(for: new.id))
+    }
+    func moveInQueue(from: IndexSet, to: Int) { queue.move(fromOffsets: from, toOffset: to); prepareNeighbours() }
+    func removeFromQueue(_ id: String) { queue.removeAll { $0.id == id }; chosenIDs.remove(id); lastIDs.remove(id); prepareNeighbours() }
+
+    func togglePlay() { problem != nil ? tryAgain() : isPaused || isFinished ? resume() : pause() }
+    func resume() {
+        let start = isFinished ? 0 : time
+        isPaused = false
+        isFinished = false
+        if mustReload { return reload(from: start, because: "Play after the page was unloaded") }
+        page.run("quietPlayer.resume()")
+        watchResume()
+        if !hasStarted { attempt = 0; askedAt = Date(); watchStart(from: start) }
+    }
