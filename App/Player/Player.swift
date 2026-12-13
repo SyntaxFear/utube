@@ -324,3 +324,24 @@ final class Player {
         problem = nil
     }
 
+    // MARK: Settings of the current video
+
+    struct Options {
+        var speed = 1.0
+        var captions: [(code: String, name: String)] = []
+        var caption = ""
+        var qualities: [String] = []
+        var quality = "auto"
+    }
+    private(set) var options = Options()
+
+    func loadOptions() async {
+        guard page.isReady, let answer = try? await page.webView.evaluateJavaScript("quietPlayer.options()") else { return }
+        let json = JSON(answer)
+        options.captions = json["captions"]["list"].array.compactMap {
+            guard let code = $0["code"].string else { return nil }
+            return (code, $0["name"].string ?? code)
+        }
+        options.caption = json["captions"]["current"].string ?? ""
+        options.qualities = json["qualities"].array.compactMap(\.string)
+    }
