@@ -179,3 +179,19 @@ final class Player {
         load(from: place ?? library.resumePoint(for: new.id))
     }
 
+    /// Adds later parts of a long playlist to the queue, if that playlist is still the one playing.
+    func extendQueue(with videos: [Video], from list: UUID, shuffled: Bool) {
+        guard listID == list, video != nil else { return }
+        let new = videos.filter { listed.insert($0.id).inserted && !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) }
+        // Yours stay where you put them: "Play next" at the front, "Play last" at the back.
+        func end() -> Int { queue.count - queue.reversed().prefix { lastIDs.contains($0.id) }.count }
+        if shuffled {
+            // Mixed in between the others, but never before what you put in line yourself.
+            for video in new.shuffled() {
+                let first = queue.prefix { chosenIDs.contains($0.id) }.count
+                queue.insert(video, at: Int.random(in: first...max(first, end())))
+            }
+        } else { queue.insert(contentsOf: new, at: end()) }
+        prepareNeighbours()
+    }
+
