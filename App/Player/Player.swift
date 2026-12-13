@@ -495,3 +495,46 @@ final class Player {
         }
     }
 
+    /// Asks for the title, channel and suggestions, and keeps asking while this video is on.
+    func loadInfo() {
+        infoTask?.cancel()
+        infoFailed = false
+        guard let video else { return }
+        infoTask = Task { await askForInfo(about: video) }
+    }
+
+    private func askForInfo(about video: Video) async {
+        var wait = 0.0
+        while !Task.isCancelled && self.video?.id == video.id {
+            let info: WatchInfo
+            do { info = try await askYouTube(video.id) } catch {
+                guard !Task.isCancelled, self.video?.id == video.id else { return }
+                // Said only after a second try, because the video itself often still starts.
+                if wait > 0 && (error as? URLError)?.code == .notConnectedToInternet && !hasStarted && problem == nil {
+                    stop(with: Problem(title: "No internet connection", detail: "It starts by itself when you are back online.", isOffline: true))
+                }
+                wait = min(30, wait == 0 ? 1.5 : wait * 2)
+                if wait > 5 { infoFailed = true }
+                try? await Task.sleep(for: .seconds(wait))
+                continue
+            }
+            guard !Task.isCancelled, self.video?.id == video.id else { return }
+            self.info = info
+            infoFailed = false
+            internetIsBack()
+            // On a locked phone: the chosen video was refused before it was known what comes next.
+            defer { if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { next() } }
+            // Videos opened from a channel's own page come without its name.
+            if video.channel.isEmpty, let channel = info.channel {
+                self.video?.channel = channel.name
+                self.video?.channelID = channel.id
+                self.video?.avatar = channel.avatar
+            }
+            // And ones opened from a link in a description come without anything.
+            if video.title.isEmpty { self.video?.title = info.title }
+            if let full = self.video, full != video { library.remember(full) }
+            prepareNeighbours()
+            return
+        }
+    }
+
