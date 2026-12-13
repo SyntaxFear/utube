@@ -359,3 +359,40 @@ final class Player {
 
     // MARK: Inside
 
+    private static func quoted(_ text: String?) -> String {
+        guard let text, let data = try? JSONEncoder().encode(text) else { return "null" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Switches everything on screen to this video.
+    private func show(_ new: Video, goingBack: Bool = false) {
+        note()
+        video = new
+        info = nil
+        time = 0
+        length = 0
+        buffered = 0
+        lastNoted = 0
+        isPaused = false
+        isWaiting = true
+        hasStarted = false
+        askedAt = Date()
+        isFinished = false
+        isLive = false
+        isBehind = false
+        problem = nil
+        retryTask?.cancel()
+        retries = 0
+        attempt = 0
+        mustReload = false
+        mustRestore = false
+        options = Options(speed: speed)
+        if !goingBack, let place = queue.firstIndex(where: { $0.id == new.id }) { queue.removeFirst(place + 1) }
+        chosenIDs.formIntersection(queue.map(\.id))
+        lastIDs.formIntersection(queue.map(\.id))
+        askForTime()
+        library.remember(new)
+        prepareNeighbours()
+        loadInfo()
+    }
+
