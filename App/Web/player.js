@@ -47,3 +47,24 @@
     [data-fill] #movie_player video { object-fit: cover !important; }`;
   document.documentElement.append(style);
 
+  // Between two videos there is a moment without sound. On a locked iPhone, iOS takes that for the end
+  // of the music and lets nothing start after it. A silent sound of our own fills that moment.
+  const filler = window.Audio ? new window.Audio() : null;
+  let fillerEnds;
+  function fillGap() {
+    if (!filler) return;
+    if (!filler.src) {
+      const wav = new Uint8Array(44 + 16000); // One second of nothing: 8000 samples of two bytes.
+      const view = new DataView(wav.buffer);
+      const text = (at, letters) => [...letters].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF'); view.setUint32(4, 16036, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true);
+      view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      text(36, 'data'); view.setUint32(40, 16000, true);
+      filler.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      filler.loop = true;
+    }
+    filler.play()?.catch(() => {});
+    clearTimeout(fillerEnds);
+    fillerEnds = setTimeout(endFiller, 45000); // Nothing came: don't keep the phone awake for nothing.
+  }
