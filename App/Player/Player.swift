@@ -472,3 +472,26 @@ final class Player {
         }
     }
 
+    /// A video that got stuck in the middle is loaded again from the same second.
+    private func watchStall() {
+        stallTask?.cancel()
+        if hasStarted { askForTime() }
+        stallTask = Task {
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, isWaiting, hasStarted, !isPaused, problem == nil else { return }
+            attempt = 0
+            reload(from: time, because: "stuck in the middle")
+        }
+    }
+
+    /// Play was pressed. If the picture still stands still after a while, the page did not listen.
+    private func watchResume() {
+        let (id, start) = (video?.id, time)
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard video?.id == id, hasStarted, !isPaused, !isWaiting, problem == nil, time == start else { return }
+            attempt = 0
+            reload(from: time, because: "Play was ignored")
+        }
+    }
+
