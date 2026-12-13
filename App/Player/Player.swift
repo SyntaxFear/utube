@@ -252,3 +252,17 @@ final class Player {
         load(from: library.resumePoint(for: old.id))
     }
 
+    func raiseCaptions(_ on: Bool) { page.run("quietPlayer.raise(\(on))") }
+    func goLive() { page.run("quietPlayer.goLive()") }
+    func seek(to seconds: Double) {
+        time = max(0, length > 0 ? min(seconds, length) : seconds)
+        isFinished = false
+        page.run("quietPlayer.seek(\(time))")
+    }
+
+    /// For Timings: is the app open, away, or is the phone locked?
+    private var whereabouts: String {
+        let app = UIApplication.shared
+        return app.applicationState != .background ? "open" : app.isProtectedDataAvailable ? "away" : "locked"
+    }
+
