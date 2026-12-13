@@ -422,3 +422,26 @@ final class Player {
         watchStart(from: start)
     }
 
+    /// The page is gone while paused. Its thumbnail is shown until Play loads it again.
+    private func waitToReload() {
+        note()
+        mustReload = true
+        hasStarted = false
+        isWaiting = false
+    }
+
+    /// Loads the page again, and the video in it.
+    private func reload(from start: Double, because reason: String) {
+        guard let id = video?.id else { return }
+        Timings.note("loading again (\(whereabouts)): \(reason)")
+        hasStarted = false
+        isWaiting = true
+        askedAt = Date()
+        askForTime()
+        mustRestore = true
+        page.dropWaiting()
+        pageIsOld = false
+        page.open(id)
+        load(from: start)
+    }
+
