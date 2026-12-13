@@ -445,3 +445,30 @@ final class Player {
         load(from: start)
     }
 
+    private func watchStart(from start: Double) {
+        guard let id = video?.id else { return }
+        attempt += 1
+        startCheck += 1 // Never starts over, so an old check can't be mistaken for this one.
+        let (mine, check) = (attempt, startCheck)
+        // Away from the app, nobody can press "Try again", so it looks sooner, and asks the same page a few
+        // times: each time also renews the silence that keeps iOS from ending the sound, and on a locked
+        // phone a new page is the hardest thing to start. The waits grow, for slow internet.
+        let isAway = UIApplication.shared.applicationState == .background
+        Task {
+            // Normally a video starts within a second or two.
+            try? await Task.sleep(for: .seconds(isAway ? [8, 15, 25][min(mine, 3) - 1] : 14))
+            guard video?.id == id, !hasStarted, !isPaused, problem == nil, check == startCheck else { return }
+            if mine <= 3 && isAway && page.isReady {
+                Timings.note("asking the same page again (\(whereabouts))")
+                page.run("quietPlayer.load(\(Self.quoted(id)), \(start))")
+                watchStart(from: start)
+            } else if mine <= (isAway ? 4 : 1) { reload(from: start, because: "slow start") } else {
+                // Without the video's info the internet is the likely cause; with it, YouTube's player is.
+                // A page that never became ready says the same as missing info.
+                info == nil || !page.isReady
+                    ? stop(with: Problem(title: "This is taking too long", detail: "The internet connection seems slow. Trying again by itself.", isOffline: true))
+                    : fail(Problem(title: "This is taking too long", detail: "YouTube's player isn't answering. Try again, or choose another video."))
+            }
+        }
+    }
+
