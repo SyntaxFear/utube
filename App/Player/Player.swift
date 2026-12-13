@@ -572,3 +572,43 @@ final class Player {
         stayAwake = .invalid
     }
 
+    /// The screen stays on while you watch, and may go dark while you only listen.
+    private func keepScreenOn() { UIApplication.shared.isIdleTimerDisabled = isOpen && !isPaused && video != nil && problem == nil }
+
+    private func note() {
+        guard let video, hasStarted, !video.isLive, !isLive else { return }
+        library.note(video.id, seconds: isFinished ? length : time, length: length)
+    }
+
+    private func received(_ message: [String: Any]) {
+        TestSupport.heard(message)
+        if message["ready"] != nil {
+            if let visitor = message["visitor"] as? String, !visitor.isEmpty { YouTube.visitor = visitor }
+            if let version = message["version"] as? String, !version.isEmpty { YouTube.siteVersion = version }
+            if fills { page.run("quietPlayer.fill(true)") }
+            Timings.note("player ready \(Timings.sinceOpening) ms after opening")
+        } else if let state = message["state"] as? [String: Any] {
+            update(state)
+        } else if let id = message["moved"] as? String {
+            moved(to: id, skipped: message["skipped"] as? Bool ?? false, back: message["back"] as? Bool ?? false)
+        } else if let refusal = message["refused"] as? String {
+            Timings.note("iOS did not let it play (\(whereabouts)): \(refusal)")
+        } else if let button = message["pressed"] as? String {
+            pressed(button)
+        } else if message["ended"] != nil {
+            Timings.note("ended, nothing next (\(whereabouts))")
+            isFinished = true
+            isPaused = true
+            note()
+        } else if message["failed"] as? String == video?.id, video != nil {
+            let reason = message["reason"] as? String ?? ""
+            fail(Problem(title: reason.isEmpty ? "This video can't be played" : reason, detail: message["detail"] as? String ?? "", isRefused: true))
+        } else if message["crashed"] != nil {
+            Timings.note("the page was unloaded")
+            attempt = 0
+            if video == nil { page.open(Self.placeholder) } else if isPaused { waitToReload() } else { reload(from: time, because: "the page crashed") }
+        } else if let reason = message["offline"] as? String, video != nil {
+            stop(with: Problem(title: "No connection to YouTube", detail: reason, isOffline: true))
+        }
+    }
+
