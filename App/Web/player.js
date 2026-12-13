@@ -135,3 +135,35 @@
     return { list: list.map((t) => ({ code: t.languageCode, name: t.name?.simpleText ?? t.name?.runs?.map((r) => r.text).join('') ?? t.languageCode })), current };
   };
 
+  window.quietPlayer = {
+    load, seek, resume, goNext, goBack,
+    pause: () => { youTube()?.pauseVideo(); endFiller(); },
+    // Closed by the user: from here nothing may start by itself again.
+    stop: () => { youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
+    around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
+    // Real time and video time together, to see how much sound was lost while leaving or returning.
+    clock: () => {
+      const v = video();
+      return v && !v.paused && v.playbackRate === 1 ? [performance.now(), v.currentTime * 1000] : null;
+    },
+    goLive: () => {
+      const player = youTube();
+      if (player?.seekToLiveHead) player.seekToLiveHead(); else seek(player?.getDuration?.() ?? 0);
+      resume();
+    },
+    raise: (on) => document.documentElement.toggleAttribute('data-raise', on),
+    fill: (on) => document.documentElement.toggleAttribute('data-fill', on),
+    speed: (rate) => youTube()?.setPlaybackRate(rate),
+    quality: (name) => youTube()?.setPlaybackQualityRange(name, name),
+    captions: (code) => {
+      const player = youTube();
+      player?.loadModule?.('captions');
+      player?.setOption?.('captions', 'track', code ? { languageCode: code } : {});
+    },
+    options: () => {
+      const player = youTube();
+      return { captions: captions(), speed: player?.getPlaybackRate?.() ?? 1,
+        qualities: player?.getAvailableQualityLevels?.() ?? [], quality: player?.getPlaybackQuality?.() ?? '' };
+    },
+  };
+
