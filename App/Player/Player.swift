@@ -281,3 +281,22 @@ final class Player {
         reload(from: time, because: "trying again")
     }
 
+    /// Called when a video starts while nothing of YouTube's was playing.
+    @ObservationIgnored var takesOver: () -> Void = {}
+
+    /// Your own music plays now. The page is let go completely, or it would keep the lock screen's buttons.
+    func standAside() {
+        close()
+        page.letGo()
+    }
+    /// Ready again for the next video.
+    func comeBack() { if video == nil && page.hasFailed { page.open(library.watched.first?.id ?? Self.placeholder) } }
+
+    /// Signed in or out: the page has to be loaded again to know. A video that plays goes on first.
+    func accountChanged() {
+        if video == nil { page.open(library.watched.first?.id ?? Self.placeholder) } else {
+            pageIsOld = true
+            loadInfo() // Your like and subscription are part of it.
+        }
+    }
+
