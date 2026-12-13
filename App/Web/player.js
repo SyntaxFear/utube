@@ -111,3 +111,27 @@
     tell({ moved: id, back: true });
   }
 
+  // The page must not hear that a video ended, or it opens its own next one.
+  window.addEventListener('ended', (event) => {
+    // If an ad ever gets through, its end is not the end of the video.
+    if (!wanted || event.target !== video() || youTube().classList?.contains('ad-showing')) return;
+    event.stopImmediatePropagation();
+    if (!mayMoveOn || !goNext()) tell({ ended: true });
+  }, true);
+
+  document.addEventListener('playing', (event) => {
+    if (event.target === video()) endFiller();
+    if (wanted && youTube()?.isMuted?.()) youTube().unMute();
+  }, true);
+
+  const captions = () => {
+    const player = youTube();
+    // Read from the video's own data: YouTube's captions part only knows them once captions are on.
+    const all = player?.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    // One for each language: written by a person if there is one, else the automatic one.
+    const list = all.filter((t, i) => i === all.findIndex((o) => o.languageCode === t.languageCode && o.kind !== 'asr')
+      || (t.kind === 'asr' && !all.some((o) => o.languageCode === t.languageCode && o.kind !== 'asr')));
+    const current = player?.getOption?.('captions', 'track')?.languageCode ?? '';
+    return { list: list.map((t) => ({ code: t.languageCode, name: t.name?.simpleText ?? t.name?.runs?.map((r) => r.text).join('') ?? t.languageCode })), current };
+  };
+
