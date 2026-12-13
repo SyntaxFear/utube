@@ -266,3 +266,18 @@ final class Player {
         return app.applicationState != .background ? "open" : app.isProtectedDataAvailable ? "away" : "locked"
     }
 
+    /// The button. From here the app also keeps trying by itself again.
+    func tryAgain() {
+        retries = 0
+        startAgain()
+    }
+
+    private func startAgain() {
+        retryTask?.cancel()
+        problem = nil
+        attempt = 0
+        isPaused = false
+        if info == nil { loadInfo() }
+        reload(from: time, because: "trying again")
+    }
+
