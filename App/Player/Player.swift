@@ -82,3 +82,41 @@ final class Player {
     @ObservationIgnored private var sentBefore: [Video] = []
     @ObservationIgnored private var stayAwake = UIBackgroundTaskIdentifier.invalid
 
+    // Only used to have a player ready the very first time; it does not play. YouTube bases its first
+    // recommendations on it, so it is a popular song and not something odd.
+    private static let placeholder = "kJQP7kiw5Fk"
+
+    init(library: Library, page: PlayerPage? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch) {
+        self.library = library
+        self.page = page ?? PlayerPage()
+        self.askYouTube = askYouTube
+        let page = self.page
+        page.received = { [weak self] in self?.received($0) }
+        page.warmUp(with: library.watched.first?.id ?? Self.placeholder)
+        let events: [(Notification.Name, String)] = [
+            (UIScene.willDeactivateNotification, "setLeaving(true)"),
+            (UIScene.didEnterBackgroundNotification, "left()"),
+            (UIScene.didActivateNotification, "setLeaving(false)"),
+        ]
+        measureLeaving()
+        // Headphones taken off: always silent, never on through the speaker.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] change in
+            let reason = change.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { if self?.video != nil { self?.pause() } }
+        }
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                self?.internetIsBack()
+                NotificationCenter.default.post(name: .internetIsBack, object: nil)
+            }
+        }
+        network.start(queue: .main)
+        for (name, call) in events {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.page.tellPage("window.__quietTubeBackground?.\(call)") }
+            }
+        }
+    }
+
