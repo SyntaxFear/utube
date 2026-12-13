@@ -88,3 +88,26 @@
     youTube()?.playVideo();
   };
 
+  // Moving on happens here and not in the app, because iOS may have put the app to sleep.
+  function goNext() {
+    const next = after.shift();
+    if (!next) return false;
+    const { id, start } = next;
+    const wasRefused = failedId === wanted;
+    const v = video();
+    if (!wasRefused) before = { id: wanted, start: v && !v.ended && v.duration > 420 ? v.currentTime : 0 };
+    load(id, start);
+    skipsFailures = true;
+    tell({ moved: id, skipped: wasRefused });
+    return true;
+  }
+  function goBack() {
+    // Five seconds in, Previous means "from the start". A live stream has no start to go to.
+    const isLive = !!youTube()?.getVideoData?.().isLive;
+    if (isLive ? !before : !before || video()?.currentTime > 5) return isLive ? undefined : seek(0);
+    const { id, start } = before;
+    before = null;
+    load(id, start);
+    tell({ moved: id, back: true });
+  }
+
