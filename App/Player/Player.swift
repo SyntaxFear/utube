@@ -236,3 +236,19 @@ final class Player {
         watchResume()
         if !hasStarted { attempt = 0; askedAt = Date(); watchStart(from: start) }
     }
+    func pause() { isPaused = true; page.run("quietPlayer.pause()"); note(); endAskedTime() }
+    var hasNext: Bool { !upcoming.isEmpty }
+
+    func next() {
+        if page.isReady { return page.run("quietPlayer.goNext()") }
+        guard let new = upcoming.first else { return }
+        advance(to: new, skipped: problem?.isRefused == true)
+        load(from: library.resumePoint(for: new.id))
+    }
+    func previous() {
+        if page.isReady { return page.run("quietPlayer.goBack()") }
+        guard let old = earlier.last else { return }
+        goBack(to: old)
+        load(from: library.resumePoint(for: old.id))
+    }
+
