@@ -396,3 +396,29 @@ final class Player {
         loadInfo()
     }
 
+    private func advance(to new: Video, skipped: Bool) {
+        if let place = upcoming.firstIndex(where: { $0.id == new.id }) { fallback = Array(upcoming.dropFirst(place + 1)) }
+        if let video { if skipped { library.forgetUnplayed(video.id) } else { earlier.append(video) } }
+        show(new)
+    }
+    private func goBack(to old: Video) {
+        if let video { queue.insert(video, at: 0) }
+        earlier.removeLast()
+        show(old, goingBack: true)
+    }
+
+    private func load(from start: Double) {
+        guard let id = video?.id else { return }
+        page.dropWaiting()
+        time = start
+        mustReload = false
+        // Away from the app the page stays: opening a new one there is what most often fails.
+        if page.hasFailed || (pageIsOld && UIApplication.shared.applicationState == .active) {
+            pageIsOld = false
+            page.open(id)
+        }
+        page.run("quietPlayer.load(\(Self.quoted(id)), \(start))")
+        prepareNeighbours()
+        watchStart(from: start)
+    }
+
