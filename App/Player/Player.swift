@@ -152,3 +152,30 @@ final class Player {
         }
     }
 
+    // MARK: Buttons
+
+    /// `before` are the ones above it in a playlist, so Previous goes there.
+    func play(_ new: Video, before: [Video] = [], queue: [Video] = [], from list: UUID? = nil, at place: Double? = nil, open: Bool = true) {
+        if video == nil { takesOver() }
+        if open { isOpen = true }
+        // What you put in line yourself with "Play next" stays in line.
+        let mine = self.queue.filter { $0.id != new.id }
+        self.queue = mine.filter { chosenIDs.contains($0.id) }
+            + queue.filter { !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) }
+            + mine.filter { lastIDs.contains($0.id) }
+        listID = list
+        listed = Set((before + [new] + queue).map(\.id))
+        if new.id == video?.id && problem == nil {
+            if let place { seek(to: place) }
+            if isPaused { resume() }
+            prepareNeighbours()
+            return
+        }
+        if let video, video.id != new.id, problem?.isRefused != true { earlier.append(video) }
+        earlier += before
+        fallback = []
+        isUpright = false
+        show(new)
+        load(from: place ?? library.resumePoint(for: new.id))
+    }
+
