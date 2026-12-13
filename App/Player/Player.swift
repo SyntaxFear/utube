@@ -345,3 +345,17 @@ final class Player {
         options.caption = json["captions"]["current"].string ?? ""
         options.qualities = json["qualities"].array.compactMap(\.string)
     }
+    func setSpeed(_ rate: Double) { speed = rate; options.speed = rate; page.run("quietPlayer.speed(\(rate))") }
+    func setCaption(_ code: String) { options.caption = code; page.run("quietPlayer.captions(\(Self.quoted(code)))") }
+    /// The picture fills the whole screen, and its edges are cut off.
+    var fills = false { didSet { if fills != oldValue { page.run("quietPlayer.fill(\(fills))") } } }
+    func hurry(_ on: Bool) { page.run("quietPlayer.speed(\(on ? 2 : options.speed))") }
+    func setQuality(_ name: String) { options.quality = name; page.run("quietPlayer.quality(\(Self.quoted(name)))") }
+
+    #if DEBUG
+    /// Puts these in line, also the one that is playing. For testing the way from one video to the next.
+    func lineUp(_ videos: [Video]) { queue = videos; prepareNeighbours() }
+    #endif
+
+    // MARK: Inside
+
