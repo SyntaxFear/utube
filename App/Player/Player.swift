@@ -42,3 +42,43 @@ final class Player {
     /// Your speed stays for the next videos too, as in YouTube's own app.
     @ObservationIgnored private var speed = 1.0
 
+    /// The big player is open. When it is not, the small one above the tabs shows the picture.
+    var isOpen = false { didSet { if isOpen != oldValue { ScreenTurning.allow(isOpen); keepScreenOn() } } }
+    var autoplay = UserDefaults.standard.object(forKey: "autoplay") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoplay, forKey: "autoplay"); prepareNeighbours() }
+    }
+
+    @ObservationIgnored let page: PlayerPage
+    @ObservationIgnored private let askYouTube: (String) async throws -> WatchInfo
+    @ObservationIgnored private let library: Library
+    @ObservationIgnored private var earlier: [Video] = []
+    /// Suggestions of the video before. They are used until the new ones arrive, so a weak connection
+    /// or a video that can't be played never stops the sound on a locked phone.
+    @ObservationIgnored private var fallback: [Video] = []
+    /// The playlist the queue came from, so its later parts can still be added.
+    @ObservationIgnored private var listID: UUID?
+    @ObservationIgnored private var listed: Set<String> = []
+    @ObservationIgnored private var chosenIDs: Set<String> = []
+    @ObservationIgnored private var lastIDs: Set<String> = []
+    @ObservationIgnored private var infoTask: Task<Void, Never>?
+    @ObservationIgnored private var stallTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var retries = 0
+    @ObservationIgnored private var offlineSince = Date()
+    @ObservationIgnored private let network = NWPathMonitor()
+    @ObservationIgnored private var lastNoted = 0.0
+    @ObservationIgnored private var awayCheck: (id: String, clock: [Double])?
+    @ObservationIgnored private var askedAt = Date()
+    @ObservationIgnored private var attempt = 0
+    @ObservationIgnored private var startCheck = 0
+    @ObservationIgnored private var refusals = 0
+    /// Loaded before you signed in or out.
+    @ObservationIgnored private var pageIsOld = false
+    /// The page was unloaded while paused, so Play has to load the video again.
+    @ObservationIgnored private var mustReload = false
+    /// A page that is loaded again forgets speed, quality and captions, so yours are set again.
+    @ObservationIgnored private var mustRestore = false
+    /// The list the page had before the newest one, in case it moved on just before that arrived.
+    @ObservationIgnored private var sentBefore: [Video] = []
+    @ObservationIgnored private var stayAwake = UIBackgroundTaskIdentifier.invalid
+
