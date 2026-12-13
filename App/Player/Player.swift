@@ -538,3 +538,20 @@ final class Player {
         }
     }
 
+    /// Tells the page what comes before and after, so it can move on by itself on the lock screen.
+    private func prepareNeighbours() {
+        guard video != nil else { return }
+        var heard = Set(earlier.suffix(20).map(\.id) + queue.map(\.id) + [video!.id])
+        // Live and coming videos never end or can't start yet, so they are never chosen automatically.
+        let offered = info.map { $0.mix + $0.related.videos } ?? []
+        let suggested = (offered.isEmpty ? fallback : offered)
+            .filter { !$0.isLive && !$0.length.isEmpty && heard.insert($0.id).inserted }
+        hasEarlier = !earlier.isEmpty
+        sentBefore = upcoming
+        upcoming = Array((queue + suggested).prefix(12))
+        // A video you went back from waits in the queue too, but only a real list plays on by itself.
+        let hasOwnList = !queue.isEmpty && (listID != nil || !chosenIDs.isEmpty || !lastIDs.isEmpty)
+        let next = upcoming.map(place).joined(separator: ",")
+        page.run("quietPlayer.around(\(earlier.last.map(place) ?? "null"), [\(next)], \(autoplay || hasOwnList))")
+    }
+
