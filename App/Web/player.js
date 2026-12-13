@@ -185,3 +185,49 @@
     document.addEventListener('playing', install, true);
   }
 
+  // Tells the app what is going on, a few times a second, but only when something changed.
+  let ready = false;
+  let last = '';
+  function report() {
+    const player = youTube();
+    if (!ready && player?.loadVideoById && player.getVideoData && window.ytcfg?.get('INNERTUBE_CONTEXT')) {
+      ready = true;
+      const { visitorData, clientVersion } = window.ytcfg.get('INNERTUBE_CONTEXT').client;
+      tell({ ready, visitor: visitorData ?? '', version: clientVersion ?? '' });
+    }
+    if (!ready || !wanted) return;
+    // YouTube stops by itself after hours without a touch. This says someone is still here.
+    window._lact = Date.now();
+    const v = video();
+    const answer = player.getPlayerResponse?.();
+    const status = answer?.playabilityStatus;
+    if (answer?.videoDetails?.videoId !== wanted && player.getVideoData().video_id !== wanted) return;
+    if (status && status.status !== 'OK' && failedId !== wanted) {
+      failedId = wanted;
+      if (skipsFailures && skipped < 5) {
+        skipped++;
+        if (goNext()) return;
+      }
+      skipped = 0;
+      const extra = status.errorScreen?.playerErrorMessageRenderer?.subreason;
+      const detail = extra?.simpleText ?? extra?.runs?.map((run) => run.text).join('') ?? '';
+      tell({ failed: wanted, reason: status.reason ?? '', detail });
+      return;
+    }
+    if (!v) return;
+    if (!v.paused && v.currentTime > 0 && v.readyState > 2) skipped = 0;
+    const buffered = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+    const state = {
+      id: wanted, time: v.currentTime, length: Number.isFinite(v.duration) ? v.duration : 0, buffered,
+      paused: v.paused, waiting: !v.paused && v.readyState < 3, wide: v.videoWidth, high: v.videoHeight,
+      live: !!player.getVideoData().isLive, behind: player.isAtLiveHead?.() === false,
+    };
+    const text = JSON.stringify(state);
+    if (text === last) return;
+    last = text;
+    tell({ state });
+  }
+  setInterval(report, 200);
+  for (const type of ['play', 'playing', 'pause', 'seeked', 'waiting', 'loadedmetadata'])
+    document.addEventListener(type, report, true);
+})();
