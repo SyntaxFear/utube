@@ -300,3 +300,27 @@ final class Player {
         }
     }
 
+    func close() {
+        defer { if pageIsOld { pageIsOld = false; accountChanged() } }
+        note()
+        page.dropWaiting()
+        page.run("quietPlayer.stop()")
+        endAskedTime()
+        infoTask?.cancel()
+        stallTask?.cancel()
+        retryTask?.cancel()
+        isOpen = false
+        video = nil
+        isPaused = true
+        info = nil
+        queue = []
+        earlier = []
+        upcoming = []
+        fallback = []
+        listID = nil
+        isUpright = false
+        chosenIDs = []
+        lastIDs = []
+        problem = nil
+    }
+
