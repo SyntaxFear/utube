@@ -555,3 +555,20 @@ final class Player {
         page.run("quietPlayer.around(\(earlier.last.map(place) ?? "null"), [\(next)], \(autoplay || hasOwnList))")
     }
 
+    /// A video and the second where it goes on, for the page.
+    private func place(_ video: Video) -> String {
+        "{id:\(Self.quoted(video.id)),start:\(library.resumePoint(for: video.id))}"
+    }
+
+    /// Until a video plays there is no sound, and iOS puts silent apps to sleep on a locked phone.
+    /// This asks it to wait until then.
+    private func askForTime() {
+        endAskedTime()
+        stayAwake = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endAskedTime() }
+    }
+    private func endAskedTime() {
+        guard stayAwake != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(stayAwake)
+        stayAwake = .invalid
+    }
+
