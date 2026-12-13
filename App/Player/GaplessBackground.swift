@@ -12,3 +12,15 @@ enum GaplessBackground {
         silence("_applicationDidEnterBackground:", in: page, argumentCount: 1)
     }
 
+    private static func silence(_ name: String, in type: AnyClass, argumentCount: Int) {
+        let selector = NSSelectorFromString(name)
+        guard let method = class_getInstanceMethod(type, selector) else {
+            NSLog("QuietTube: WebKit no longer has \(name)")
+            return
+        }
+        let nothing: Any = argumentCount == 0
+            ? { (_: AnyObject) in } as @convention(block) (AnyObject) -> Void
+            : { (_: AnyObject, _: AnyObject?) in } as @convention(block) (AnyObject, AnyObject?) -> Void
+        class_replaceMethod(type, selector, imp_implementationWithBlock(nothing), method_getTypeEncoding(method))
+    }
+}
