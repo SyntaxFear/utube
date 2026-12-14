@@ -232,3 +232,30 @@ final class SongPlayer {
 
     // MARK: Long recordings go on where you stopped
 
+    private func resumePoint(for song: Song) -> Double {
+        let old = (UserDefaults.standard.dictionary(forKey: "songPlaces") as? [String: Double])?[song.id] ?? 0
+        return song.length > 420 && old > 15 && old < song.length * 0.95 ? old : 0
+    }
+    private func remember() {
+        guard let song, song.length > 420 else { return }
+        var places = UserDefaults.standard.dictionary(forKey: "songPlaces") as? [String: Double] ?? [:]
+        places[song.id] = now
+        UserDefaults.standard.set(places, forKey: "songPlaces")
+    }
+
+    // MARK: Lock screen, calls and headphones
+
+    private func tellLockScreen() {
+        guard let song else { return }
+        var facts: [String: Any] = [
+            MPMediaItemPropertyTitle: song.title, MPMediaItemPropertyArtist: song.artist, MPMediaItemPropertyAlbumTitle: song.album,
+            MPMediaItemPropertyPlaybackDuration: song.length, MPNowPlayingInfoPropertyElapsedPlaybackTime: now,
+            MPNowPlayingInfoPropertyPlaybackRate: isPaused ? 0 : speed, MPNowPlayingInfoPropertyDefaultPlaybackRate: speed,
+        ]
+        if let image = UIImage(contentsOfFile: store.picture(of: song).path(percentEncoded: false)) {
+            facts[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = facts
+        MPNowPlayingInfoCenter.default().playbackState = isPaused ? .paused : .playing
+    }
+
