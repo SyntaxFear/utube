@@ -12,3 +12,21 @@ struct PlayerSurface: UIViewRepresentable {
     func updateUIView(_ view: SurfaceView, context: Context) { view.isInUse = player.isOpen == isBig }
 }
 
+final class SurfaceView: UIView {
+    private let webView: WKWebView
+    private var stillPicture: UIView?
+    var isInUse = false { didSet { takePicture() } }
+
+    init(webView: WKWebView) {
+        self.webView = webView
+        super.init(frame: .zero)
+        clipsToBounds = true
+        isUserInteractionEnabled = false
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(leave), name: UIScene.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(comeBack), name: UIScene.willEnterForegroundNotification, object: nil)
+        // During launch iOS can still count the app as "in the background", so look again once it isn't.
+        center.addObserver(self, selector: #selector(takePicture), name: UIScene.didActivateNotification, object: nil)
+    }
+    required init?(coder: NSCoder) { fatalError("not used") }
+
