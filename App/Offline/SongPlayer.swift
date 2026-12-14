@@ -275,3 +275,26 @@ final class SongPlayer {
         }
     }
 
+    private func takeButtons() {
+        dropButtons()
+        let center = MPRemoteCommandCenter.shared()
+        func on(_ command: MPRemoteCommand, _ run: @escaping @MainActor (SongPlayer, MPRemoteCommandEvent) -> Void) {
+            command.isEnabled = true
+            buttons.append((command, command.addTarget { [weak self] event in
+                MainActor.assumeIsolated {
+                    guard let self, self.song != nil else { return .noActionableNowPlayingItem }
+                    run(self, event)
+                    return .success
+                }
+            }))
+        }
+        on(center.playCommand) { player, _ in player.resume() }
+        on(center.pauseCommand) { player, _ in player.pause() }
+        on(center.togglePlayPauseCommand) { player, _ in player.togglePlay() }
+        on(center.nextTrackCommand) { player, _ in player.next() }
+        on(center.previousTrackCommand) { player, _ in player.previous() }
+        on(center.changePlaybackPositionCommand) { player, event in
+            if let place = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime { player.seek(to: place) }
+        }
+    }
+
