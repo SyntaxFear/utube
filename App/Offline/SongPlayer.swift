@@ -20,3 +20,29 @@ final class SongPlayer {
     private(set) var order: [Song] = []
     private(set) var place = 0
 
+    let equalizer: Equalizer
+    /// Made with the first song: making it takes a moment, and opening the app must stay fast.
+    @ObservationIgnored private lazy var chain: SoundChain = {
+        let chain = SoundChain()
+        #if targetEnvironment(simulator)
+        chain.engine.mainMixerNode.outputVolume = 0 // The simulator plays through the Mac's speakers.
+        #endif
+        return chain
+    }()
+    /// Called when a song takes over, so nothing else plays at the same time, and when it is closed.
+    @ObservationIgnored var takesOver: () -> Void = {}
+    @ObservationIgnored var letsGo: () -> Void = {}
+    @ObservationIgnored private let store: SongStore
+    @ObservationIgnored private var source: [Song] = []
+    @ObservationIgnored private var file: AVAudioFile?
+    /// Where in the file the sound that plays now began.
+    @ObservationIgnored private var begin = 0.0
+    /// The last known place, also while the app is not on screen. The engine can't say it once it stopped.
+    @ObservationIgnored private var lastNow = 0.0
+    /// Every start gets a new number, so the end of an older one is not mistaken for this one's.
+    @ObservationIgnored private var turn = 0
+    @ObservationIgnored private var clock: Task<Void, Never>?
+    @ObservationIgnored private var wasInterrupted = false
+    @ObservationIgnored private var buttons: [(MPRemoteCommand, Any)] = []
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
