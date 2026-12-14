@@ -118,3 +118,23 @@ final class SongPlayer {
         start(tries: order.count)
     }
 
+    func toggleShuffle() {
+        shuffles.toggle()
+        guard let song else { return }
+        order = shuffles ? [song] + source.filter { $0.id != song.id }.shuffled() : source
+        place = order.firstIndex { $0.id == song.id } ?? 0
+    }
+
+    func close() {
+        guard song != nil else { return }
+        remember()
+        turn += 1
+        chain.song.stop()
+        chain.engine.stop()
+        clock?.cancel()
+        (song, file, order, source, place, time, isPaused, isOpen) = (nil, nil, [], [], 0, 0, true, false)
+        dropButtons()
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        letsGo()
+    }
+
