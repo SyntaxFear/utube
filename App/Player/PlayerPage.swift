@@ -107,3 +107,17 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         received(["crashed": true])
     }
 
+    private static func file(_ name: String, _ ext: String) -> URL {
+        Bundle.main.url(forResource: name, withExtension: ext)!
+    }
+
+    /// Prepared ad rules are kept between launches, so only a changed file is prepared again.
+    private func adRules() async throws -> WKContentRuleList? {
+        let rules = try String(contentsOf: Self.file("ad-rules", "json"), encoding: .utf8)
+        guard let store = WKContentRuleListStore.default() else { return nil }
+        let name = "ads-" + SHA256.hash(data: Data(rules.utf8)).prefix(6).map { String(format: "%02x", $0) }.joined()
+        if let ready = try? await store.contentRuleList(forIdentifier: name) { return ready }
+        for old in await store.availableIdentifiers() ?? [] { try? await store.removeContentRuleList(forIdentifier: old) }
+        return try await store.compileContentRuleList(forIdentifier: name, encodedContentRuleList: rules)
+    }
+}
