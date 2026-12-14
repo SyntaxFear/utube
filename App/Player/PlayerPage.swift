@@ -58,3 +58,20 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         newest = webView.load(URLRequest(url: URL(string: "https://\(site)/watch?v=\(id)")!))
     }
 
+    /// Empties the page. It is opened again when a video is wanted.
+    func letGo() {
+        waiting = []
+        isReady = false
+        hasFailed = true
+        hasArrived = false
+        newest = nil
+        webView.loadHTMLString("", baseURL: nil)
+    }
+
+    func run(_ code: String) {
+        guard isReady else { waiting.append(code); return }
+        webView.evaluateJavaScript(code) { _, problem in
+            if let problem { NSLog("QuietTube: player said \(problem)") }
+        }
+    }
+
