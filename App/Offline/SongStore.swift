@@ -131,3 +131,26 @@ final class SongStore {
         else if unreadable { problem = "Nothing new was added. The files are already here, or they are protected and can't be played outside their own app." }
     }
 
+    /// False when it could not be copied. A file that is already here, with the same size, counts as copied.
+    nonisolated private static func copy(_ file: URL, to folder: URL) -> Bool {
+        guard kinds.contains(file.pathExtension.lowercased()) else { return false }
+        func size(_ url: URL) -> Int? { (try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)))?[.size] as? Int }
+        let (name, ext) = (file.deletingPathExtension().lastPathComponent, file.pathExtension)
+        for number in 1...99 {
+            let place = folder.appending(path: number == 1 ? "\(name).\(ext)" : "\(name) \(number).\(ext)")
+            if let there = size(place) { if there == size(file) { return true } else { continue } }
+            return (try? FileManager.default.copyItem(at: file, to: place)) != nil
+        }
+        return false
+    }
+
+    func delete(_ song: Song) {
+        do {
+            let file = file(of: song)
+            if FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) { try FileManager.default.removeItem(at: file) }
+            try? FileManager.default.removeItem(at: picture(of: song))
+            songs.removeAll { $0.id == song.id }
+            save()
+        } catch { problem = "This song couldn't be deleted." }
+    }
+
