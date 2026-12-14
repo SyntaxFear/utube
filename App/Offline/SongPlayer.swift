@@ -298,3 +298,29 @@ final class SongPlayer {
         }
     }
 
+    private func listen() {
+        func on(_ name: Notification.Name, _ run: @escaping @MainActor (SongPlayer, [AnyHashable: Any]) -> Void) {
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] news in
+                MainActor.assumeIsolated { if let self { run(self, news.userInfo ?? [:]) } }
+            })
+        }
+        on(AVAudioSession.interruptionNotification) { player, info in
+            let kind = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            if kind == .began, !player.isPaused { player.pause(); player.wasInterrupted = true } else if kind == .ended, player.wasInterrupted {
+                player.wasInterrupted = false
+                let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+                if options.contains(.shouldResume) { player.resume() }
+            }
+        }
+        // Headphones taken off: always silent, never on through the speaker.
+        on(AVAudioSession.routeChangeNotification) { player, info in
+            if info[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue { player.pause() }
+        }
+        // Other headphones can work at another rate; the engine stops for that and has to be started again.
+        on(.AVAudioEngineConfigurationChange) { player, _ in
+            if !player.isPaused && !player.chain.engine.isRunning { player.play(from: player.lastNow) }
+        }
+        on(UIApplication.willEnterForegroundNotification) { player, _ in player.time = player.now }
+        on(UIApplication.didEnterBackgroundNotification) { player, _ in player.time = player.now; player.remember() }
+    }
+}
