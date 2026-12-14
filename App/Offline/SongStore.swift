@@ -53,3 +53,32 @@ final class SongStore {
         SHA256.hash(data: Data(id.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() + ".jpg"
     }
 
+    /// Finds new, changed and removed files. One look at a time.
+    func look() async {
+        lastLook = Task { [lastLook] in
+            await lastLook?.value
+            let (folder, pictures, known) = (folder, pictures, Dictionary(uniqueKeysWithValues: songs.map { ($0.id, $0) }))
+            let found = await Task.detached { await Self.read(folder, known: known, pictures: pictures) }.value
+            if Set(found) != Set(songs) { songs = found; sort(); save() }
+            hasLooked = true
+        }
+        await lastLook?.value
+    }
+
+    nonisolated private static func read(_ folder: URL, known: [String: Song], pictures: URL) async -> [Song] {
+        let facts: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey, .isRegularFileKey]
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: facts, options: [.skipsHiddenFiles])?.allObjects as? [URL] ?? []
+        var found: [Song] = []
+        for file in files where kinds.contains(file.pathExtension.lowercased()) {
+            guard let values = try? file.resourceValues(forKeys: Set(facts)), values.isRegularFile == true else { continue }
+            let id = String(file.resolvingSymlinksInPath().path(percentEncoded: false).dropFirst(folder.path(percentEncoded: false).count))
+                .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            let (size, changed) = (values.fileSize ?? 0, values.contentModificationDate ?? .distantPast)
+            if let old = known[id], old.size == size, abs(old.changed.timeIntervalSince(changed)) < 1 { found.append(old); continue }
+            guard var song = await describe(file, id: id, picture: pictures.appending(path: name(for: id))) else { continue }
+            (song.size, song.changed, song.added) = (size, changed, known[id]?.added ?? Date())
+            found.append(song)
+        }
+        return found
+    }
+
