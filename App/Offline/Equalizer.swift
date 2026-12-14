@@ -79,3 +79,9 @@ final class SoundChain {
         format = new
     }
 
+    func use(gains: [Float], isOn: Bool) {
+        for (band, gain) in zip(equalizer.bands, gains) { band.gain = gain }
+        equalizer.globalGain = -max(0, gains.max() ?? 0) / 2
+        equalizer.bypass = !isOn
+    }
+}
