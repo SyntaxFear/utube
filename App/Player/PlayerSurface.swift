@@ -30,3 +30,19 @@ final class SurfaceView: UIView {
     }
     required init?(coder: NSCoder) { fatalError("not used") }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        takePicture()
+    }
+
+    @objc private func takePicture() {
+        guard isInUse, window != nil, webView.superview !== self,
+              UIApplication.shared.applicationState != .background else { return }
+        // The other place keeps a still picture, so it doesn't turn black while it slides away.
+        (webView.superview as? SurfaceView)?.leaveStill()
+        addSubview(webView)
+        stillPicture?.removeFromSuperview()
+        stillPicture = nil
+        setNeedsLayout()
+    }
+
