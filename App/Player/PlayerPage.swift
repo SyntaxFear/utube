@@ -91,3 +91,19 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         received(body)
     }
 
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        if navigation === newest { hasArrived = true }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        guard (error as NSError).code != NSURLErrorCancelled else { return }
+        hasFailed = true
+        received(["offline": error.localizedDescription])
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        isReady = false
+        hasFailed = true
+        received(["crashed": true])
+    }
+
