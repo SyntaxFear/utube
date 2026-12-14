@@ -663,3 +663,19 @@ final class Player {
         }
     }
 
+    private func moved(to id: String, skipped: Bool, back: Bool) {
+        Timings.note("moving to the \(back ? "previous" : "next") one (\(whereabouts))")
+        if back, let old = earlier.last, old.id == id {
+            goBack(to: old)
+        } else if let new = (upcoming + sentBefore).first(where: { $0.id == id }) {
+            if length > 0 && time > length - 3 { isFinished = true } // Remembered as watched to its end.
+            advance(to: new, skipped: skipped)
+        } else {
+            // Page and app must never show different videos. The app follows, so the sound goes on;
+            // the title comes with the video's info.
+            advance(to: Video(id: id, title: ""), skipped: skipped)
+        }
+        time = library.resumePoint(for: id)
+        watchStart(from: time)
+    }
+
