@@ -33,3 +33,28 @@ final class Equalizer {
 
     /// Nil when you moved the sliders yourself.
     var preset: String? { Self.presets.first { $0.gains == gains }?.name }
+    func use(_ name: String) {
+        guard let gains = Self.presets.first(where: { $0.name == name })?.gains else { return }
+        self.gains = gains
+        isOn = true
+    }
+    func set(_ band: Int, to gain: Float) {
+        guard gains.indices.contains(band) else { return }
+        let new = (min(Self.limit, max(-Self.limit, gain)) * 2).rounded() / 2
+        if gains[band] != new { gains[band] = new }
+        if !isOn { isOn = true }
+    }
+}
+
+/// The way of the sound: song → speed → equalizer → limiter → speaker.
+final class SoundChain {
+    let engine = AVAudioEngine()
+    let song = AVAudioPlayerNode()
+    let speed = AVAudioUnitTimePitch()
+    let equalizer = AVAudioUnitEQ(numberOfBands: Equalizer.bands.count)
+    /// Raised bands could get louder than a phone can play, which crackles. This holds them back.
+    private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+        componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+        componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+    private var format: AVAudioFormat?
+
