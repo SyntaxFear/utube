@@ -694,3 +694,23 @@ final class Player {
         }
     }
 
+    /// After a long break nobody expects sound to start by itself any more; then "Try again" is there.
+    private func internetIsBack() {
+        guard problem?.isOffline == true, Date().timeIntervalSince(offlineSince) < 900 else { return }
+        if isPaused {
+            // Paused meanwhile: it is ready to go on, but stays quiet.
+            problem = nil
+            waitToReload()
+        } else { startAgain() }
+    }
+
+    private func fail(_ new: Problem) {
+        stop(with: new)
+        if new.isRefused, let video { library.forgetUnplayed(video.id) }
+        // Nobody is looking at the message on a locked phone, so go on with the next video.
+        // Without internet (no info either) every next one would fail as well.
+        // Nor does it help to go on forever when YouTube refuses everything.
+        if new.isRefused { refusals += 1 }
+        if UIApplication.shared.applicationState != .active && hasNext && info != nil && refusals < 5 { next() }
+    }
+}
