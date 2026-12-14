@@ -631,3 +631,18 @@ final class Player {
         if abs(now - lastNoted) > 5 { lastNoted = now; note() }
     }
 
+    private func started() {
+        hasStarted = true
+        problem = nil
+        retries = 0
+        refusals = 0
+        endAskedTime()
+        setSpeed(speed)
+        if mustRestore {
+            mustRestore = false
+            if options.quality != "auto" { setQuality(options.quality) }
+            if !options.caption.isEmpty { setCaption(options.caption) }
+        }
+        Timings.note("video started after \(Timings.milliseconds(since: askedAt)) ms, try \(attempt), \(whereabouts)")
+    }
+
