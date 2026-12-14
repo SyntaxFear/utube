@@ -646,3 +646,20 @@ final class Player {
         Timings.note("video started after \(Timings.milliseconds(since: askedAt)) ms, try \(attempt), \(whereabouts)")
     }
 
+    /// Lock screen, headphones or Control Center. The page has already done it.
+    private func pressed(_ button: String) {
+        guard video != nil else { return }
+        Timings.note("\(button) pressed outside the app (\(whereabouts))")
+        if button == "pause" {
+            isPaused = true
+            note()
+            endAskedTime()
+        } else if problem != nil || mustReload {
+            togglePlay()
+        } else {
+            isPaused = false
+            isFinished = false
+            if !hasStarted { attempt = 0; watchStart(from: time) }
+        }
+    }
+
