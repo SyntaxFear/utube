@@ -75,3 +75,19 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
+    /// Forgets commands for a video that is no longer wanted.
+    func dropWaiting() { waiting = [] }
+
+    /// Not held back until the player is ready, because these are about the page itself.
+    func tellPage(_ code: String) { webView.evaluateJavaScript(code) }
+
+    func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard hasArrived, let body = message.body as? [String: Any] else { return }
+        if body["ready"] != nil {
+            isReady = true
+            waiting.forEach(run)
+            waiting = []
+        }
+        received(body)
+    }
+
