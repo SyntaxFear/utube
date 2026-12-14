@@ -259,3 +259,19 @@ final class SongPlayer {
         MPNowPlayingInfoCenter.default().playbackState = isPaused ? .paused : .playing
     }
 
+    private func dropButtons() {
+        buttons.forEach { $0.0.removeTarget($0.1) }
+        buttons = []
+    }
+
+    /// YouTube's page has lock-screen buttons of its own, and may clear them only a moment after a song took
+    /// over. So ours are offered once more.
+    private func takeButtonsAgain() {
+        Task {
+            for wait in [0.7, 2.5] {
+                try? await Task.sleep(for: .seconds(wait))
+                if song != nil { takeButtons(); tellLockScreen() }
+            }
+        }
+    }
+
