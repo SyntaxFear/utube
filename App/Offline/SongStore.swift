@@ -154,3 +154,16 @@ final class SongStore {
         } catch { problem = "This song couldn't be deleted." }
     }
 
+    private func sort() {
+        func name(_ text: String) -> String { text.isEmpty ? "\u{10FFFF}" : text }
+        songs.sort { a, b in
+            switch order {
+            case .newest: a.added != b.added ? a.added > b.added : a.title.localizedStandardCompare(b.title) == .orderedAscending
+            case .title: a.title.localizedStandardCompare(b.title) == .orderedAscending
+            case .artist: a.artist == b.artist ? a.title.localizedStandardCompare(b.title) == .orderedAscending
+                : name(a.artist).localizedStandardCompare(name(b.artist)) == .orderedAscending
+            }
+        }
+    }
+    private func save() { try? JSONEncoder().encode(songs).write(to: index, options: .atomic) }
+}
