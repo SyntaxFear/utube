@@ -19,3 +19,17 @@ final class Equalizer {
         ("Quiet listening", [6, 4, 0, 0, -1, 0, 1, 1, 3, 5]),
     ]
 
+    var isOn: Bool { didSet { store.set(isOn, forKey: "equalizerOn"); changed() } }
+    private(set) var gains: [Float] { didSet { store.set(gains.map(Double.init), forKey: "equalizerGains"); changed() } }
+    @ObservationIgnored var changed: () -> Void = {}
+    @ObservationIgnored private let store: UserDefaults
+
+    init(store: UserDefaults = .standard) {
+        self.store = store
+        isOn = store.bool(forKey: "equalizerOn")
+        let saved = (store.array(forKey: "equalizerGains") as? [Double])?.map(Float.init) ?? []
+        gains = saved.count == Self.bands.count ? saved : Self.presets[0].gains
+    }
+
+    /// Nil when you moved the sliders yourself.
+    var preset: String? { Self.presets.first { $0.gains == gains }?.name }
