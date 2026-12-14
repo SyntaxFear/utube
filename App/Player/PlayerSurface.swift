@@ -46,3 +46,22 @@ final class SurfaceView: UIView {
         setNeedsLayout()
     }
 
+    private func leaveStill() {
+        guard let picture = webView.snapshotView(afterScreenUpdates: false) else { return }
+        picture.frame = bounds
+        stillPicture?.removeFromSuperview()
+        addSubview(picture)
+        stillPicture = picture
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard webView.superview === self, bounds.width > 0 else { return }
+        // The small player shows a scaled-down picture, so the page never has to rearrange itself.
+        let scale = bounds.width < 300 ? bounds.width / 440 : 1
+        webView.transform = .identity
+        webView.bounds = CGRect(x: 0, y: 0, width: bounds.width / scale, height: bounds.height / scale)
+        webView.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        webView.transform = CGAffineTransform(scaleX: scale, y: scale)
+    }
+
