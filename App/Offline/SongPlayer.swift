@@ -60,3 +60,18 @@ final class SongPlayer {
         chain.speed.bypass = speed == 1
     }
 
+    // MARK: What you can do
+
+    func play(_ song: Song, in list: [Song], open: Bool = false) {
+        source = list
+        order = shuffles ? [song] + list.filter { $0.id != song.id }.shuffled() : list
+        place = order.firstIndex { $0.id == song.id } ?? 0
+        if open { isOpen = true }
+        start(tries: order.count)
+    }
+    func shuffle(_ list: [Song]) {
+        guard let first = list.randomElement() else { return }
+        shuffles = true
+        play(first, in: list)
+    }
+
