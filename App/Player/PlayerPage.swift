@@ -40,3 +40,21 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         webView.scrollView.isScrollEnabled = false
     }
 
+    /// Loads the page and leaves its player waiting, silent.
+    func warmUp(with id: String) {
+        Task {
+            if let rules = try? await adRules() { webView.configuration.userContentController.add(rules) }
+            open(id)
+        }
+    }
+
+    func open(_ id: String) {
+        // The old page lives on until the new one arrives, or for good without internet. It must stay quiet.
+        tellPage("window.quietPlayer?.stop()")
+        isReady = false
+        hasFailed = false
+        hasArrived = false
+        let site = TestSupport.listsAreOffline ? "m.youtube.invalid" : "m.youtube.com"
+        newest = webView.load(URLRequest(url: URL(string: "https://\(site)/watch?v=\(id)")!))
+    }
+
