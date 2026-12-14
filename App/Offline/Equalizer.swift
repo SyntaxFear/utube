@@ -58,3 +58,24 @@ final class SoundChain {
         componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
     private var format: AVAudioFormat?
 
+    init() {
+        for node in [song, speed, equalizer, limiter] { engine.attach(node) }
+        for (band, frequency) in zip(equalizer.bands, Equalizer.bands) {
+            band.filterType = .parametric
+            band.frequency = frequency
+            band.bandwidth = 1
+            band.bypass = false
+        }
+    }
+
+    /// Songs come with different sample rates and channels, and the parts have to agree on them.
+    func fit(_ new: AVAudioFormat) {
+        guard new != format else { return }
+        engine.stop()
+        engine.connect(song, to: speed, format: new)
+        engine.connect(speed, to: equalizer, format: new)
+        engine.connect(equalizer, to: limiter, format: new)
+        engine.connect(limiter, to: engine.mainMixerNode, format: new)
+        format = new
+    }
+
