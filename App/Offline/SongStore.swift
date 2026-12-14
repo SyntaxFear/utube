@@ -103,3 +103,31 @@ final class SongStore {
         return song
     }
 
+    /// Copies files, or everything in a folder, into the app's own folder.
+    func add(_ places: [URL]) async {
+        adding += places.count
+        let folder = folder
+        let failed = await Task.detached { () -> [String] in
+            places.flatMap { place -> [String] in
+                let isOpen = place.startAccessingSecurityScopedResource()
+                defer { if isOpen { place.stopAccessingSecurityScopedResource() } }
+                var failed: [String] = []
+                // Asking this way also brings files down from iCloud first.
+                var problem: NSError?
+                NSFileCoordinator().coordinate(readingItemAt: place, options: .withoutChanges, error: &problem) { place in
+                    let isFolder = (try? place.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+                    let files = isFolder ? (FileManager.default.enumerator(at: place, includingPropertiesForKeys: nil)?.allObjects as? [URL] ?? [])
+                        .filter { Self.kinds.contains($0.pathExtension.lowercased()) } : [place]
+                    for file in files where !Self.copy(file, to: folder) { failed.append(file.lastPathComponent) }
+                }
+                return problem == nil ? failed : [place.lastPathComponent]
+            }
+        }.value
+        let before = Set(songs.map(\.id))
+        await look()
+        adding -= places.count
+        let unreadable = songs.count == before.count && failed.isEmpty && !places.isEmpty
+        if !failed.isEmpty { problem = "Not added: " + failed.prefix(3).joined(separator: ", ") + (failed.count > 3 ? " and \(failed.count - 3) more." : ".") }
+        else if unreadable { problem = "Nothing new was added. The files are already here, or they are protected and can't be played outside their own app." }
+    }
+
