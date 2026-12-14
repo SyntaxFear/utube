@@ -217,3 +217,18 @@ final class SongPlayer {
         return min(begin + max(0, Double(played.sampleTime) / played.sampleRate), song?.length ?? .infinity)
     }
 
+    private func tick() {
+        clock?.cancel()
+        clock = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, !self.isPaused, !Task.isCancelled else { return }
+                self.lastNow = self.now
+                // Nobody sees it in the background, and redrawing costs battery.
+                if UIApplication.shared.applicationState != .background { self.time = self.lastNow }
+            }
+        }
+    }
+
+    // MARK: Long recordings go on where you stopped
+
