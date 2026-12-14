@@ -15,3 +15,28 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private var newest: WKNavigation?
     private var hasArrived = false
 
+    /// Without this suffix YouTube treats the app as an unsupported browser.
+    static var browserName: String { "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1" }
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        config.mediaTypesRequiringUserActionForPlayback = []
+        config.applicationNameForUserAgent = Self.browserName
+        for name in ["adblock", "background", "player"] {
+            let source = try! String(contentsOf: Self.file(name, "js"), encoding: .utf8)
+            config.userContentController.addUserScript(
+                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        }
+        TestSupport.configure(config)
+        webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 440, height: 248), configuration: config)
+        super.init()
+        config.userContentController.add(self, name: "player")
+        webView.navigationDelegate = self
+        webView.isUserInteractionEnabled = false
+        webView.isOpaque = false
+        webView.backgroundColor = .black
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.isScrollEnabled = false
+    }
+
