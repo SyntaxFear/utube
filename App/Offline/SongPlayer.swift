@@ -75,3 +75,19 @@ final class SongPlayer {
         play(first, in: list)
     }
 
+    func togglePlay() { isPaused ? resume() : pause() }
+    func resume() {
+        guard song != nil else { return }
+        wasInterrupted = false
+        play(from: time)
+    }
+    func pause() {
+        guard !isPaused else { return }
+        time = now
+        isPaused = true
+        turn += 1
+        chain.song.stop()
+        chain.engine.pause()
+        remember()
+        tellLockScreen()
+    }
