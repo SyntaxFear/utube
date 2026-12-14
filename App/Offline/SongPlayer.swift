@@ -91,3 +91,30 @@ final class SongPlayer {
         remember()
         tellLockScreen()
     }
+    func seek(to seconds: Double) {
+        guard let song else { return }
+        time = min(max(0, seconds), max(0, song.length - 0.2))
+        if isPaused { tellLockScreen() } else { play(from: time) }
+    }
+
+    var hasNext: Bool { place + 1 < order.count || repeats != .off }
+    func next() { move(by: 1) }
+    func previous() { if now > 5 || (place == 0 && repeats != .all) { seek(to: 0) } else { move(by: -1) } }
+    private func move(by step: Int) {
+        guard !order.isEmpty else { return }
+        remember()
+        place += step
+        if !order.indices.contains(place) {
+            guard repeats != .off else { place = order.count - 1; return }
+            place = step > 0 ? 0 : order.count - 1
+        }
+        start(tries: order.count, forward: step > 0)
+    }
+    /// Plays one from the list of what comes next.
+    func jump(to song: Song) {
+        guard let new = order.firstIndex(where: { $0.id == song.id }) else { return }
+        remember()
+        place = new
+        start(tries: order.count)
+    }
+
