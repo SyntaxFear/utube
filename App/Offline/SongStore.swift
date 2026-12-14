@@ -36,3 +36,20 @@ final class SongStore {
     @ObservationIgnored private var lastLook: Task<Void, Never>?
     nonisolated static let kinds: Set = ["mp3", "m4a", "m4b", "aac", "wav", "aif", "aiff", "flac", "caf"]
 
+    init(folder: URL = .documentsDirectory, support: URL = .applicationSupportDirectory) {
+        self.folder = folder.resolvingSymlinksInPath()
+        index = support.appending(path: "songs.json")
+        pictures = support.appending(path: "song-pictures")
+        try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        order = UserDefaults.standard.string(forKey: "songOrder").flatMap(Order.init) ?? .newest
+        songs = (try? JSONDecoder().decode([Song].self, from: Data(contentsOf: index))) ?? []
+        sort()
+    }
+
+    var size: Int { songs.reduce(0) { $0 + $1.size } }
+    func file(of song: Song) -> URL { folder.appending(path: song.id) }
+    func picture(of song: Song) -> URL { pictures.appending(path: Self.name(for: song.id)) }
+    nonisolated private static func name(for id: String) -> String {
+        SHA256.hash(data: Data(id.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined() + ".jpg"
+    }
+
