@@ -65,3 +65,20 @@ final class SurfaceView: UIView {
         webView.transform = CGAffineTransform(scaleX: scale, y: scale)
     }
 
+    /// In the background the page leaves the screen, so it stops drawing video and saves battery
+    /// while the sound goes on. A still picture takes its place in the app switcher.
+    @objc private func leave() {
+        guard webView.superview === self else { return }
+        leaveStill()
+        webView.removeFromSuperview()
+    }
+
+    @objc private func comeBack() {
+        if isInUse, window != nil {
+            insertSubview(webView, at: 0)
+            setNeedsLayout()
+        }
+        stillPicture?.removeFromSuperview()
+        stillPicture = nil
+    }
+}
