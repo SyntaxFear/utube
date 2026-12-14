@@ -169,3 +169,34 @@ final class SongPlayer {
         play(from: resumePoint(for: new))
     }
 
+    private func play(from seconds: Double) {
+        guard let file else { return }
+        turn += 1
+        let mine = turn
+        chain.song.stop()
+        chain.fit(file.processingFormat)
+        let rate = file.processingFormat.sampleRate
+        let first = AVAudioFramePosition(min(max(0, seconds), Double(file.length) / rate - 0.05) * rate)
+        do {
+            // Said again each time, because the YouTube player's page has settings of its own.
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            if !chain.engine.isRunning { try chain.engine.start() }
+        } catch {
+            isPaused = true
+            Timings.note("own music could not start: \((error as NSError).code)")
+            return tellLockScreen()
+        }
+        chain.song.scheduleSegment(file, startingFrame: max(0, first), frameCount: AVAudioFrameCount(file.length - max(0, first)), at: nil,
+                                   completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            Task { @MainActor in self?.ended(mine) }
+        }
+        chain.song.play()
+        begin = Double(max(0, first)) / rate
+        time = begin
+        lastNow = begin
+        isPaused = false
+        tick()
+        tellLockScreen()
+    }
+
