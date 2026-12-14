@@ -138,3 +138,34 @@ final class SongPlayer {
         letsGo()
     }
 
+    /// A deleted file can't play on.
+    func removed(_ gone: Song) {
+        source.removeAll { $0.id == gone.id }
+        if song?.id == gone.id {
+            if order.count > 1 && hasNext { next() } else { close() }
+        }
+        order.removeAll { $0.id == gone.id }
+        place = order.firstIndex { $0.id == song?.id } ?? 0
+    }
+
+    // MARK: Inside
+
+    /// Opens the song at `place`. One that can't be opened is passed over.
+    private func start(tries: Int, forward: Bool = true) {
+        guard order.indices.contains(place) else { return }
+        let new = order[place]
+        do { file = try AVAudioFile(forReading: store.file(of: new)) } catch {
+            if tries > 1 {
+                place = (place + (forward ? 1 : -1) + order.count) % order.count
+                return start(tries: tries - 1, forward: forward)
+            }
+            problem = "This file can't be played. It may have been moved or deleted."
+            return close()
+        }
+        if song == nil { takesOver(); takeButtons(); takeButtonsAgain() }
+        song = new
+        useEqualizer()
+        useSpeed()
+        play(from: resumePoint(for: new))
+    }
+
