@@ -679,3 +679,18 @@ final class Player {
         watchStart(from: time)
     }
 
+    private func stop(with new: Problem) {
+        problem = new
+        Timings.note("problem (\(whereabouts)): \(new.isOffline ? "internet" : new.isRefused ? "refused" : "player")")
+        guard new.isOffline else { return endAskedTime() }
+        // Keeps trying, less and less often, and at once when the phone finds a network again.
+        retries += 1
+        if retries == 1 { offlineSince = Date() }
+        let wait = min(30, 3 * retries)
+        retryTask?.cancel()
+        retryTask = Task {
+            try? await Task.sleep(for: .seconds(wait))
+            if !Task.isCancelled { internetIsBack() }
+        }
+    }
+
