@@ -200,3 +200,20 @@ final class SongPlayer {
         tellLockScreen()
     }
 
+    private func ended(_ which: Int) {
+        guard which == turn, !isPaused else { return }
+        time = 0 // Heard to the end: next time it begins again.
+        remember()
+        if repeats == .one { return play(from: 0) }
+        if place + 1 < order.count || repeats == .all { return next() }
+        isPaused = true
+        chain.engine.pause()
+        tellLockScreen()
+    }
+
+    /// Exact, also while the app is not on screen and `time` is not kept up to date.
+    private var now: Double {
+        guard !isPaused, let last = chain.song.lastRenderTime, let played = chain.song.playerTime(forNodeTime: last) else { return isPaused ? time : lastNow }
+        return min(begin + max(0, Double(played.sampleTime) / played.sampleRate), song?.length ?? .infinity)
+    }
+
