@@ -46,3 +46,17 @@ final class SongPlayer {
     @ObservationIgnored private var buttons: [(MPRemoteCommand, Any)] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
+    init(store: SongStore, equalizer: Equalizer) {
+        self.store = store
+        self.equalizer = equalizer
+        repeats = UserDefaults.standard.string(forKey: "songRepeats").flatMap(Repeats.init) ?? .off
+        equalizer.changed = { [weak self] in self?.useEqualizer() }
+        listen()
+    }
+    private func useEqualizer() { if song != nil { chain.use(gains: equalizer.gains, isOn: equalizer.isOn) } }
+    private func useSpeed() {
+        guard song != nil else { return }
+        chain.speed.rate = Float(speed)
+        chain.speed.bypass = speed == 1
+    }
+
