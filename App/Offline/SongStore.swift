@@ -82,3 +82,24 @@ final class SongStore {
         return found
     }
 
+    /// Nil when it can't be played, for example a protected or half-copied file.
+    nonisolated private static func describe(_ file: URL, id: String, picture: URL) async -> Song? {
+        guard let sound = try? AVAudioFile(forReading: file), sound.length > 0 else { return nil }
+        var song = Song(id: id, title: file.deletingPathExtension().lastPathComponent)
+        song.length = Double(sound.length) / sound.processingFormat.sampleRate
+        let facts = (try? await AVURLAsset(url: file).load(.commonMetadata)) ?? []
+        for fact in facts {
+            switch fact.commonKey {
+            case .commonKeyTitle?: if let text = try? await fact.load(.stringValue), !text.isEmpty { song.title = text }
+            case .commonKeyArtist?: song.artist = (try? await fact.load(.stringValue)) ?? ""
+            case .commonKeyAlbumName?: song.album = (try? await fact.load(.stringValue)) ?? ""
+            case .commonKeyArtwork?:
+                if let data = try? await fact.load(.dataValue), let small = await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 800, height: 800)) {
+                    try? small.jpegData(compressionQuality: 0.85)?.write(to: picture, options: .atomic)
+                }
+            default: break
+            }
+        }
+        return song
+    }
+
