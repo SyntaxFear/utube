@@ -85,3 +85,25 @@ struct FollowingView: View {
         }
     }
 
+    private func withPictures(_ items: [FeedItem]) -> [FeedItem] {
+        items.map { item in
+            guard var video = item.video, video.avatar == nil,
+                  let channel = channels.first(where: { $0.id == video.channelID }) ?? channels.first(where: { $0.name == video.channel }) else { return item }
+            video.avatar = channel.avatar
+            video.channelID = channel.id
+            return .video(video)
+        }
+    }
+}
+
+/// Your account, your playlists, and what you watched on this phone.
+struct YouView: View {
+    /// Watched videos are already newest first, so equal days sit together.
+    private var days: [(title: String, items: [Library.Watched])] {
+        var days: [(title: String, items: [Library.Watched])] = []
+        for item in library.watched {
+            let title = Self.title(of: item.day)
+            if days.last?.title == title { days[days.count - 1].items.append(item) } else { days.append((title, [item])) }
+        }
+        return days
+    }
