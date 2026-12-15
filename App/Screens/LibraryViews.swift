@@ -67,3 +67,21 @@ struct FollowingView: View {
         } more: { _ in Page() }
     }
 
+    /// YouTube already puts your subscriptions together. Channels followed only here are added in between.
+    private func loadSubscriptions(keepOld: Bool) async {
+        let others = onlyHere
+        await feed.start(keepOld: keepOld) {
+            async let extra = others.isEmpty ? [] : (try? await YouTube.latest(from: others))?.videos ?? []
+            var page = try await YouTube.newFromMyChannels()
+            // This list comes without the channels' pictures, but your channels have them.
+            page.items = withPictures(page.items)
+            if others.isEmpty { return page }
+            feed.showEarly(page.items)
+            return YouTube.mix(await extra, into: page)
+        } more: {
+            var page = try await YouTube.moreBrowse($0)
+            page.items = withPictures(page.items)
+            return page
+        }
+    }
+
