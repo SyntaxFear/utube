@@ -110,3 +110,10 @@ private struct SignInPage: UIViewRepresentable {
             }
         }
 
+        func webView(_ view: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            // Stopped on purpose, or a link that doesn't open here.
+            guard let error = error as? URLError, error.code != .cancelled else { return }
+            page.state = .failed(plainWords(error))
+        }
+    }
+}
