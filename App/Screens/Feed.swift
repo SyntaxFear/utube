@@ -125,3 +125,21 @@ private struct KeepsAlive: ViewModifier {
     /// Time counts from when you last saw the list, not from when it was loaded.
     @State private var leftAt: Date?
 
+    func body(content: Content) -> some View {
+        let center = NotificationCenter.default
+        content
+            .onAppear { isVisible = true; look() }
+            .onDisappear { isVisible = false; leftAt = Date() }
+            .onReceive(center.publisher(for: UIScene.didEnterBackgroundNotification)) { _ in if isVisible { leftAt = Date() } }
+            .onReceive(center.publisher(for: UIScene.willEnterForegroundNotification)) { _ in if isVisible { look() } }
+            .onReceive(center.publisher(for: .internetIsBack)) { _ in
+                if feed.problem != nil { Task { await load() } } else if feed.partFailed { feed.continueLoading() }
+            }
+    }
+
+    private func look() {
+        let isOld = renews && !feed.isEmpty && (leftAt.map { Date().timeIntervalSince($0) > 1800 } ?? false)
+        if !feed.isLoading && (feed.problem != nil || isOld) { Task { await load() } }
+    }
+}
+
