@@ -49,3 +49,18 @@ struct AccountView: View {
             }
     }
 
+    private var signedIn: some View {
+        ContentUnavailableView {
+            Label("You're signed in", systemImage: "person.crop.circle.fill.badge.checkmark")
+        } description: {
+            Text("Home shows what YouTube recommends to you. Videos you play here also count in your YouTube history.")
+        } actions: {
+            Button("Sign out", role: .destructive) { asksToSignOut = true }
+                .buttonStyle(.bordered)
+                .confirmationDialog("Sign out of YouTube in this app?", isPresented: $asksToSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { Task { await account.signOut(); dismiss() } }
+                }
+        }
+    }
+}
+
