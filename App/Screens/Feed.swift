@@ -181,3 +181,24 @@ struct FeedList: View {
     }
 }
 
+struct FeedEnd: View {
+    let feed: Feed
+    var emptyText = "Nothing here"
+    var retry: () -> Void
+
+    var body: some View {
+        if feed.isLoading {
+            ProgressView().controlSize(.large).frame(maxWidth: .infinity, minHeight: feed.isEmpty ? 300 : 80)
+        } else if let problem = feed.problem {
+            ContentUnavailableView {
+                Label("Can't load this", systemImage: feed.warningIcon)
+            } description: { Text(problem) } actions: { Button("Try again", action: retry).buttonStyle(.borderedProminent) }
+        } else if feed.isEmpty {
+            ContentUnavailableView(emptyText, systemImage: "play.slash")
+        } else if feed.partFailed {
+            Button("Couldn't load more. Try again") { feed.continueLoading() }.frame(maxWidth: .infinity, minHeight: 80)
+        } else if feed.hasMore {
+            Color.clear.frame(height: 60).onAppear { feed.continueLoading() }
+        }
+    }
+}
