@@ -109,3 +109,19 @@ final class Feed {
     }
 }
 
+extension View {
+    /// Keeps a list alive: it comes back by itself after an internet problem, and with `renews`
+    /// it is fresh again when you return after half an hour or more.
+    func keepsAlive(_ feed: Feed, renews: Bool = false, _ load: @escaping () async -> Void) -> some View {
+        modifier(KeepsAlive(feed: feed, renews: renews, load: load))
+    }
+}
+
+private struct KeepsAlive: ViewModifier {
+    let feed: Feed
+    let renews: Bool
+    let load: () async -> Void
+    @State private var isVisible = false
+    /// Time counts from when you last saw the list, not from when it was loaded.
+    @State private var leftAt: Date?
+
