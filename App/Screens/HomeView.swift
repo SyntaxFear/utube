@@ -75,3 +75,14 @@ private struct TopicList: View {
         .onChange(of: library.watched.count) { if isNew { Task { await load(keepOld: true) } } }
     }
 
+    private func load(keepOld: Bool = false) async {
+        await feed.start(keepOld: keepOld) {
+            guard isForYou else { return try await YouTube.search(topic, videosOnly: true) }
+            let page = try await YouTube.home()
+            await MainActor.run { isNew = page.items.isEmpty }
+            return page.items.isEmpty ? try await YouTube.search("music", videosOnly: true) : page
+        } more: { key in
+            isForYou && !isNew ? try await YouTube.moreBrowse(key) : try await YouTube.search("", more: key)
+        }
+    }
+}
