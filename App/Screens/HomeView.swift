@@ -45,3 +45,33 @@ struct HomeView: View {
     }
 }
 
+private struct TopicList: View {
+    let topic: String
+    let isShown: Bool
+    @Binding var showsTopics: Bool
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    @State private var feed = Feed()
+    @State private var isNew = false
+    @State private var place = ScrollPosition(edge: .top)
+    private var isForYou: Bool { topic == HomeView.forYou }
+
+    var body: some View {
+        ScrollView {
+            if isNew {
+                Label("Play a few videos and Home fills with ones you may like.", systemImage: "sparkles")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal).padding(.top, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            FeedList(feed: feed) { Task { await load() } }
+        }
+        .scrollPosition($place)
+        .slidesTop($showsTopics, isActive: isShown)
+        .refreshable { await load(keepOld: true) }
+        .keepsAlive(feed, renews: true) { place.scrollTo(edge: .top); await load(keepOld: true) }
+        .task { if feed.isEmpty { await load() } }
+        .onChange(of: account.switches) { if isForYou { Task { await load() } } }
+        // The first video ever played is what makes recommendations possible.
+        .onChange(of: library.watched.count) { if isNew { Task { await load(keepOld: true) } } }
+    }
+
