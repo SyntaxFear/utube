@@ -143,3 +143,19 @@ private struct KeepsAlive: ViewModifier {
     }
 }
 
+/// Internet problems in plain words.
+func plainWords(_ error: Error) -> String {
+    switch (error as? URLError)?.code {
+    case .notConnectedToInternet, .dataNotAllowed, .networkConnectionLost: "There is no internet connection."
+    case .timedOut: "The internet connection is too slow right now."
+    case .some: "YouTube can't be reached right now."
+    case nil: error.localizedDescription
+    }
+}
+
+/// Shows a feed in the big YouTube style, with loading and error messages.
+struct FeedList: View {
+    let feed: Feed
+    var emptyText = "Nothing here"
+    var retry: () -> Void
+
