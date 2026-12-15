@@ -64,3 +64,31 @@ final class Feed {
         self.loadMore = loadMore
     }
 
+    func reached(_ item: FeedItem) {
+        guard !isLoading, !partFailed, more != nil, items.suffix(6).contains(item) else { return }
+        continueLoading()
+    }
+
+    func continueLoading() { Task { await loadPart() } }
+
+    /// Loads the next part. False when there is none, or it failed.
+    @discardableResult
+    private func loadPart() async -> Bool {
+        guard !isLoading, let key = more else { return false }
+        isLoading = true
+        partFailed = false
+        let mine = turn
+        let page = try? await loadMore(key)
+        guard mine == turn else { return false }
+        isLoading = false
+        guard let page else { partFailed = true; return false }
+        let known = Set(items.map(\.id))
+        let new = page.items.filter { !known.contains($0.id) }
+        items += new
+        more = page.more == key ? nil : page.more
+        // A part with nothing new would leave the end of the list waiting forever.
+        emptyParts = new.isEmpty ? emptyParts + 1 : 0
+        if new.isEmpty && emptyParts >= 3 { more = nil }
+        return new.isEmpty ? await loadPart() : true
+    }
+
