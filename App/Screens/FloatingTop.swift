@@ -12,3 +12,18 @@ extension View {
         modifier(FloatingTop(isShown: isShown, bar: bar()))
     }
 
+    /// Lets this list slide the buttons away and back.
+    func slidesTop(_ isShown: Binding<Bool>, isActive: Bool = true) -> some View {
+        modifier(SlidesTop(isShown: isShown, isActive: isActive))
+    }
+}
+
+private struct SlidesTop: ViewModifier {
+    @Binding var isShown: Bool
+    let isActive: Bool
+    @State private var travel = Travel()
+
+    /// How far the list has moved since it last changed direction. Not a plain value, so counting
+    /// does not redraw the screen on every step.
+    private final class Travel { var distance: CGFloat = 0 }
+
