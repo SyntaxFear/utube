@@ -107,3 +107,56 @@ struct YouView: View {
         }
         return days
     }
+    private static func title(of day: Date?) -> String {
+        guard let day else { return "Watched earlier" }
+        if Calendar.current.isDateInToday(day) { return "Watched today" }
+        if Calendar.current.isDateInYesterday(day) { return "Watched yesterday" }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    @State private var asksToClear = false
+    @State private var opensAccount = false
+
+    var body: some View {
+        List {
+            title.listRowSeparator(.hidden).listRowInsets(.init(top: 2, leading: 16, bottom: 6, trailing: 16))
+            if !account.isSignedIn {
+                Button { opensAccount = true } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sign in to YouTube").font(.headline).foregroundStyle(Color.primary)
+                            Text("For your playlists, likes and subscriptions").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "person.crop.circle").foregroundStyle(.red) }
+                }
+                .padding(.vertical, 6).listRowSeparator(.hidden)
+            } else {
+                MyPlaylists().listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 0, bottom: 10, trailing: 0))
+                if let problem = account.listsProblem {
+                    Button { Task { await account.refresh() } } label: {
+                        Label("Your playlists couldn't be loaded. \(problem) Tap to try again.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .listRowSeparator(.hidden)
+                }
+            }
+            ForEach(days, id: \.title) { day in
+                // A plain row: real section headers leave a wide empty band at the top.
+                Text(day.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 16, bottom: 2, trailing: 16))
+                ForEach(day.items) { item in
+                    VideoRow(video: item.plain)
+                        .listRowSeparator(.hidden).listRowInsets(.init(top: 7, leading: 16, bottom: 7, trailing: 16))
+                        .swipeActions { Button("Remove", role: .destructive) { library.forget(item.id) } }
+                }
+            }
+        }
+        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
+        .refreshable { await account.refresh() }
+        .floatingTop()
+        .sheet(isPresented: $opensAccount) { AccountView() }
+    }
+
