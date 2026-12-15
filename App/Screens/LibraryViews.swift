@@ -50,3 +50,20 @@ struct FollowingView: View {
         .task(id: channels.map(\.id)) { if loaded != Set(channels.map(\.id)) { await load(keepOld: true) } }
     }
 
+    private func load(keepOld: Bool = false) async {
+        loaded = Set(channels.map(\.id))
+        if account.isSignedIn { return await loadSubscriptions(keepOld: keepOld) }
+        let channels = library.following
+        guard !channels.isEmpty else { return }
+        await feed.start(keepOld: keepOld) {
+            var seen = Set<String>()
+            let (videos, missing) = try await YouTube.latest(from: channels) { early in
+                var seen = Set<String>()
+                feed.showEarly(early.filter { seen.insert($0.id).inserted }.map(FeedItem.video))
+            }
+            var page = Page(items: videos.filter { seen.insert($0.id).inserted }.map(FeedItem.video))
+            if missing > 0 { page.notice = missing == 1 ? "One channel couldn't be loaded." : "\(missing) channels couldn't be loaded." }
+            return page
+        } more: { _ in Page() }
+    }
+
