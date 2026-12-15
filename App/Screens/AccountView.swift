@@ -64,3 +64,23 @@ struct AccountView: View {
     }
 }
 
+private struct SignInPage: UIViewRepresentable {
+    enum State: Equatable { case loading, shown, failed(String) }
+    @Binding var host: String
+    @Binding var state: State
+    let done: () -> Void
+    @Environment(Account.self) private var account
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        // The same browser the player uses, because the sign-in belongs to it.
+        config.applicationNameForUserAgent = PlayerPage.browserName
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        let view = WKWebView(frame: .zero, configuration: config)
+        view.navigationDelegate = context.coordinator
+        var address = URLComponents(string: "https://accounts.google.com/ServiceLogin")!
+        address.queryItems = [.init(name: "service", value: "youtube"), .init(name: "continue", value: "https://m.youtube.com/signin?action_handle_signin=true&app=m&next=%2F")]
+        view.load(URLRequest(url: address.url!))
+        return view
+    }
+
