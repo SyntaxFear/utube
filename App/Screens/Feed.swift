@@ -50,3 +50,17 @@ final class Feed {
         if items.isEmpty && more != nil { await loadPart() }
     }
 
+    /// Shows a first few while the rest is still being asked for.
+    func showEarly(_ early: [FeedItem]) { if items.isEmpty && isLoading { items = early } }
+
+    func remove(_ id: String) { items.removeAll { $0.id == id } }
+
+    func use(_ page: Page, more loadMore: @escaping (String) async throws -> Page) {
+        turn += 1
+        items = page.items
+        more = page.more
+        isLoading = false
+        partFailed = false
+        self.loadMore = loadMore
+    }
+
