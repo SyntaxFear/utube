@@ -49,3 +49,47 @@ struct ChannelView: View {
     }
 }
 
+struct PlaylistView: View {
+    @Environment(Player.self) private var player
+    @Environment(Account.self) private var account
+    let playlist: Playlist
+    @State private var feed = Feed()
+    /// Known once it is loaded.
+    @State private var isMine: Bool?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Button { play(feed.videos) } label: { Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                    Button { play(feed.videos.shuffled(), shuffled: true) } label: { Label("Shuffle", systemImage: "shuffle").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
+                }
+                .disabled(feed.videos.isEmpty)
+            }
+            .padding(.horizontal)
+            LazyVStack(spacing: 14) {
+                ForEach(feed.videos) { video in
+                    VideoRow(video: video, start: { play(from: video) }, remove: isMine == true ? { remove(video) } : nil,
+                             removeTitle: playlist.id == "LL" ? "Remove like" : "Remove from \(playlist.title)").onAppear { feed.reached(.video(video)) }
+                }
+                FeedEnd(feed: feed, emptyText: "This playlist is empty") { Task { await load() } }
+            }
+            .padding()
+        }
+        .navigationTitle(playlist.title)
+        .navigationSubtitle([playlist.channel, playlist.count].filter { !$0.isEmpty }.joined(separator: " · "))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Your own playlists are always in your list, so only ones from others get the button.
+            if account.isSignedIn && isMine == false {
+                let isKept = account.keeps(playlist)
+                Button(isKept ? "Remove playlist from You" : "Save playlist to You", systemImage: isKept ? "bookmark.fill" : "bookmark") { account.keep(playlist, !isKept) }
+            }
+        }
+        .refreshable { await load(keepOld: true) }
+        .task { if feed.isEmpty { await load() } }
+        .keepsAlive(feed) { await load() }
+    }
+
