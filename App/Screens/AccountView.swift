@@ -84,3 +84,29 @@ private struct SignInPage: UIViewRepresentable {
         return view
     }
 
+    func updateUIView(_ view: WKWebView, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
+        let page: SignInPage
+        init(_ page: SignInPage) { self.page = page }
+
+        func webView(_ view: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+            guard action.targetFrame?.isMainFrame != false, let url = action.request.url else { return .allow }
+            return Account.isSignInPage(url) ? .allow : .cancel
+        }
+
+        func webView(_ view: WKWebView, didCommit navigation: WKNavigation!) {
+            guard let host = view.url?.host() else { return }
+            page.host = host
+            guard ["m.youtube.com", "www.youtube.com"].contains(host) else { return page.state = .shown }
+            // Back on YouTube: signed in, and the site itself isn't needed.
+            view.stopLoading()
+            page.state = .loading
+            Task {
+                await page.account.check()
+                Timings.note("signed in: \(page.account.isSignedIn)")
+                if page.account.isSignedIn { page.done() } else { page.state = .failed("Google didn't finish signing you in.") }
+            }
+        }
+
