@@ -108,3 +108,17 @@ struct PlaylistView: View {
         let undo = { _ = Task { await load(keepOld: true) } }
         if playlist.id == "LL" { account.rate(video.id, .none, known: .like, refused: undo) } else { account.put(video.id, in: playlist.id, false, refused: undo) }
     }
+    private func play(from video: Video) {
+        let videos = feed.videos
+        let place = videos.firstIndex(of: video) ?? 0
+        play(Array(videos[place...]), before: Array(videos[..<place]))
+    }
+
+    /// Starts at once with what is on screen, and adds the rest of a long playlist as it arrives.
+    private func play(_ videos: [Video], before: [Video] = [], shuffled: Bool = false) {
+        guard let first = videos.first else { return }
+        let list = UUID()
+        player.play(first, before: before, queue: Array(videos.dropFirst()), from: list)
+        Task { await feed.loadRest { player.extendQueue(with: $0, from: list, shuffled: shuffled) } }
+    }
+}
