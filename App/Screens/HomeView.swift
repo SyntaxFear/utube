@@ -18,3 +18,30 @@ struct HomeView: View {
         .floatingTop(isShown: showsTopics) { topics }
     }
 
+    private var topics: some View {
+        ScrollView(.horizontal) {
+            GlassEffectContainer(spacing: 0) {
+                HStack(spacing: 8) {
+                    ForEach(Self.topics, id: \.self) { name in
+                        let isChosen = name == topic
+                        Button {
+                            if !opened.contains(name) { opened.append(name) }
+                            topic = name
+                        } label: {
+                            Text(name).font(.subheadline.weight(.medium))
+                                .foregroundStyle(isChosen ? Color(.systemBackground) : .primary)
+                                .padding(.horizontal, 13).padding(.vertical, 7)
+                                .glassEffect(isChosen ? .regular.tint(.primary).interactive() : .regular.interactive(), in: .capsule)
+                                .padding(.vertical, 5).contentShape(.rect) // Easy to hit, though it looks small.
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal)
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
