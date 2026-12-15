@@ -27,3 +27,21 @@ private struct SlidesTop: ViewModifier {
     /// does not redraw the screen on every step.
     private final class Travel { var distance: CGFloat = 0 }
 
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { old, new in
+                guard isActive else { return }
+                let step = new - old
+                travel.distance = (step < 0) == (travel.distance < 0) ? travel.distance + step : step
+                let show = new < 20 || (travel.distance < -12 ? true : travel.distance > 12 ? false : isShown)
+                if show != isShown { withAnimation(.snappy(duration: 0.25)) { isShown = show } }
+            }
+            .onChange(of: isActive) { if isActive { withAnimation(.snappy(duration: 0.25)) { isShown = true } } }
+    }
+}
+
+private struct FloatingTop<Bar: View>: ViewModifier {
+    let isShown: Bool
+    let bar: Bar
+    @State private var height: CGFloat = 0
+
