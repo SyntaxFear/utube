@@ -17,3 +17,36 @@ final class Feed {
     private(set) var partFailed = false
     @ObservationIgnored private var loadMore: (String) async throws -> Page = { _ in Page() }
 
+    var videos: [Video] { items.compactMap(\.video) }
+    var isEmpty: Bool { items.isEmpty }
+    var hasMore: Bool { more != nil }
+
+    func start(keepOld: Bool = false, first: @escaping () async throws -> Page, more loadMore: @escaping (String) async throws -> Page) async {
+        turn += 1
+        let mine = turn
+        // On pull to refresh the old list stays, complete, until the new one is there.
+        if !keepOld { items = []; more = nil }
+        problem = nil
+        notice = nil
+        partFailed = false
+        isLoading = true
+        self.loadMore = loadMore
+        do {
+            // A task of its own, so leaving the screen for a moment does not cancel it halfway.
+            let page = try await Task { try await first() }.value
+            guard mine == turn else { return }
+            items = page.items
+            more = page.more
+            emptyParts = 0
+            notice = page.notice
+            isOffline = false
+        } catch {
+            guard mine == turn else { return }
+            isOffline = error is URLError
+            if items.isEmpty { problem = plainWords(error) } else { notice = plainWords(error) + " This is the list from before." }
+        }
+        isLoading = false
+        // YouTube's first part can hold nothing but Shorts. The videos come right after it.
+        if items.isEmpty && more != nil { await loadPart() }
+    }
+
