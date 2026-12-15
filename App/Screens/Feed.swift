@@ -92,3 +92,20 @@ final class Feed {
         return new.isEmpty ? await loadPart() : true
     }
 
+    /// Loads all that is left, for playing a whole playlist. Reports the videos of each part.
+    func loadRest(_ part: ([Video]) -> Void) async {
+        var known = Set(videos.map(\.id))
+        var tries = 0
+        while more != nil && items.count < 1000 {
+            if isLoading { try? await Task.sleep(for: .milliseconds(100)) } else if !(await loadPart()) {
+                // A short internet problem must not end the playlist early.
+                tries += 1
+                guard partFailed, tries < 20 else { break }
+                try? await Task.sleep(for: .seconds(min(30, 3 * tries)))
+            } else { tries = 0 }
+            let new = videos.filter { !known.contains($0.id) }
+            if !new.isEmpty { known.formUnion(new.map(\.id)); part(new) }
+        }
+    }
+}
+
