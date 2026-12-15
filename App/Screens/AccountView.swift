@@ -33,3 +33,19 @@ struct AccountView: View {
         .onAppear { wasSignedIn = account.isSignedIn }
     }
 
+    private var signIn: some View {
+        SignInPage(host: $host, state: $state) { dismiss() }.id(attempt).ignoresSafeArea(edges: .bottom)
+            .overlay {
+                switch state {
+                case .shown: EmptyView()
+                case .loading: ProgressView().controlSize(.large)
+                case .failed(let problem):
+                    ContentUnavailableView { Label("Couldn't sign in", systemImage: "exclamationmark.triangle") }
+                        description: { Text(problem) } actions: {
+                            Button("Try again") { state = .loading; attempt += 1 }.buttonStyle(.borderedProminent).tint(.red)
+                        }
+                        .background(Color(.systemBackground))
+                }
+            }
+    }
+
