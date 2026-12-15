@@ -93,3 +93,18 @@ struct PlaylistView: View {
         .keepsAlive(feed) { await load() }
     }
 
+    private func load(keepOld: Bool = false) async {
+        await feed.start(keepOld: keepOld) {
+            let isYours = account.isSignedIn && (["LL", "WL"].contains(playlist.id) || account.playlists.contains { $0.id == playlist.id })
+            let page = try await YouTube.playlist(playlist.id, isYours: isYours)
+            isMine = page.isMine
+            return page
+        } more: { try await YouTube.moreBrowse($0) }
+    }
+
+    private func remove(_ video: Video) {
+        withAnimation(.snappy) { feed.remove(video.id) }
+        // If YouTube refuses, the list is loaded again, with the video in it.
+        let undo = { _ = Task { await load(keepOld: true) } }
+        if playlist.id == "LL" { account.rate(video.id, .none, known: .like, refused: undo) } else { account.put(video.id, in: playlist.id, false, refused: undo) }
+    }
