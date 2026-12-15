@@ -159,3 +159,25 @@ struct FeedList: View {
     var emptyText = "Nothing here"
     var retry: () -> Void
 
+    var body: some View {
+        LazyVStack(spacing: 24) {
+            if let notice = feed.notice {
+                Label(notice, systemImage: feed.warningIcon)
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal)
+            }
+            ForEach(feed.items) { item in
+                Group {
+                    switch item {
+                    case .video(let video): VideoCard(video: video)
+                    case .channel(let channel): ChannelRow(channel: channel).padding(.horizontal)
+                    case .playlist(let playlist): PlaylistRow(playlist: playlist).padding(.horizontal)
+                    }
+                }
+                .onAppear { feed.reached(item) }
+            }
+            FeedEnd(feed: feed, emptyText: emptyText, retry: retry)
+        }
+        .padding(.vertical, 8)
+    }
+}
+
