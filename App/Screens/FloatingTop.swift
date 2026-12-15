@@ -45,3 +45,17 @@ private struct FloatingTop<Bar: View>: ViewModifier {
     let bar: Bar
     @State private var height: CGFloat = 0
 
+    func body(content: Content) -> some View {
+        content
+            // The system's own effect is a tall blurred band here. The clock needs none: iOS makes it light or dark to fit.
+            .scrollEdgeEffectHidden(true, for: .top)
+            // The buttons keep their place in the layout and only their picture moves, so the list never jumps.
+            .safeAreaInset(edge: .top, spacing: 0) {
+                bar.frame(maxWidth: .infinity)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .offset(y: isShown ? 0 : -height).opacity(isShown ? 1 : 0)
+                    .allowsHitTesting(isShown).accessibilityHidden(!isShown)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+    }
+}
