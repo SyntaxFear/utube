@@ -34,3 +34,18 @@ struct ChannelView: View {
         .onChange(of: tab) { if feed.isEmpty { Task { await load() } } }
     }
 
+    private func load(keepOld: Bool = false) async {
+        let feed = feed
+        let params = page?.tabs[tab] ?? YouTube.videosTab
+        await feed.start(keepOld: keepOld) {
+            let answer = try await YouTube.channel(page?.channel ?? channel, tab: params)
+            if page == nil {
+                page = answer
+                // Some channels only have live streams or playlists.
+                if answer.tabs[.videos] == nil, let other = ChannelPage.Tab.allCases.first(where: { answer.tabs[$0] != nil }) { tab = other }
+            }
+            return answer.page
+        } more: { try await YouTube.moreBrowse($0) }
+    }
+}
+
