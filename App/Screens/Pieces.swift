@@ -145,3 +145,26 @@ struct RowLayout<Content: View>: View {
     }
 }
 
+/// The grey buttons under a video.
+struct PillLabel: View {
+    let title: String
+    let icon: String
+    var body: some View {
+        HStack(spacing: 8) { Image(systemName: icon).imageScale(.medium); if !title.isEmpty { Text(title) } }
+            .font(.subheadline.weight(.medium)).foregroundStyle(Color.primary)
+            .padding(.horizontal, 14).frame(minHeight: 36)
+            .background(Color(.secondarySystemFill), in: .capsule)
+            .frame(minHeight: 44).contentShape(.rect)
+    }
+}
+
+/// Small style, for playlists, history and suggestions next to a video.
+struct VideoRow: View {
+    @Environment(Player.self) private var player
+    let video: Video
+    /// Lists that play on from here say how. Otherwise only this video starts.
+    var start: (() -> Void)?
+    var remove: (() -> Void)?
+    var removeTitle = "Remove from Up next"
+    @Environment(\.dynamicTypeSize) private var size
+
