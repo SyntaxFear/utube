@@ -49,3 +49,39 @@ enum Pictures {
     }
 }
 
+struct Avatar: View {
+    let url: URL?
+    var size: CGFloat = 40
+    var body: some View { RemoteImage(url: url, width: size).frame(width: size, height: size).clipShape(.circle) }
+}
+
+/// Video picture with its length, or LIVE, and a red line for how much was watched.
+struct Thumbnail: View {
+    @Environment(Library.self) private var library
+    let video: Video
+    var width: CGFloat = 440
+
+    var body: some View {
+        RemoteImage(url: video.thumbnail, fallback: URL(string: "https://i.ytimg.com/vi/\(video.id)/hqdefault.jpg"), width: width)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .overlay(alignment: .bottomTrailing) {
+                if video.isLive || !video.length.isEmpty {
+                    Text(video.isLive ? "LIVE" : video.length)
+                        .font(.caption2.weight(.semibold)).monospacedDigit().foregroundStyle(.white)
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(video.isLive ? Color.red : .black.opacity(0.75), in: .rect(cornerRadius: 4))
+                        .padding(6)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                let part = library.progress(of: video.id)
+                if part > 0.01 {
+                    GeometryReader { box in
+                        Rectangle().fill(.red).frame(width: box.size.width * part, height: 3)
+                            .frame(maxHeight: .infinity, alignment: .bottom)
+                    }
+                }
+            }
+    }
+}
+
