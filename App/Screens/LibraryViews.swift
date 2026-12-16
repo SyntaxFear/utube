@@ -160,3 +160,22 @@ struct YouView: View {
         .sheet(isPresented: $opensAccount) { AccountView() }
     }
 
+    /// Part of the list, so it scrolls away with it.
+    private var title: some View {
+        HStack {
+            Text("You").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Menu {
+                Group {
+                    Button(account.isSignedIn ? "YouTube account" : "Sign in to YouTube", systemImage: "person.crop.circle") { opensAccount = true }
+                    if !library.watched.isEmpty { Button("Clear history", systemImage: "trash", role: .destructive) { asksToClear = true } }
+                }
+                .tint(.primary)
+            } label: { Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 22, height: 26) }
+                .buttonStyle(.glass).buttonBorderShape(.circle).tint(.primary).accessibilityLabel("Account and history")
+                .confirmationDialog("Clear the history on this iPhone?", isPresented: $asksToClear, titleVisibility: .visible) {
+                    Button("Clear history", role: .destructive) { library.forgetAllWatched() }
+                }
+        }
+    }
+}
