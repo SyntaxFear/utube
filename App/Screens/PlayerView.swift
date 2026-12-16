@@ -105,3 +105,17 @@ struct PlayerControls: View {
         .onChange(of: player.hasStarted, initial: true) { if player.hasStarted { keepAwhile() } else { isShown = true } }
     }
 
+    private var visible: Bool { isShown || dragged != nil || player.isFinished }
+    private var showsButtons: Bool { visible || player.problem != nil }
+    private func keepAwhile() { isShown = true; hideAt = .now + 3 }
+
+    /// One tap shows or hides the buttons, two taps jump ten seconds.
+    private func tapArea(_ seconds: Int) -> some View {
+        Color.clear.contentShape(.rect)
+            .onTapGesture(count: 2) { jump(by: seconds) }
+            .onTapGesture {
+                // Right after a jump, every further tap on the same side adds ten more.
+                if let jump, (jump < 0) == (seconds < 0) { self.jump(by: seconds) } else if isShown { isShown = false } else { keepAwhile() }
+            }
+    }
+
