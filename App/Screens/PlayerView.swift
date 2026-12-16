@@ -180,3 +180,29 @@ struct PlayerControls: View {
         }
     }
 
+    private var bottom: some View {
+        VStack(spacing: 0) {
+            HStack {
+                if player.isLive {
+                    // Goes back to now after a pause.
+                    Button { player.goLive(); keepAwhile() } label: {
+                        HStack(spacing: 5) {
+                            Circle().fill(player.isBehind ? Color.gray : .red).frame(width: 8, height: 8)
+                            Text(player.isBehind ? "Go to live" : "LIVE")
+                        }
+                        .font(.caption.bold()).frame(minHeight: 44).contentShape(.rect)
+                    }
+                    .accessibilityLabel(player.isBehind ? "Go to live" : "Live")
+                } else {
+                    Text("\(clock(dragged ?? player.time)) / \(clock(player.length))").font(.caption.weight(.medium)).monospacedDigit()
+                        .opacity(player.length > 0 ? 1 : 0)
+                }
+                Spacer()
+                Button(action: toggleFull) { icon(isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
+                    .accessibilityLabel(isFull ? "Leave full screen" : "Full screen")
+            }
+            .padding(.leading, 14).padding(.trailing, 6)
+            bar
+        }
+    }
+
