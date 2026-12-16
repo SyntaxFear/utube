@@ -426,3 +426,19 @@ struct VideoDetails: View {
         return result
     }
 
+    /// Times jump in this video, and videos and channels open in the app. Only the rest goes to Safari.
+    private func open(_ url: URL) -> OpenURLAction.Result {
+        guard url.scheme == "quiettube" else { return .systemAction }
+        let id = url.lastPathComponent
+        if url.host() == "channel" {
+            player.isOpen = false
+            router.open(.channel(Channel(id: id, name: "")))
+        } else {
+            let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+            let seconds = Double(query?.first { $0.name == "at" }?.value ?? "") ?? 0
+            if id == video.id { player.seek(to: seconds) } else { player.play(Video(id: id, title: ""), at: seconds > 0 ? seconds : nil) }
+        }
+        return .handled
+    }
+}
+
