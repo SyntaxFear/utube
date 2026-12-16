@@ -108,3 +108,22 @@ private struct SaveView: View {
     }
 }
 
+extension View {
+    /// The sheet for saving. Only the screen in front may show it.
+    func savesVideos(isInFront: Bool) -> some View { modifier(SavesVideos(isInFront: isInFront)) }
+    /// Says when YouTube refused a change.
+    func accountProblems(isInFront: Bool = true) -> some View { modifier(AccountProblems(isInFront: isInFront)) }
+}
+
+private struct SavesVideos: ViewModifier {
+    @Environment(Account.self) private var account
+    let isInFront: Bool
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: Binding { isInFront ? account.saving : nil } set: { if $0 == nil && isInFront { account.saving = nil } }) {
+                SaveView(video: $0).presentationDetents([.medium, .large]).presentationBackground(Color(.systemBackground))
+            }
+            .accountProblems(isInFront: isInFront && account.saving == nil)
+    }
+}
+
