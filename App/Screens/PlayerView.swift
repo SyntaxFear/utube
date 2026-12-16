@@ -135,3 +135,18 @@ struct PlayerControls: View {
         MagnifyGesture().onEnded { if isFull && abs($0.magnification - 1) > 0.1 { player.fills = $0.magnification > 1 } }
     }
 
+    /// Holding a finger on the video plays it at double speed until you let go.
+    private var hold: some Gesture {
+        LongPressGesture(minimumDuration: 0.4).sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($isHeld) { value, isHeld, _ in if case .second(true, _) = value { isHeld = true } }
+    }
+
+    /// Down makes the video small, or leaves full screen. Up fills the screen.
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { move in
+            let (x, y) = (move.translation.width, move.translation.height)
+            guard abs(y) > 50, abs(y) > abs(x) * 1.5 else { return }
+            if y < 0 { if !isFull { toggleFull() } } else if isFull { toggleFull() } else { player.isOpen = false }
+        }
+    }
+
