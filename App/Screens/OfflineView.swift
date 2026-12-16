@@ -1,0 +1,76 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Your own music, kept on this phone.
+struct OfflineView: View {
+    @Environment(SongStore.self) private var store
+    @Environment(SongPlayer.self) private var player
+    @State private var picksFiles = false
+    @State private var opensEqualizer = false
+    @State private var leaving: Song?
+
+    var body: some View {
+        @Bindable var store = store
+        List {
+            title.listRowSeparator(.hidden).listRowInsets(.init(top: 2, leading: 16, bottom: 6, trailing: 16))
+            if store.adding > 0 {
+                Label { Text("Adding your music…") } icon: { ProgressView() }
+                    .font(.subheadline).foregroundStyle(.secondary).listRowSeparator(.hidden)
+            }
+            if !store.songs.isEmpty {
+                HStack {
+                    Button { if let first = store.songs.first { player.play(first, in: store.songs) } } label: { wide("Play", "play.fill") }
+                        .buttonStyle(.borderedProminent)
+                    Button { player.shuffle(store.songs) } label: { wide("Shuffle", "shuffle") }
+                        .buttonStyle(.bordered)
+                }
+                .listRowSeparator(.hidden).listRowInsets(.init(top: 4, leading: 16, bottom: 8, trailing: 16))
+                ForEach(store.songs) { song in
+                    SongRow(song: song) { player.play(song, in: store.songs) }
+                        .listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .swipeActions { Button("Delete", systemImage: "trash") { leaving = song }.tint(.red) }
+                        .contextMenu {
+                            Group {
+                                ShareLink(item: store.file(of: song))
+                                Button("Delete from iPhone", systemImage: "trash", role: .destructive) { leaving = song }
+                            }
+                            .tint(.primary)
+                        }
+                }
+                Text("\(store.songs.count == 1 ? "1 song" : "\(store.songs.count) songs") · \(Int64(store.size).formatted(.byteCount(style: .file)))\nYou can also put music into the QuietTube 2 folder in the Files app.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity).padding(.vertical, 12).listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
+        .overlay {
+            if store.songs.isEmpty && store.hasLooked && store.adding == 0 {
+                ContentUnavailableView {
+                    Label("Your music, without internet", systemImage: "music.note")
+                } description: {
+                    Text("Add MP3, M4A, FLAC or WAV files from this iPhone, iCloud Drive or a folder. They stay on the phone and play anywhere.")
+                } actions: { Button("Add music") { picksFiles = true }.buttonStyle(.borderedProminent) }
+            }
+        }
+        .refreshable { await store.look() }
+        .floatingTop()
+        .task {
+            await store.look()
+            #if DEBUG
+            if TestSupport.startsASong, player.song == nil, let first = store.songs.first { player.play(first, in: store.songs) }
+            #endif
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIScene.willEnterForegroundNotification)) { _ in Task { await store.look() } }
+        .fileImporter(isPresented: $picksFiles, allowedContentTypes: [.audio, .folder], allowsMultipleSelection: true) { result in
+            if case .success(let files) = result { Task { await store.add(files) } }
+        }
+        .sheet(isPresented: $opensEqualizer) { EqualizerView() }
+        .confirmationDialog("Delete \u{201C}\(leaving?.title ?? "")\u{201D} from this iPhone?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } },
+                            titleVisibility: .visible, presenting: leaving) { song in
+            Button("Delete", role: .destructive) { player.removed(song); withAnimation(.snappy) { store.delete(song) } }
+        } message: { _ in Text("The file is removed from the app. A copy elsewhere stays.") }
+        .alert("Offline music", isPresented: Binding { store.problem != nil || player.problem != nil } set: { if !$0 { store.problem = nil; player.problem = nil } }) {
+            Button("OK") {}
+        } message: { Text(store.problem ?? player.problem ?? "") }
+    }
+
