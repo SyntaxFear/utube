@@ -98,3 +98,28 @@ struct OfflineView: View {
     private func wide(_ title: String, _ icon: String) -> some View {
         HStack(spacing: 8) { Image(systemName: icon); Text(title) }.frame(maxWidth: .infinity)
     }
+    private func icon(_ name: String) -> some View { Image(systemName: name).font(.body.weight(.medium)).frame(width: 22, height: 26) }
+}
+
+struct SongPicture: View {
+    @Environment(SongStore.self) private var store
+    let song: Song
+    let width: CGFloat
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack {
+            Color(.secondarySystemFill)
+            if let image { Image(uiImage: image).resizable().scaledToFill() } else {
+                Image(systemName: "music.note").font(.system(size: width * 0.36)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: width, height: width).clipShape(.rect(cornerRadius: max(6, width * 0.06)))
+        .accessibilityHidden(true)
+        .task(id: song.id) {
+            let (file, size) = (store.picture(of: song), width * 3)
+            image = await Task.detached { await UIImage(contentsOfFile: file.path(percentEncoded: false))?.byPreparingThumbnail(ofSize: CGSize(width: size, height: size)) }.value
+        }
+    }
+}
+
