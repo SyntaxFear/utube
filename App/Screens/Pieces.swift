@@ -26,3 +26,26 @@ struct RemoteImage: View {
     }
 }
 
+enum Pictures {
+    private static let memory: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 120_000_000
+        return cache
+    }()
+    private static func key(_ url: URL, _ width: CGFloat) -> NSString { "\(Int(width)) \(url.absoluteString)" as NSString }
+
+    static func ready(_ url: URL, _ width: CGFloat) -> UIImage? { memory.object(forKey: key(url, width)) }
+
+    static func load(_ url: URL, _ width: CGFloat) async -> UIImage? {
+        guard let (data, answer) = try? await URLSession.shared.data(from: url),
+              (answer as? HTTPURLResponse)?.statusCode ?? 200 == 200 else { return nil }
+        let settings: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceShouldCacheImmediately: true,
+                                         kCGImageSourceThumbnailMaxPixelSize: width * 3]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, settings as CFDictionary) else { return nil }
+        let image = UIImage(cgImage: picture)
+        memory.setObject(image, forKey: key(url, width), cost: picture.bytesPerRow * picture.height)
+        return image
+    }
+}
+
