@@ -286,3 +286,25 @@ struct FollowButton: View {
     }
 }
 
+struct ChannelRow: View {
+    @Environment(Router.self) private var router
+    let channel: Channel
+    var body: some View {
+        HStack(spacing: 14) {
+            Button { router.open(.channel(channel)) } label: {
+                HStack(spacing: 14) {
+                    Avatar(url: channel.avatar, size: 64)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(channel.name).font(.headline).multilineTextAlignment(.leading)
+                        if !channel.subscribers.isEmpty { Text(channel.subscribers).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            FollowButton(channel: channel)
+        }
+    }
+}
+
