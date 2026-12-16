@@ -38,3 +38,26 @@ struct PlayerView: View {
         .background { VStack(spacing: 0) { Color.black.frame(height: 200); Color(.systemBackground) }.ignoresSafeArea() }
     }
 
+    /// Upright videos get a taller place, but leave room for the text below.
+    private func videoHeight(_ width: CGFloat) -> CGFloat { width * (player.isUpright ? 1.1 : 9 / 16) }
+
+    private func goFull(_ full: Bool) {
+        if full && !player.isUpright { return ScreenTurning.turn(sideways: true) }
+        withAnimation(.snappy) { fillsUpright = full }
+        // An upright video can follow a wide one while the screen is still sideways.
+        if !full { ScreenTurning.turn(sideways: false) }
+    }
+}
+
+/// Buttons on top of the video. They hide by themselves while it plays.
+struct PlayerControls: View {
+    @Environment(Player.self) private var player
+    let isFull: Bool
+    let toggleFull: () -> Void
+    @State private var isShown = true
+    @State private var dragged: Double?
+    @State private var hideAt = Date.distantFuture
+    @State private var jump: Int?
+    @State private var jumpEnd: Task<Void, Never>?
+    @GestureState private var isHeld = false
+
