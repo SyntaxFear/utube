@@ -119,3 +119,19 @@ struct PlayerControls: View {
             }
     }
 
+    private func jump(by seconds: Int) {
+        player.seek(to: player.time + Double(seconds))
+        let sameWay = jump.map { ($0 < 0) == (seconds < 0) } ?? false
+        jump = (sameWay ? jump! : 0) + seconds
+        jumpEnd?.cancel()
+        jumpEnd = Task {
+            try? await Task.sleep(for: .milliseconds(900))
+            if !Task.isCancelled { jump = nil }
+        }
+    }
+
+    /// Two fingers fill the whole screen with the picture, or show all of it again.
+    private var pinch: some Gesture {
+        MagnifyGesture().onEnded { if isFull && abs($0.magnification - 1) > 0.1 { player.fills = $0.magnification > 1 } }
+    }
+
