@@ -250,3 +250,39 @@ struct VideoMenu: View {
     }
 }
 
+/// Subscribes on YouTube when you are signed in. Otherwise it follows on this phone only.
+struct FollowButton: View {
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    let channel: Channel
+    /// What YouTube said about this channel, where it is known.
+    var isSubscribed = false
+    @State private var asksToStop = false
+
+    var body: some View {
+        let mine = account.isSignedIn
+        let follows = mine ? account.isSubscribed(to: channel, known: isSubscribed) : library.follows(channel)
+        Button {
+            if !mine { library.toggleFollow(channel) } else if follows { asksToStop = true } else {
+                account.subscribe(to: channel, true)
+            }
+        } label: {
+            Text(mine ? (follows ? "Subscribed" : "Subscribe") : (follows ? "Following" : "Follow")).font(.subheadline.weight(.semibold))
+                .foregroundStyle(follows ? Color.primary : Color(.systemBackground))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(follows ? Color(.secondarySystemFill) : .primary, in: .capsule)
+                .frame(minHeight: 44).contentShape(.rect)
+        }
+            .buttonStyle(.plain).fixedSize()
+            .sensoryFeedback(.selection, trigger: follows)
+            .confirmationDialog("Unsubscribe from \(channel.name)?", isPresented: $asksToStop, titleVisibility: .visible) {
+                Button("Unsubscribe", role: .destructive) {
+                    account.subscribe(to: channel, false) {
+                        // Also followed on this phone, from before you signed in: it would stay in Following.
+                        if library.follows(channel) { library.toggleFollow(channel) }
+                    }
+                }
+            }
+    }
+}
+
