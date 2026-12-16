@@ -168,3 +168,36 @@ struct VideoRow: View {
     var removeTitle = "Remove from Up next"
     @Environment(\.dynamicTypeSize) private var size
 
+    var body: some View {
+        let isBig = size.isAccessibilitySize
+        let isPlaying = player.video?.id == video.id
+        Button { if let start { start() } else { player.play(video) } } label: {
+            RowLayout {
+                Thumbnail(video: video, width: isBig ? 440 : 160).frame(maxWidth: isBig ? .infinity : 160)
+                    .overlay {
+                        if isPlaying {
+                            Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(.white)
+                                .symbolEffect(.variableColor.iterative, isActive: !player.isPaused)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45))
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(video.title).font(.subheadline.weight(.semibold)).lineLimit(isBig ? 5 : 3)
+                    if !video.channel.isEmpty { Text(video.channel).font(.caption).foregroundStyle(.secondary).lineLimit(isBig ? 2 : 1) }
+                    if !video.details.isEmpty { Text(video.details).font(.caption).foregroundStyle(.secondary).lineLimit(isBig ? 2 : 1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPlaying ? "Now playing: \(video.spoken)" : video.spoken)
+        .contextMenu {
+            VideoMenu(video: video)
+            if let remove { Button(removeTitle, systemImage: "minus.circle", role: .destructive, action: remove) }
+        }
+    }
+}
+
