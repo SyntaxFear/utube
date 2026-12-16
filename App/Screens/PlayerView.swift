@@ -251,3 +251,41 @@ struct PlayerControls: View {
     }
 }
 
+func clock(_ seconds: Double) -> String {
+    let s = Int(max(0, seconds.isFinite ? seconds : 0))
+    return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+}
+
+private let qualityNames = ["highres": "4320p", "hd2160": "2160p", "hd1440": "1440p", "hd1080": "1080p", "hd720": "720p",
+                            "large": "480p", "medium": "360p", "small": "240p", "tiny": "144p", "auto": "Automatic"]
+
+/// Speed, captions, quality and automatic next video.
+struct PlayerMenu<Icon: View>: View {
+    @Environment(Player.self) private var player
+    @ViewBuilder let icon: Icon
+
+    var body: some View {
+        @Bindable var player = player
+        Menu {
+            Picker(selection: Binding { player.options.speed } set: { player.setSpeed($0) }) {
+                ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { Text($0 == 1 ? "Normal" : "\($0.formatted())×").tag($0) }
+            } label: { Label("Speed", systemImage: "speedometer") }
+            if !player.options.captions.isEmpty {
+                Picker(selection: Binding { player.options.caption } set: { player.setCaption($0) }) {
+                    Text("Off").tag("")
+                    ForEach(player.options.captions, id: \.code) { Text($0.name).tag($0.code) }
+                } label: { Label("Captions", systemImage: "captions.bubble") }
+            }
+            if player.options.qualities.count > 1 {
+                Picker(selection: Binding { player.options.quality } set: { player.setQuality($0) }) {
+                    ForEach(player.options.qualities, id: \.self) { Text(qualityNames[$0] ?? $0).tag($0) }
+                } label: { Label("Quality", systemImage: "slider.horizontal.3") }
+            }
+            Toggle("Play next automatically", systemImage: "forward.end", isOn: $player.autoplay)
+        } label: { icon }
+        .pickerStyle(.menu)
+        .accessibilityLabel("Settings")
+        .task(id: player.hasStarted) { if player.hasStarted { await player.loadOptions() } }
+    }
+}
+
