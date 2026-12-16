@@ -466,3 +466,51 @@ private struct QueueEditor: View {
     }
 }
 
+struct CommentsView: View {
+    let key: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var list: [Comment] = []
+    @State private var more: String?
+    @State private var isLoading = true
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 20) {
+                    ForEach(list) { comment in
+                        HStack(alignment: .top, spacing: 12) {
+                            Avatar(url: comment.avatar, size: 32)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(comment.author) · \(comment.date)").font(.caption).foregroundStyle(.secondary)
+                                Text(comment.text).font(.subheadline).textSelection(.enabled)
+                                HStack(spacing: 14) {
+                                    if !comment.likes.isEmpty { Label(comment.likes, systemImage: "hand.thumbsup") }
+                                    if comment.replyCount > 0 { Label("\(comment.replyCount)", systemImage: "bubble.left") }
+                                }
+                                .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel([comment.author, comment.date, comment.text, comment.likes.isEmpty ? "" : "\(comment.likes) likes",
+                                             comment.replyCount > 0 ? "\(comment.replyCount) replies" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
+                    }
+                    if isLoading { ProgressView().frame(maxWidth: .infinity).padding(40) }
+                    else if let problem {
+                        VStack(spacing: 4) {
+                            Text(problem).font(.subheadline).foregroundStyle(.secondary)
+                            Button("Try again") { Task { await load(more ?? key) } }.frame(minHeight: 44)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    else if let more { Color.clear.frame(height: 40).onAppear { Task { await load(more) } } }
+                    else if list.isEmpty { ContentUnavailableView("No comments", systemImage: "text.bubble") }
+                }
+                .padding()
+            }
+            .navigationTitle("Comments").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
+        }
+        .task { await load(key) }
+    }
+
