@@ -45,3 +45,13 @@ struct MiniPlayer: View {
     }
 }
 
+/// Its own view, so only this line is redrawn as time goes on.
+private struct ProgressLine: View {
+    @Environment(Player.self) private var player
+    var body: some View {
+        GeometryReader { box in
+            Capsule().fill(.red).frame(width: player.length > 0 ? box.size.width * min(1, player.time / player.length) : 0)
+        }
+        .frame(height: 2).accessibilityHidden(true)
+    }
+}
