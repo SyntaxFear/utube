@@ -201,3 +201,19 @@ struct VideoRow: View {
     }
 }
 
+extension Video {
+    /// What VoiceOver says: the title first.
+    var spoken: String {
+        [title, channel, isLive ? "live" : length, details].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+private extension View {
+    func spoken(_ video: Video, play: @escaping () -> Void, openChannel: @escaping (Channel) -> Void) -> some View {
+        accessibilityElement(children: .ignore)
+            .accessibilityLabel(video.spoken).accessibilityAddTraits(.isButton)
+            .accessibilityAction { play() }
+            .accessibilityActions { if let channel = video.channelLink { Button("Go to channel") { openChannel(channel) } } }
+    }
+}
+
