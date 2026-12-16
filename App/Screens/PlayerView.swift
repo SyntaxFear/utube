@@ -206,3 +206,30 @@ struct PlayerControls: View {
         }
     }
 
+    private var handle: CGFloat { dragged == nil ? 13 : 20 }
+    private func line(_ width: CGFloat, _ color: Color) -> some View {
+        Capsule().fill(color).frame(width: max(0, width), height: 4)
+    }
+
+    private var bar: some View {
+        GeometryReader { box in
+            let total = max(player.length, 0.1)
+            let place = min(1, (dragged ?? player.time) / total)
+            ZStack(alignment: .leading) {
+                line(box.size.width, .white.opacity(0.3))
+                line(box.size.width * min(1, player.buffered / total), .white.opacity(0.4))
+                line(box.size.width * place, .red)
+                Circle().fill(.red).frame(width: handle, height: handle).offset(x: box.size.width * place - handle / 2)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(.rect)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { dragged = max(0, min(1, $0.location.x / box.size.width)) * total }
+                .onEnded { _ in if let dragged { player.seek(to: dragged) }; dragged = nil; keepAwhile() })
+        }
+        .frame(height: 36).padding(.horizontal, 14).padding(.bottom, isFull ? 14 : 2)
+        .opacity(player.length > 0 && !player.isLive ? 1 : 0).allowsHitTesting(!player.isLive)
+        .accessibilityElement().accessibilityLabel("Position").accessibilityValue(clock(player.time))
+        .accessibilityAdjustableAction { player.seek(to: player.time + ($0 == .increment ? 10 : -10)) }
+    }
+
