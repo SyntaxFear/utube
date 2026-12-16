@@ -85,3 +85,44 @@ struct Thumbnail: View {
     }
 }
 
+/// Big style, for Home and Search.
+struct VideoCard: View {
+    @Environment(Player.self) private var player
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var size
+    let video: Video
+
+    var body: some View {
+        Button { player.play(video) } label: {
+            VStack(spacing: 10) {
+                Thumbnail(video: video).clipShape(.rect(cornerRadius: 14))
+                HStack(alignment: .top, spacing: 12) {
+                    if video.channelLink != nil { Avatar(url: video.avatar, size: 38) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(video.title).font(.headline).lineLimit(size.isAccessibilitySize ? 5 : 2)
+                        Text([video.channel, video.details].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary).lineLimit(size.isAccessibilitySize ? 4 : 2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(CardStyle())
+        // The channel's own button lies over its picture, a bit bigger than it looks.
+        .overlay(alignment: .top) {
+            if let channel = video.channelLink {
+                Color.clear.aspectRatio(16 / 9, contentMode: .fit).allowsHitTesting(false)
+                    .overlay(alignment: .bottomLeading) {
+                        Button { router.open(.channel(channel)) } label: { Color.clear.frame(width: 48, height: 52).contentShape(.rect) }
+                            .buttonStyle(.plain).offset(x: -5, y: 54)
+                    }
+            }
+        }
+        .padding(.horizontal)
+        .spoken(video) { player.play(video) } openChannel: { router.open(.channel($0)) }
+        .contextMenu { VideoMenu(video: video) }
+    }
+}
+
