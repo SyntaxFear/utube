@@ -305,3 +305,95 @@ struct VideoDetails: View {
     @State private var showsAllQueue = false
     @State private var editsQueue = false
 
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(player.info?.title.isEmpty == false ? player.info!.title : video.title).font(.title3.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                Button { withAnimation(.snappy) { showsAbout.toggle() } } label: {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(facts).lineLimit(showsAbout ? nil : 1).multilineTextAlignment(.leading)
+                            Spacer()
+                            Image(systemName: "chevron.down").rotationEffect(.degrees(showsAbout ? 180 : 0))
+                        }
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityHint(showsAbout ? "Hides the description" : "Shows the description")
+                if showsAbout, let about = player.info?.about, !about.isEmpty {
+                    Text(linked(about, player.info?.aboutLinks ?? [])).font(.subheadline).textSelection(.enabled)
+                        .environment(\.openURL, OpenURLAction(handler: open))
+                }
+                if let channel = player.info?.channel ?? video.channelLink {
+                    let row = size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+                    row {
+                        Button { player.isOpen = false; router.open(.channel(channel)) } label: {
+                            HStack(spacing: 12) {
+                                Avatar(url: channel.avatar, size: 42)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(channel.name).font(.headline).lineLimit(1)
+                                    if !channel.subscribers.isEmpty { Text(channel.subscribers).font(.caption).foregroundStyle(.secondary) }
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        FollowButton(channel: channel, isSubscribed: player.info?.isSubscribed ?? false)
+                    }
+                }
+                ScrollView(.horizontal) { HStack(spacing: 10) { pills }.padding(.horizontal) }
+                    .scrollIndicators(.hidden).padding(.horizontal, -16).buttonStyle(.plain)
+            }
+            .padding(.horizontal).padding(.top, 14)
+            if !player.queue.isEmpty {
+                section("Up next").overlay(alignment: .bottomTrailing) {
+                    Button("Edit") { editsQueue = true }.font(.subheadline).frame(minHeight: 44).contentShape(.rect).padding(.horizontal).offset(y: 12)
+                }
+                LazyVStack(spacing: 14) {
+                    ForEach(Array(player.queue.prefix(showsAllQueue ? 1000 : 10).enumerated()), id: \.element.id) { index, item in
+                        VideoRow(video: item, start: { player.jump(to: index) }, remove: { player.removeFromQueue(item.id) })
+                    }
+                }
+                .padding(.horizontal)
+                if player.queue.count > 10 && !showsAllQueue {
+                    Button("Show all \(player.queue.count)") { withAnimation(.snappy) { showsAllQueue = true } }
+                        .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+            }
+            let next = player.queue.isEmpty && player.autoplay && player.info != nil ? player.upcoming.first : nil
+            if let next {
+                section("Up next")
+                VideoRow(video: next, start: { player.next() }).padding(.horizontal)
+            }
+            if let mix = player.info?.mix.filter({ $0.id != next?.id }), !mix.isEmpty {
+                section("Similar music")
+                LazyVStack(spacing: 14) { ForEach(mix.prefix(showsAllMix ? 50 : 4)) { VideoRow(video: $0) } }.padding(.horizontal)
+                if !showsAllMix {
+                    Button("Show all") { withAnimation(.snappy) { showsAllMix = true } }.font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                }
+            }
+            section("More videos")
+            LazyVStack(spacing: 14) {
+                ForEach(related.videos.filter { $0.id != next?.id }) { item in VideoRow(video: item).onAppear { related.reached(.video(item)) } }
+                if player.info == nil && player.infoFailed {
+                    Button("Couldn't load this. Try again") { player.loadInfo() }.frame(minHeight: 80)
+                } else if player.info == nil { ProgressView().padding(40) } else { FeedEnd(feed: related, emptyText: "No suggestions") {} }
+            }
+            .padding(.horizontal).padding(.bottom, 30)
+        }
+        .background(Color(.systemBackground))
+        .onChange(of: isFolded) { if isFolded { showsComments = false; editsQueue = false; account.saving = nil } }
+        .onChange(of: player.info?.related.items.count, initial: true) {
+            if let page = player.info?.related { related.use(page) { try await YouTube.moreRelated($0) } }
+        }
+        .sheet(isPresented: $editsQueue) { QueueEditor() }
+        .sheet(isPresented: $showsComments) {
+            if let key = player.info?.comments { CommentsView(key: key)
+                    .presentationDetents([.fraction(0.64), .large])
+                    .presentationBackground(Color(.systemBackground)).presentationBackgroundInteraction(.enabled)
+            }
+        }
+    }
+
