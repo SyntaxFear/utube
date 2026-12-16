@@ -86,3 +86,25 @@ private struct SaveView: View {
         .task { if options == nil { await load() } }
     }
 
+    private func load() async {
+        problem = nil
+        #if DEBUG
+        if TestSupport.pretendsAccount { options = [SaveOption(id: "WL", title: "Watch later", isPrivate: true)] + account.playlists.map { SaveOption(id: $0.id, title: $0.title, isPrivate: true, isIn: $0.id == "PL1") }; return }
+        #endif
+        do { options = try await YouTube.saveOptions(for: video.id); account.freshOptions() } catch { problem = plainWords(error) }
+    }
+
+    private func create() {
+        let title = name.trimmingCharacters(in: .whitespaces)
+        isCreating = true
+        Task {
+            do {
+                let id = try await YouTube.newPlaylist(title, with: video.id)
+                options?.append(SaveOption(id: id, title: title, isPrivate: true, isIn: true))
+                await account.refresh()
+            } catch { account.problem = plainWords(error) }
+            isCreating = false
+        }
+    }
+}
+
