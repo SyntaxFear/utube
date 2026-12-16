@@ -442,3 +442,27 @@ struct VideoDetails: View {
     }
 }
 
+/// Drag to change the order, or take videos out.
+private struct QueueEditor: View {
+    @Environment(Player.self) private var player
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(player.queue) { video in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(video.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                        Text(video.channel).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .onMove { player.moveInQueue(from: $0, to: $1) }
+                .onDelete { places in places.map { player.queue[$0].id }.forEach(player.removeFromQueue) }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Up next").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .onChange(of: player.queue.isEmpty) { if player.queue.isEmpty { dismiss() } }
+    }
+}
+
