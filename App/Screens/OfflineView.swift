@@ -74,3 +74,27 @@ struct OfflineView: View {
         } message: { Text(store.problem ?? player.problem ?? "") }
     }
 
+    /// Part of the list, so it scrolls away with it.
+    private var title: some View {
+        HStack(spacing: 10) {
+            Text("Offline").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Spacer()
+            GlassEffectContainer(spacing: 0) {
+                HStack(spacing: 10) {
+                    if store.songs.count > 1 {
+                        Menu {
+                            Picker("Sort by", selection: Bindable(store).order) { ForEach(SongStore.Order.allCases, id: \.self) { Text($0.rawValue) } }
+                        } label: { icon("arrow.up.arrow.down") }
+                            .accessibilityLabel("Sort")
+                    }
+                    Button { opensEqualizer = true } label: { icon("slider.vertical.3") }.accessibilityLabel("Equalizer")
+                    Button { picksFiles = true } label: { icon("plus") }.accessibilityLabel("Add music")
+                }
+            }
+            .buttonStyle(.glass).buttonBorderShape(.circle).tint(.primary)
+        }
+    }
+    /// Not a Label: a list colours its picture red, which can't be seen on the red button.
+    private func wide(_ title: String, _ icon: String) -> some View {
+        HStack(spacing: 8) { Image(systemName: icon); Text(title) }.frame(maxWidth: .infinity)
+    }
