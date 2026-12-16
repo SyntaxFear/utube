@@ -123,3 +123,35 @@ struct SongPicture: View {
     }
 }
 
+private struct SongRow: View {
+    @Environment(SongPlayer.self) private var player
+    let song: Song
+    let start: () -> Void
+
+    var body: some View {
+        let isPlaying = player.song?.id == song.id
+        Button { isPlaying ? player.isOpen = true : start() } label: {
+            HStack(spacing: 12) {
+                SongPicture(song: song, width: 50).overlay {
+                    if isPlaying {
+                        Image(systemName: "waveform").font(.title3.bold()).foregroundStyle(.white)
+                            .symbolEffect(.variableColor.iterative, isActive: !player.isPaused)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45), in: .rect(cornerRadius: 6))
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(song.title).font(.subheadline.weight(.semibold)).foregroundStyle(isPlaying ? Color.red : .primary).lineLimit(2)
+                    if !song.artist.isEmpty { Text(song.artist).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(clock(song.length)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([isPlaying ? "Now playing: \(song.title)" : song.title, song.artist, clock(song.length)].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { isPlaying ? player.isOpen = true : start() }
+    }
+}
