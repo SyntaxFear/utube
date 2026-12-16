@@ -150,3 +150,33 @@ struct PlayerControls: View {
         }
     }
 
+    private var top: some View {
+        HStack {
+            Button { if isFull { toggleFull() } else { player.isOpen = false } } label: { icon("chevron.down") }
+                .accessibilityLabel(isFull ? "Leave full screen" : "Make small")
+            if isFull { Text(player.video?.title ?? "").font(.subheadline.weight(.semibold)).lineLimit(1) }
+            Spacer()
+            PlayerMenu { icon("gearshape") }
+        }
+        .padding(.horizontal, 6)
+    }
+
+    private var middle: some View {
+        HStack(spacing: 44) {
+            Button { player.previous(); keepAwhile() } label: { icon("backward.end.fill", .title2) }
+                .disabled(player.isLive && !player.hasEarlier).opacity(player.isLive && !player.hasEarlier ? 0.4 : 1).accessibilityLabel("Previous")
+            Button { player.togglePlay(); keepAwhile() } label: {
+                ZStack {
+                    if player.isWaiting && !player.isPaused { ProgressView().controlSize(.large).tint(.white) } else {
+                        Image(systemName: player.isFinished ? "arrow.counterclockwise" : player.isPaused ? "play.fill" : "pause.fill")
+                            .font(.system(size: 34)).contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .frame(width: 68, height: 68).contentShape(.circle)
+            }
+            .accessibilityLabel(player.isPaused ? "Play" : "Pause")
+            Button { player.next(); keepAwhile() } label: { icon("forward.end.fill", .title2) }
+                .disabled(!player.hasNext).opacity(player.hasNext ? 1 : 0.4).accessibilityLabel("Next")
+        }
+    }
+
