@@ -397,3 +397,32 @@ struct VideoDetails: View {
         }
     }
 
+    @ViewBuilder private var pills: some View {
+        // There from the start, so nothing moves under your finger when the rest arrives.
+        if account.isSignedIn { AccountPills(video: video, known: player.info?.rating) }
+        if player.info == nil || player.info?.comments != nil {
+            Button { showsComments = true } label: { PillLabel(title: "Comments", icon: "text.bubble") }.disabled(player.info == nil)
+        }
+        ShareLink(item: video.link) { PillLabel(title: "Share", icon: "square.and.arrow.up") }
+    }
+
+    private func section(_ title: String) -> some View {
+        Text(title).font(.headline).accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 18)
+    }
+    private var facts: String {
+        let info = player.info
+        return [info?.views ?? video.views, info?.date ?? video.published, info?.likes ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    /// YouTube counts places in UTF-16 units, as Swift's older text types do.
+    private func linked(_ text: String, _ links: [TextLink]) -> AttributedString {
+        var result = AttributedString(text)
+        let size = text.utf16.count
+        for link in links where link.start >= 0 && link.length > 0 && link.start + link.length <= size {
+            guard let start = AttributedString.Index(String.Index(utf16Offset: link.start, in: text), within: result),
+                  let end = AttributedString.Index(String.Index(utf16Offset: link.start + link.length, in: text), within: result)
+            else { continue }
+            result[start..<end].link = link.url
+        }
+        return result
+    }
+
