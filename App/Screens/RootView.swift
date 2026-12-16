@@ -49,3 +49,15 @@ struct RootView: View {
         }
     }
 
+    private func stack(_ tab: Router.Tab, @ViewBuilder root: () -> some View) -> some View {
+        NavigationStack(path: router.path(tab)) {
+            root().navigationDestination(for: Router.Place.self) { place in
+                switch place {
+                case .channel(let channel): ChannelView(channel: channel)
+                case .playlist(let playlist): PlaylistView(playlist: playlist)
+                case .playlists: AllPlaylistsView()
+                }
+            }
+        }
+    }
+}
