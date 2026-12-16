@@ -233,3 +233,21 @@ struct PlayerControls: View {
         .accessibilityAdjustableAction { player.seek(to: player.time + ($0 == .increment ? 10 : -10)) }
     }
 
+    private func trouble(_ problem: Player.Problem) -> some View {
+        VStack(spacing: 8) {
+            Text(problem.title).font(.headline)
+            if !problem.detail.isEmpty { Text(problem.detail).font(.footnote).foregroundStyle(.white.opacity(0.8)).lineLimit(3) }
+            HStack {
+                Button("Try again") { player.tryAgain() }
+                if player.hasNext { Button("Next video") { player.next() } }
+            }
+            .buttonStyle(.bordered).tint(.white)
+        }
+        .multilineTextAlignment(.center).padding(24).frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.75))
+    }
+
+    private func icon(_ name: String, _ font: Font = .body.weight(.semibold)) -> some View {
+        Image(systemName: name).font(font).frame(width: 44, height: 44).contentShape(.rect)
+    }
+}
+
