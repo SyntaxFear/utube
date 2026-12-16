@@ -289,3 +289,19 @@ struct PlayerMenu<Icon: View>: View {
     }
 }
 
+/// Everything under the video.
+struct VideoDetails: View {
+    @Environment(Player.self) private var player
+    @Environment(Router.self) private var router
+    @Environment(Account.self) private var account
+    let video: Video
+    /// Full screen: nothing of this may cover the video.
+    var isFolded = false
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var related = Feed()
+    @State private var showsAbout = false
+    @State private var showsComments = false
+    @State private var showsAllMix = false
+    @State private var showsAllQueue = false
+    @State private var editsQueue = false
+
