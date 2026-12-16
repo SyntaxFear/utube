@@ -127,3 +127,18 @@ private struct SavesVideos: ViewModifier {
     }
 }
 
+private struct AccountProblems: ViewModifier {
+    @Environment(Account.self) private var account
+    let isInFront: Bool
+    func body(content: Content) -> some View {
+        content.alert("That didn't work", isPresented: Binding { isInFront && account.problem != nil } set: { if !$0 && isInFront { account.problem = nil } }) {
+            Button("OK") {}
+        } message: { Text(account.problem ?? "") }
+    }
+}
+
+/// Liked videos, Watch later and your playlists, at the top of You.
+struct MyPlaylists: View {
+    @Environment(Account.self) private var account
+    @Environment(Router.self) private var router
+
