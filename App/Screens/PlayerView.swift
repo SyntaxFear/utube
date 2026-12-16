@@ -61,3 +61,47 @@ struct PlayerControls: View {
     @State private var jumpEnd: Task<Void, Never>?
     @GestureState private var isHeld = false
 
+    var body: some View {
+        ZStack {
+            HStack(spacing: 0) { tapArea(-10); tapArea(10) }.gesture(swipe).simultaneousGesture(hold).simultaneousGesture(pinch)
+            if isHeld {
+                Label("2× speed", systemImage: "forward.fill").font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(.black.opacity(0.6), in: .capsule)
+                    .frame(maxHeight: .infinity, alignment: .top).padding(.top, 14).allowsHitTesting(false)
+            }
+            if let jump {
+                Label("\(abs(jump)) seconds", systemImage: jump < 0 ? "backward.fill" : "forward.fill")
+                    .font(.headline).foregroundStyle(.white).shadow(radius: 4)
+                    .frame(maxWidth: .infinity, alignment: jump < 0 ? .leading : .trailing).padding(.horizontal, 40)
+                    .allowsHitTesting(false)
+            }
+            if let problem = player.problem { trouble(problem) } else if !visible && player.isWaiting {
+                ProgressView().controlSize(.large).tint(.white)
+            }
+            // Hidden buttons stay in place, so an open settings menu is not closed with them.
+            ZStack {
+                if player.problem == nil {
+                    LinearGradient(colors: [.black.opacity(0.45), .black.opacity(0.15), .black.opacity(0.6)], startPoint: .top, endPoint: .bottom)
+                        .allowsHitTesting(false).padding(-60)
+                    middle
+                }
+                VStack { top; Spacer(); if player.problem == nil { bottom } }
+            }
+            .opacity(showsButtons ? 1 : 0).allowsHitTesting(showsButtons).accessibilityHidden(!showsButtons)
+        }
+        .foregroundStyle(.white)
+        .environment(\.colorScheme, .dark)
+        .animation(.easeOut(duration: 0.18), value: visible)
+        .task(id: hideAt) {
+            try? await Task.sleep(for: .seconds(max(0, hideAt.timeIntervalSinceNow)))
+            if !Task.isCancelled && dragged == nil && !player.isPaused && !UIAccessibility.isVoiceOverRunning { isShown = false }
+        }
+        .onChange(of: isHeld) { player.hurry(isHeld) }
+        .onChange(of: showsButtons, initial: true) { player.raiseCaptions(showsButtons) }
+        .onChange(of: player.hasStarted) { player.raiseCaptions(showsButtons) }
+        .onDisappear { player.raiseCaptions(false) }
+        .onChange(of: isFull) { if !isFull { player.fills = false } }
+        .onChange(of: player.isPaused) { if player.isPaused { isShown = true } else { keepAwhile() } }
+        .onChange(of: player.hasStarted, initial: true) { if player.hasStarted { keepAwhile() } else { isShown = true } }
+    }
+
