@@ -514,3 +514,15 @@ struct CommentsView: View {
         .task { await load(key) }
     }
 
+    private func load(_ key: String) async {
+        isLoading = true
+        problem = nil
+        do {
+            let page = try await YouTube.comments(key)
+            let known = Set(list.map(\.id))
+            list += page.list.filter { !known.contains($0.id) }
+            more = page.more == key ? nil : page.more
+        } catch { problem = plainWords(error) }
+        isLoading = false
+    }
+}
