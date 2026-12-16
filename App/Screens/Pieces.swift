@@ -308,3 +308,30 @@ struct ChannelRow: View {
     }
 }
 
+struct PlaylistRow: View {
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var size
+    let playlist: Playlist
+    var body: some View {
+        Button { router.open(.playlist(playlist)) } label: {
+            RowLayout {
+                RemoteImage(url: playlist.picture, width: size.isAccessibilitySize ? 440 : 160)
+                    .aspectRatio(16 / 9, contentMode: .fit).frame(maxWidth: size.isAccessibilitySize ? .infinity : 160)
+                    .overlay(alignment: .bottomTrailing) {
+                        Label(playlist.count, systemImage: "list.bullet").font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal, 5).padding(.vertical, 2)
+                            .background(.black.opacity(0.75), in: .rect(cornerRadius: 4)).padding(6)
+                    }
+                    .clipShape(.rect(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(playlist.title).font(.subheadline.weight(.semibold)).lineLimit(size.isAccessibilitySize ? 5 : 3)
+                    Text(playlist.channel.isEmpty ? "Playlist" : "\(playlist.channel) · Playlist").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .multilineTextAlignment(.leading)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+}
