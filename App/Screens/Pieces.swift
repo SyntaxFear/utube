@@ -217,3 +217,36 @@ private extension View {
     }
 }
 
+struct VideoMenu: View {
+    @Environment(Player.self) private var player
+    @Environment(Library.self) private var library
+    @Environment(Router.self) private var router
+    @Environment(Account.self) private var account
+    let video: Video
+
+    var body: some View {
+        // iOS colours menu pictures like the app's red, which would look like "delete".
+        Group { items }.tint(.primary)
+    }
+
+    @ViewBuilder private var items: some View {
+        Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(video) }
+        Button("Play last", systemImage: "text.line.last.and.arrowtriangle.forward") { player.playLast(video) }
+        if account.isSignedIn {
+            Button("Save to playlist", systemImage: "text.badge.plus") { account.saving = video }
+        }
+        if let channel = video.channelLink {
+            Button("Go to channel", systemImage: "person.crop.circle") { player.isOpen = false; router.open(.channel(channel)) }
+            if account.isSignedIn {
+                let isOn = account.isSubscribed(to: channel)
+                // Whether you are subscribed is only sure once your channels are loaded; the channel's page always knows.
+                if !isOn { Button("Subscribe", systemImage: "person.badge.plus") { account.subscribe(to: channel, true) } }
+            } else {
+                Button(library.follows(channel) ? "Stop following" : "Follow channel",
+                       systemImage: library.follows(channel) ? "person.badge.minus" : "person.badge.plus") { library.toggleFollow(channel) }
+            }
+        }
+        ShareLink(item: video.link)
+    }
+}
+
