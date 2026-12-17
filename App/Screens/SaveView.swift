@@ -181,3 +181,13 @@ struct MyPlaylists: View {
     }
 }
 
+struct AllPlaylistsView: View {
+    @Environment(Account.self) private var account
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 14) { ForEach(account.playlists) { PlaylistRow(playlist: $0) } }.padding()
+        }
+        .navigationTitle("Playlists").navigationBarTitleDisplayMode(.inline)
+        .refreshable { await account.refresh() }
+    }
+}
