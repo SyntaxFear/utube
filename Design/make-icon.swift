@@ -18,3 +18,22 @@ for y in 0..<size {
     }
 }
 
+/// Each point: background colours from top to bottom, with the symbol in its own colours on top.
+func write(_ file: String, back: (Int, Int), front: (Int, Int), zoom: Double = 1, width: Int = 1024) {
+    var bytes = [UInt8](repeating: 255, count: size * size * 4)
+    for y in 0..<size {
+        let t = Double(y) / Double(size - 1)
+        let bottom = rgb(back.1), top = rgb(back.0), f0 = rgb(front.0), f1 = rgb(front.1)
+        for x in 0..<size {
+            // Zooms into the middle, for the launch logo.
+            let sx = Int((Double(x) - 512) / zoom + 512), sy = Int((Double(y) - 500) / zoom + 500)
+            let a = (0..<size).contains(sx) && (0..<size).contains(sy) ? symbol[sy * size + sx] : 0
+            for i in 0..<3 {
+                let b = top[i] + (bottom[i] - top[i]) * t, f = f0[i] + (f1[i] - f0[i]) * t
+                bytes[(y * size + x) * 4 + i] = UInt8((b + (f - b) * a) * 255)
+            }
+        }
+    }
+    save(bytes, file, width)
+}
+
