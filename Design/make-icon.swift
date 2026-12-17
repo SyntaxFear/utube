@@ -37,3 +37,21 @@ func write(_ file: String, back: (Int, Int), front: (Int, Int), zoom: Double = 1
     save(bytes, file, width)
 }
 
+func save(_ bytes: [UInt8], _ file: String, _ width: Int) {
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!, info = CGImageAlphaInfo.noneSkipLast.rawValue // No transparency: iOS icons must be opaque.
+    var bytes = bytes
+    let full = CGContext(data: &bytes, width: size, height: size, bitsPerComponent: 8, bytesPerRow: size * 4, space: space, bitmapInfo: info)!.makeImage()!
+    let small = CGContext(data: nil, width: width, height: width, bitsPerComponent: 8, bytesPerRow: 0, space: space, bitmapInfo: info)!
+    small.interpolationQuality = .high
+    small.draw(full, in: CGRect(x: 0, y: 0, width: width, height: width))
+    let png = NSBitmapImageRep(cgImage: small.makeImage()!).representation(using: .png, properties: [:])!
+    try! png.write(to: URL(fileURLWithPath: "\(assets)/\(file).png"))
+}
+
+// The main icon is the picture itself.
+let icon = URL(fileURLWithPath: "\(assets)/AppIcon.appiconset/icon.png")
+try! Data(contentsOf: URL(fileURLWithPath: "Design/icon/chosen.png")).write(to: icon)
+write("AppIcon.appiconset/icon-dark", back: (0x2A1418, 0x0D0507), front: (0xFF5A50, 0xE0102C))
+write("AppIcon.appiconset/icon-tinted", back: (0x000000, 0x000000), front: (0xFFFFFF, 0xD8D8D8))
+write("LaunchLogo.imageset/logo", back: (0xFFFFFF, 0xFFFFFF), front: (0xFF4A42, 0xC4001F), zoom: 1.45, width: 384)
+write("LaunchLogo.imageset/logo-dark", back: (0x0F0F0F, 0x0F0F0F), front: (0xFF5A50, 0xE0102C), zoom: 1.45, width: 384)
