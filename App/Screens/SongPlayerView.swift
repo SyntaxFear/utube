@@ -1,0 +1,75 @@
+import AVKit
+import MediaPlayer
+import SwiftUI
+
+/// The big player for your own music.
+struct SongPlayerView: View {
+    @Environment(SongPlayer.self) private var player
+    @State private var opensEqualizer = false
+    @State private var dragged: Double?
+
+    var body: some View {
+        @Bindable var player = player
+        GeometryReader { screen in
+            VStack(spacing: 0) {
+                HStack {
+                    Button { player.isOpen = false } label: { icon("chevron.down") }.accessibilityLabel("Make small")
+                    Spacer()
+                    Text(player.song?.album ?? "").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer()
+                    Menu {
+                        Picker("Speed", selection: $player.speed) {
+                            ForEach([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2], id: \.self) { Text($0 == 1 ? "Normal" : "\($0.formatted())×").tag($0) }
+                        }
+                    } label: { player.speed == 1 ? AnyView(icon("speedometer")) : AnyView(Text("\(player.speed.formatted())×").font(.subheadline.weight(.semibold)).frame(minWidth: 44, minHeight: 44)) }
+                        .accessibilityLabel("Speed")
+                }
+                .padding(.horizontal, 10)
+                Spacer(minLength: 12)
+                if let song = player.song {
+                    SongPicture(song: song, width: min(screen.size.width - 64, screen.size.height * 0.44))
+                        .scaleEffect(player.isPaused ? 0.9 : 1).animation(.spring(duration: 0.35), value: player.isPaused)
+                    Spacer(minLength: 12)
+                    VStack(spacing: 4) {
+                        Text(song.title).font(.title3.bold()).lineLimit(2).multilineTextAlignment(.center)
+                        Text(song.artist.isEmpty ? "Unknown artist" : song.artist).font(.body).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .padding(.horizontal, 32)
+                    position(song).padding(.horizontal, 28).padding(.top, 14)
+                }
+                HStack(spacing: 40) {
+                    Button { player.previous() } label: { icon("backward.fill", .title) }.accessibilityLabel("Previous")
+                    Button { player.togglePlay() } label: {
+                        Image(systemName: player.isPaused ? "play.fill" : "pause.fill").font(.system(size: 42)).contentTransition(.symbolEffect(.replace))
+                            .frame(width: 72, height: 72).contentShape(.circle)
+                    }
+                    .accessibilityLabel(player.isPaused ? "Play" : "Pause")
+                    Button { player.next() } label: { icon("forward.fill", .title) }
+                        .disabled(!player.hasNext).opacity(player.hasNext ? 1 : 0.35).accessibilityLabel("Next")
+                }
+                .padding(.vertical, 8)
+                VolumeSlider().frame(height: 32).padding(.horizontal, 28)
+                HStack {
+                    Button { player.toggleShuffle() } label: { icon("shuffle").foregroundStyle(player.shuffles ? Color.red : .primary) }
+                        .accessibilityLabel("Shuffle").accessibilityAddTraits(player.shuffles ? .isSelected : [])
+                    Spacer()
+                    Button { player.repeats = player.repeats == .off ? .all : player.repeats == .all ? .one : .off } label: {
+                        icon(player.repeats == .one ? "repeat.1" : "repeat").foregroundStyle(player.repeats == .off ? Color.primary : .red)
+                    }
+                    .accessibilityLabel("Repeat").accessibilityValue(player.repeats == .off ? "Off" : player.repeats == .all ? "All songs" : "This song")
+                    Spacer()
+                    Button { opensEqualizer = true } label: { icon("slider.vertical.3").foregroundStyle(player.equalizer.isOn ? Color.red : .primary) }
+                        .accessibilityLabel("Equalizer").accessibilityValue(player.equalizer.isOn ? "On" : "Off")
+                    Spacer()
+                    SpeakerPicker().frame(width: 44, height: 44).accessibilityLabel("Choose speaker")
+                }
+                .padding(.horizontal, 24).padding(.vertical, 10)
+            }
+            .buttonStyle(.plain)
+        }
+        .background(Color(.systemBackground))
+        .gesture(DragGesture(minimumDistance: 25).onEnded { if $0.translation.height > 60, $0.translation.height > abs($0.translation.width) { player.isOpen = false } })
+        .sheet(isPresented: $opensEqualizer) { EqualizerView() }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1) // More would push the buttons off the screen.
+    }
+
