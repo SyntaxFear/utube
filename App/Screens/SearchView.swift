@@ -87,3 +87,8 @@ struct SearchView: View {
         Task { await load() }
     }
 
+    private func load() async {
+        let text = asked
+        await feed.start { try await YouTube.search(text) } more: { try await YouTube.search("", more: $0) }
+    }
+}
