@@ -118,3 +118,38 @@ struct SongMiniPlayer: View {
     @Environment(SongPlayer.self) private var player
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
+    var body: some View {
+        HStack(spacing: 0) {
+            HStack(spacing: 10) {
+                if let song = player.song { SongPicture(song: song, width: 36) }
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(player.song?.title ?? "").font(.footnote.weight(.semibold)).lineLimit(1)
+                    if let artist = player.song?.artist, !artist.isEmpty { Text(artist).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Now playing: \(player.song?.title ?? "")").accessibilityHint("Opens the player")
+            .accessibilityAddTraits(.isButton).accessibilityAction { player.isOpen = true }
+            Button { player.togglePlay() } label: {
+                Image(systemName: player.isPaused ? "play.fill" : "pause.fill").font(.title3).frame(width: 44, height: 44).contentShape(.rect)
+            }
+            .accessibilityLabel(player.isPaused ? "Play" : "Pause")
+            if placement != .inline {
+                Button { player.next() } label: { Image(systemName: "forward.fill").font(.body).frame(width: 44, height: 44).contentShape(.rect) }
+                    .disabled(!player.hasNext).opacity(player.hasNext ? 1 : 0.35).accessibilityLabel("Next")
+                Button { player.close() } label: { Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.rect) }
+                    .accessibilityLabel("Stop and close")
+            }
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.leading, 12).padding(.trailing, 4)
+        .contentShape(.rect)
+        .onTapGesture { player.isOpen = true }
+        .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { move in
+            guard abs(move.translation.height) > abs(move.translation.width) else { return }
+            if move.translation.height < -20 { player.isOpen = true } else if move.translation.height > 20 { player.close() }
+        })
+    }
+}
