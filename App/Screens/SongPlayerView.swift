@@ -73,3 +73,18 @@ struct SongPlayerView: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility1) // More would push the buttons off the screen.
     }
 
+    private func position(_ song: Song) -> some View {
+        VStack(spacing: 0) {
+            Slider(value: Binding { dragged ?? min(player.time, song.length) } set: { dragged = $0 }, in: 0...max(song.length, 1)) { isDragging in
+                if !isDragging, let dragged { player.seek(to: dragged); self.dragged = nil }
+            }
+            .tint(.red).accessibilityLabel("Position").accessibilityValue(clock(player.time))
+            HStack {
+                Text(clock(dragged ?? player.time))
+                Spacer()
+                Text("-" + clock(song.length - (dragged ?? player.time)))
+            }
+            .font(.caption).monospacedDigit().foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+    }
+
