@@ -67,3 +67,23 @@ struct SearchView: View {
         .overlay { if words.isEmpty && library.searches.isEmpty { ContentUnavailableView("Search YouTube", systemImage: "magnifyingglass") } }
     }
 
+    private func row(_ text: String, _ icon: String) -> some View {
+        Button { search(text) } label: {
+            Label { Text(text).foregroundStyle(.primary) } icon: { Image(systemName: icon).foregroundStyle(.secondary) }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func search(_ text: String) {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return }
+        words = text
+        asked = text
+        isTyping = false
+        showsIdeas = false
+        showsField = true
+        library.rememberSearch(text)
+        Task { await load() }
+    }
+
