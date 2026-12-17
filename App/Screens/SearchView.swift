@@ -52,3 +52,18 @@ struct SearchView: View {
         .animation(.snappy(duration: 0.2), value: showsIdeas)
     }
 
+    private var ideas: some View {
+        List {
+            if words.isEmpty {
+                ForEach(library.searches, id: \.self) { old in
+                    row(old, "clock.arrow.circlepath").listRowSeparator(old == library.searches.first ? .hidden : .automatic, edges: .top).swipeActions { Button("Remove", role: .destructive) { library.forgetSearch(old) } }
+                }
+            } else {
+                ForEach(suggestions, id: \.self) { row($0, "magnifyingglass").listRowSeparator($0 == suggestions.first ? .hidden : .automatic, edges: .top) }
+            }
+        }
+        .listStyle(.plain)
+        .scrollDismissesKeyboard(.immediately)
+        .overlay { if words.isEmpty && library.searches.isEmpty { ContentUnavailableView("Search YouTube", systemImage: "magnifyingglass") } }
+    }
+
