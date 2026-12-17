@@ -161,3 +161,23 @@ struct MyPlaylists: View {
         .scrollIndicators(.hidden)
     }
 
+    private func card(_ playlist: Playlist, icon: String? = nil, place: Router.Place? = nil) -> some View {
+        Button { router.open(place ?? .playlist(playlist)) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                ZStack {
+                    if let icon {
+                        Color(.secondarySystemFill)
+                        Image(systemName: icon).font(.title2).foregroundStyle(.red)
+                    } else { RemoteImage(url: playlist.picture, width: 160) }
+                }
+                .frame(width: width, height: width * 9 / 16).clipShape(.rect(cornerRadius: 10))
+                Text(playlist.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                if !playlist.count.isEmpty { Text(playlist.count).font(.caption).foregroundStyle(.secondary) }
+            }
+            .frame(width: width, alignment: .topLeading).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+    }
+}
+
