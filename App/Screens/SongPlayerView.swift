@@ -103,3 +103,18 @@ private struct VolumeSlider: UIViewRepresentable {
     func updateUIView(_ view: MPVolumeView, context: Context) {}
 }
 
+private struct SpeakerPicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> AVRoutePickerView {
+        let view = AVRoutePickerView()
+        view.tintColor = .label
+        view.activeTintColor = .systemRed
+        return view
+    }
+    func updateUIView(_ view: AVRoutePickerView, context: Context) {}
+}
+
+/// The small player above the tabs, while your own music plays.
+struct SongMiniPlayer: View {
+    @Environment(SongPlayer.self) private var player
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
