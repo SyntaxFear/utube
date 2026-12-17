@@ -1,0 +1,37 @@
+{
+  "mode": "generate",
+  "model": "gpt-image-2.6-sunburst",
+  "requested_model": "sunburst",
+  "prompt": "iOS app icon artwork, modern, clean and minimal, for a quiet listening app for videos and music. One single centered symbol: a bold white play triangle with generously rounded corners, wearing minimalist white headphones, a smooth thick arc over the top and two rounded ear cups at the sides, reading as one simple unified shape. Background: a full-bleed smooth gradient from warm coral red at the top to deep crimson at the bottom, filling the whole square edge to edge. Soft, very subtle depth and a gentle shadow under the symbol, crisp geometry, lots of empty space around it, instantly readable at small size. The square canvas has no rounded corners, no border and no frame. No text, no letters, no other objects, not resembling any existing company logo.",
+  "settings": {
+    "model": "gpt-image-2.6-sunburst",
+    "prompt": "iOS app icon artwork, modern, clean and minimal, for a quiet listening app for videos and music. One single centered symbol: a bold white play triangle with generously rounded corners, wearing minimalist white headphones, a smooth thick arc over the top and two rounded ear cups at the sides, reading as one simple unified shape. Background: a full-bleed smooth gradient from warm coral red at the top to deep crimson at the bottom, filling the whole square edge to edge. Soft, very subtle depth and a gentle shadow under the symbol, crisp geometry, lots of empty space around it, instantly readable at small size. The square canvas has no rounded corners, no border and no frame. No text, no letters, no other objects, not resembling any existing company logo.",
+    "n": 3,
+    "size": "1024x1024",
+    "quality": "high",
+    "output_format": "png",
+    "background": "opaque"
+  },
+  "inputs": [],
+  "mask": null,
+  "http_status": 200,
+  "usage": {
+    "input_tokens": 486,
+    "input_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 486
+    },
+    "output_tokens": 5268,
+    "output_tokens_details": {
+      "image_tokens": 5268,
+      "text_tokens": 0
+    },
+    "total_tokens": 5754
+  },
+  "files": [
+    "/Users/bitcoin/Desktop/QuietTube2/Design/icon/20261224-133327-gpt-image-2.6-sunburst-1.png",
+    "/Users/bitcoin/Desktop/QuietTube2/Design/icon/20261224-133327-gpt-image-2.6-sunburst-2.png",
+    "/Users/bitcoin/Desktop/QuietTube2/Design/icon/20261224-133327-gpt-image-2.6-sunburst-3.png"
+  ],
+  "created": "20261224-133327"
+}
