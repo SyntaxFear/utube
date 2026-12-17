@@ -30,3 +30,25 @@ struct SearchView: View {
         }
     }
 
+    private var field: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search YouTube", text: $words)
+                    .focused($isTyping).submitLabel(.search).autocorrectionDisabled()
+                    .onSubmit { search(words) }
+                if !words.isEmpty {
+                    Button { words = ""; isTyping = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 40).contentShape(.rect) }
+                        .buttonStyle(.plain).accessibilityLabel("Clear")
+                }
+            }
+            .padding(.leading, 12).padding(.trailing, words.isEmpty ? 12 : 4).frame(minHeight: 40)
+            .glassEffect(.regular.interactive(), in: .capsule)
+            if showsIdeas && (isTyping || !asked.isEmpty) {
+                Button("Cancel") { words = asked; isTyping = false; showsIdeas = asked.isEmpty }.frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal).padding(.vertical, 4)
+        .animation(.snappy(duration: 0.2), value: showsIdeas)
+    }
+
