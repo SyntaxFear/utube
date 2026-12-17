@@ -142,3 +142,22 @@ struct MyPlaylists: View {
     @Environment(Account.self) private var account
     @Environment(Router.self) private var router
 
+    @Environment(\.dynamicTypeSize) private var size
+    private var width: CGFloat { size.isAccessibilitySize ? 240 : 142 }
+
+    static let liked = Playlist(id: "LL", title: "Liked videos")
+    static let later = Playlist(id: "WL", title: "Watch later")
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 12) {
+                card(Self.liked, icon: "hand.thumbsup.fill")
+                card(Self.later, icon: "clock.fill")
+                ForEach(account.playlists.prefix(12)) { card($0) }
+                if account.playlists.count > 12 { card(Playlist(id: "", title: "Show all", count: "\(account.playlists.count) playlists"), icon: "square.grid.2x2.fill", place: .playlists) }
+            }
+            .padding(.horizontal)
+        }
+        .scrollIndicators(.hidden)
+    }
+
