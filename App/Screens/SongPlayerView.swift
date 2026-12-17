@@ -88,3 +88,18 @@ struct SongPlayerView: View {
         }
     }
 
+    private func icon(_ name: String, _ font: Font = .title3) -> some View {
+        Image(systemName: name).font(font).frame(width: 44, height: 44).contentShape(.rect)
+    }
+}
+
+/// The iPhone's own volume, the same as the buttons on its side.
+private struct VolumeSlider: UIViewRepresentable {
+    func makeUIView(context: Context) -> MPVolumeView {
+        let view = MPVolumeView()
+        view.tintColor = .secondaryLabel
+        return view
+    }
+    func updateUIView(_ view: MPVolumeView, context: Context) {}
+}
+
