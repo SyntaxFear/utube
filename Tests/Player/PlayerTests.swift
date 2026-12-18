@@ -155,3 +155,21 @@ import XCTest
         XCTAssertEqual(player.queue.map(\.id), ["mine"])
     }
 
+    func testLongVideosGoOnWhereTheyWereAndSongsStartAgain() async {
+        await start("podcast", at: 2400, of: 6000)
+        await start("song", at: 100, of: 200)
+        XCTAssertTrue(page.lastNeighbours.contains("{id:\"podcast\",start:2400"), page.lastNeighbours)
+        player.play(video("b"), open: false)
+        XCTAssertTrue(page.lastNeighbours.contains("{id:\"song\",start:0"), page.lastNeighbours)
+        player.play(video("podcast"), open: false)
+        XCTAssertTrue(page.lastLoad.contains("2400"), page.lastLoad)
+    }
+
+    func testPreviousInAPlaylistGoesToTheSongAbove() async {
+        player.play(video("p5"), before: (1...4).map { video("p\($0)") }, queue: [video("p6")], from: UUID(), open: false)
+        XCTAssertTrue(page.lastNeighbours.contains("{id:\"p4\""), page.lastNeighbours)
+        page.says(["moved": "p4", "back": true])
+        XCTAssertEqual(player.video?.id, "p4")
+        XCTAssertEqual(player.queue.map(\.id), ["p5", "p6"])
+    }
+
