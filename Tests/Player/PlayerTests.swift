@@ -26,3 +26,21 @@ import XCTest
     private var info = WatchInfo()
     private var internet = true
 
+    override func setUp() async throws {
+        page = FakePage()
+        page.isReady = true
+        library = Library(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString))
+        info = WatchInfo()
+        info.related = Page(items: [
+            .video(Video(id: "live", title: "Live", isLive: true)),
+            .video(Video(id: "coming", title: "Starts tomorrow")),
+            .video(video("s1")), .video(video("s2")),
+        ])
+        internet = true
+        player = Player(library: library, page: page) { [unowned self] _ in
+            guard await self.internet else { throw URLError(.notConnectedToInternet) }
+            return await self.info
+        }
+        player.autoplay = true
+    }
+
