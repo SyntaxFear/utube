@@ -44,3 +44,20 @@ import XCTest
         player.autoplay = true
     }
 
+    private func video(_ id: String) -> Video { Video(id: id, title: id, channel: "c", length: "3:20") }
+    private func settle(_ seconds: Double = 0.1) async { try? await Task.sleep(for: .seconds(seconds)) }
+    private func start(_ id: String, at time: Double = 1, of length: Double = 200) async {
+        player.play(video(id), open: false)
+        page.plays(id, at: time, of: length)
+        await settle()
+    }
+
+    func testChoosesOnlyVideosThatCanPlayNext() async {
+        await start("a")
+        XCTAssertEqual(player.upcoming.map(\.id), ["s1", "s2"])
+        page.says(["moved": "s1", "skipped": false])
+        XCTAssertEqual(player.video?.id, "s1")
+        await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["s2"], "never back to what was just heard")
+    }
+
