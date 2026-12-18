@@ -211,3 +211,22 @@ import XCTest
         XCTAssertFalse(player.isPaused)
     }
 
+    func testGoingBackNeverShortensTheQueue() async {
+        await start("p3")
+        player.play(video("p9"), queue: ["p1", "p2", "p3", "p4"].map(video), from: UUID(), open: false)
+        page.says(["moved": "p3", "back": true])
+        XCTAssertEqual(player.video?.id, "p3")
+        XCTAssertEqual(player.queue.map(\.id), ["p9", "p1", "p2", "p3", "p4"])
+    }
+
+    func testAppFollowsThePageWhenTheListChangedAMomentBefore() async {
+        internet = false
+        player.play(video("a"), queue: [video("old")], open: false)
+        page.plays("a", at: 1)
+        player.removeFromQueue("old")
+        page.says(["moved": "old", "skipped": false])
+        XCTAssertEqual(player.video?.id, "old")
+        page.says(["moved": "nobody knows this one", "skipped": false])
+        XCTAssertEqual(player.video?.id, "nobody knows this one", "the app follows, and never stops the sound")
+    }
+
