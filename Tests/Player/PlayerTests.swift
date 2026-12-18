@@ -303,3 +303,20 @@ import XCTest
         XCTAssertEqual(left, ["VISITOR_INFO1_LIVE"])
     }
 
+    func testOnlyGooglesPagesOpenWhileSigningIn() {
+        for good in ["https://accounts.google.com/x", "https://accounts.google.ge/x", "https://accounts.google.co.uk/x", "https://m.youtube.com/", "https://accounts.youtube.com/x"] {
+            XCTAssertTrue(Account.isSignInPage(URL(string: good)!), good)
+        }
+        for bad in ["http://accounts.google.com/", "https://accounts.google.com.evil.io/", "https://notgoogle.com/", "https://accounts.google.evil.ge/"] {
+            XCTAssertFalse(Account.isSignInPage(URL(string: bad)!), bad)
+        }
+    }
+
+    private func signedIn(_ send: @escaping (YouTube.Change) async throws -> Void) async -> Account {
+        let store = WKWebsiteDataStore.nonPersistent()
+        let account = Account(store: store, send: send)
+        while !account.hasChecked { try? await Task.sleep(for: .milliseconds(10)) }
+        account.pretend()
+        return account
+    }
+
