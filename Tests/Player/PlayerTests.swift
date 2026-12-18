@@ -137,3 +137,21 @@ import XCTest
         XCTAssertTrue(page.lastNeighbours.hasSuffix("true)"))
     }
 
+    func testShuffleKeepsYourOwnChoicesFirstAndLosesNothing() async {
+        let list = UUID()
+        player.play(video("p0"), queue: (1...5).map { video("p\($0)") }, from: list, open: false)
+        player.playNext(video("mine"))
+        player.extendQueue(with: (6...40).map { video("p\($0)") }, from: list, shuffled: true)
+        XCTAssertEqual(player.queue.first?.id, "mine")
+        XCTAssertEqual(Set(player.queue.map(\.id)), Set((1...40).map { "p\($0)" } + ["mine"]))
+        player.extendQueue(with: [video("old")], from: UUID(), shuffled: false)
+        XCTAssertFalse(player.queue.contains { $0.id == "old" }, "a playlist that is no longer playing adds nothing")
+    }
+
+    func testPlayNextStaysInLineWhenAnotherVideoIsOpened() async {
+        await start("a")
+        player.playNext(video("mine"))
+        player.play(video("b"), open: false)
+        XCTAssertEqual(player.queue.map(\.id), ["mine"])
+    }
+
