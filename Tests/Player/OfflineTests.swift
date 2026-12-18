@@ -32,3 +32,24 @@ import XCTest
         return url
     }
 
+    /// How loud a tone comes out at the end of the chain, compared with a flat one, in decibels.
+    private func loudness(of frequency: Double, gains: [Float], isOn: Bool = true) throws -> Double {
+        let file = try AVAudioFile(forReading: try tone("tone-\(UUID()).wav", seconds: 2, frequency: frequency))
+        let chain = SoundChain()
+        try chain.engine.enableManualRenderingMode(.offline, format: file.processingFormat, maximumFrameCount: 4096)
+        chain.speed.bypass = true
+        chain.fit(file.processingFormat)
+        chain.use(gains: gains, isOn: isOn)
+        chain.song.scheduleFile(file, at: nil)
+        try chain.engine.start()
+        chain.song.play()
+        let part = AVAudioPCMBuffer(pcmFormat: chain.engine.manualRenderingFormat, frameCapacity: 4096)!
+        var (sum, count) = (0.0, 0)
+        for turn in 0..<18 {
+            _ = try chain.engine.renderOffline(4096, to: part)
+            guard turn > 6 else { continue } // The filters need a moment to settle.
+            for i in 0..<Int(part.frameLength) { sum += pow(Double(part.floatChannelData![0][i]), 2); count += 1 }
+        }
+        return 20 * log10(sqrt(sum / Double(count)) / (0.01 / sqrt(2)))
+    }
+
