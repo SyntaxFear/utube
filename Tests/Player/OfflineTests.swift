@@ -158,3 +158,29 @@ import XCTest
         player.close()
     }
 
+    func testAMissingFileIsPassedOver() async throws {
+        for name in ["1.wav", "2.wav", "3.wav"] { try tone(name, seconds: 5) }
+        await store.look()
+        try FileManager.default.removeItem(at: folder.appending(path: "2.wav"))
+        let player = player()
+        player.play(store.songs[0], in: store.songs)
+        player.next()
+        XCTAssertEqual(player.song?.title, "3")
+        player.close()
+    }
+
+    func testShuffleKeepsTheSongAndPlaysAll() async throws {
+        for number in 1...6 { try tone("\(number).wav", seconds: 5) }
+        await store.look()
+        let player = player()
+        player.play(store.songs[2], in: store.songs)
+        player.toggleShuffle()
+        XCTAssertEqual(player.song?.title, "3")
+        XCTAssertEqual(Set(player.order.map(\.id)).count, 6)
+        XCTAssertEqual(player.place, 0)
+        player.toggleShuffle()
+        XCTAssertEqual(player.order, store.songs)
+        XCTAssertEqual(player.place, 2)
+        player.close()
+    }
+
