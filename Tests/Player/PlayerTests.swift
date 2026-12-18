@@ -384,3 +384,23 @@ import XCTest
         XCTAssertEqual(YouTube.mix(others, into: page).videos.map(\.id), ["a", "new", "b", "old"])
     }
 
+    func testFindingOutAtTheStartIsNotASwitch() async {
+        let store = WKWebsiteDataStore.nonPersistent()
+        await store.httpCookieStore.setCookie(cookie("SAPISID"))
+        let account = Account(store: store)
+        await account.check()
+        XCTAssertTrue(account.isSignedIn)
+        XCTAssertEqual(account.switches, 0, "Home and the player would load twice")
+        await account.signOut()
+        XCTAssertEqual(account.switches, 1)
+    }
+
+    func testRefusedUnsubscribeKeepsOtherChanges() async {
+        let account = await signedIn { if case .subscribe(_, false) = $0 { throw YouTube.Problem.notDone } }
+        let (old, new) = (account.channels[0], Channel(id: "UCnew", name: "New"))
+        account.subscribe(to: old, false)
+        account.subscribe(to: new, true)
+        await account.changesDone()
+        XCTAssertEqual(Set(account.channels), [old, new])
+    }
+
