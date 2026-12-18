@@ -130,3 +130,31 @@ import XCTest
         XCTAssertNil(player.song)
     }
 
+    func testPauseSeekAndGoingBack() async throws {
+        try tone("1.wav", seconds: 20)
+        try tone("2.wav", seconds: 20)
+        await store.look()
+        let player = player()
+        player.repeats = .off
+        player.play(store.songs[1], in: store.songs)
+        player.seek(to: 10)
+        await wait(3) { player.time > 10.2 }
+        XCTAssertGreaterThan(player.time, 10.2)
+        player.pause()
+        let stopped = player.time
+        XCTAssertEqual(stopped, 10.5, accuracy: 0.6)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(player.time, stopped)
+        player.resume()
+        await wait(3) { player.time > stopped + 0.2 }
+        XCTAssertGreaterThan(player.time, stopped)
+        player.previous()
+        XCTAssertEqual(player.song?.title, "2", "after five seconds, back means from the start")
+        XCTAssertLessThan(player.time, 0.5)
+        player.previous()
+        XCTAssertEqual(player.song?.title, "1")
+        player.removed(store.songs[0])
+        XCTAssertEqual(player.song?.title, "2", "a deleted song makes way for the next")
+        player.close()
+    }
+
