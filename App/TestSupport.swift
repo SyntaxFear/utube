@@ -120,3 +120,19 @@ enum TestSupport {
     }
     /// QT_TRACE=1 prints every message from the player page, with the time since the app opened.
     private static let opened = Date()
+    static func heard(_ message: [String: Any]) {
+        guard env["QT_TRACE"] == "1" else { return }
+        var short = message
+        short["visitor"] = nil
+        say("TRACE \(Int(Date().timeIntervalSince(opened) * 1000)) \(short)")
+    }
+    static func markOpened() { _ = opened }
+    private static func say(_ text: String) { print(Int(Date().timeIntervalSince1970) % 10000, text); fflush(stdout) }
+    #else
+    nonisolated static var listsAreOffline: Bool { false }
+    static func configure(_ config: WKWebViewConfiguration) {}
+    static func start(player: Player, library: Library, router: Router) {}
+    static func heard(_ message: [String: Any]) {}
+    static func markOpened() {}
+    #endif
+}
