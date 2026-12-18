@@ -368,3 +368,19 @@ import XCTest
         XCTAssertTrue(Reader.watch(video).isSubscribed)
     }
 
+    func testReadsPlaylistsFromTheLibrary() throws {
+        let library = try JSON(data: Data(#"{"contents":{"items":[{"horizontalCardListRenderer":{"header":{"richListHeaderRenderer":{"b":{"browseEndpoint":{"browseId":"FEall","params":"x"}}}},"cards":[{"playlistCardRenderer":{"title":{"runs":[{"text":"Mine"}]},"navigationEndpoint":{"browseEndpoint":{"browseId":"VLPLabc"}},"thumbnailOverlays":[{"thumbnailOverlayBottomPanelRenderer":{"text":{"simpleText":"12 videos"}}}]}},{"playlistCardRenderer":{"title":{"simpleText":"Mix"},"playlistId":"RDx"}}]}}]}}"#.utf8))
+        XCTAssertEqual(Reader.page(library).items, [.playlist(Playlist(id: "PLabc", title: "Mine", count: "12 videos"))])
+        XCTAssertEqual(Reader.allPlaylists(library)?["browseId"] as? String, "FEall")
+    }
+
+    func testPhoneOnlyChannelsDoNotBreakTheOrder() {
+        func video(_ id: String, _ age: String) -> Video { Video(id: id, title: id, published: age) }
+        var page = Page(items: [.video(video("a", "1 hour ago")), .video(video("b", "2 days ago"))])
+        page.more = "next"
+        let others = [video("old", "3 years ago"), video("new", "5 hours ago")]
+        XCTAssertEqual(YouTube.mix(others, into: page).videos.map(\.id), ["a", "new", "b"], "older ones would come before the list's own next part")
+        page.more = nil
+        XCTAssertEqual(YouTube.mix(others, into: page).videos.map(\.id), ["a", "new", "b", "old"])
+    }
+
