@@ -54,3 +54,17 @@ import UIKit
         }
     }
 
+    /// Only the names of boxes, which are the same for everybody.
+    private static func walk(_ value: Any?, _ path: String, _ counts: inout [String: Int]) {
+        if let list = value as? [Any] { list.forEach { walk($0, path, &counts) }; return }
+        guard let dict = value as? [String: Any] else { return }
+        for (key, inner) in dict where !["trackingParams", "responseContext", "topbar", "thumbnail", "accessibility", "loggingDirectives"].contains(key) {
+            let isBox = key.hasSuffix("Renderer") || key.hasSuffix("ViewModel") || key.hasSuffix("Entity") || key.hasSuffix("Command") || key.hasSuffix("Action")
+            let next = isBox ? path + "/" + key : path
+            if isBox { counts[next, default: 0] += 1 }
+            if ["likeStatus", "containsSelectedVideos", "contentType", "subscribed"].contains(key), !(inner is [Any]), !(inner is [String: Any]) { counts[path + " \(key)=\(inner)", default: 0] += 1 }
+            if path.split(separator: "/").count < 9 { walk(inner, next, &counts) }
+        }
+    }
+}
+#endif
