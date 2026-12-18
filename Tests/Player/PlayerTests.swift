@@ -99,3 +99,17 @@ import XCTest
         XCTAssertTrue(player.hasStarted)
     }
 
+    func testStaysQuietWhenPausedDuringTheDrop() async {
+        await start("a", at: 80)
+        page.isReady = false
+        page.says(["crashed": true])
+        page.says(["offline": "gone"])
+        player.pause()
+        await settle(3.4)
+        XCTAssertEqual(page.opened.count, 1)
+        XCTAssertNil(player.problem)
+        player.togglePlay()
+        XCTAssertEqual(page.opened.count, 2)
+        XCTAssertTrue(page.lastLoad.contains("80"))
+    }
+
