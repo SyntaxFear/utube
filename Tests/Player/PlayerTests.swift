@@ -247,3 +247,24 @@ import XCTest
         XCTAssertEqual(player.video?.channel, "Real channel")
     }
 
+    func testPlayLastStaysLast() async {
+        let list = UUID()
+        player.play(video("p1"), queue: [video("p2")], from: list, open: false)
+        player.playLast(video("mine"))
+        player.extendQueue(with: [video("p3"), video("p4")], from: list, shuffled: false)
+        XCTAssertEqual(player.queue.map(\.id), ["p2", "p3", "p4", "mine"])
+        player.play(video("q1"), queue: [video("q2")], from: UUID(), open: false)
+        XCTAssertEqual(player.queue.map(\.id), ["q2", "mine"])
+    }
+
+    func testDeadConnectionNeverSkipsYourVideo() async {
+        await start("podcast", at: 2400, of: 6000)
+        page.isReady = false
+        page.says(["crashed": true])
+        page.says(["offline": "timed out"])
+        XCTAssertEqual(player.problem?.isOffline, true)
+        XCTAssertEqual(player.video?.id, "podcast")
+        player.play(video("podcast"), open: false)
+        XCTAssertFalse(page.lastNeighbours.contains("around({id:\"podcast\""), "it is not its own previous video")
+    }
+
