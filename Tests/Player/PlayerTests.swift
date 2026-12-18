@@ -334,3 +334,21 @@ import XCTest
         XCTAssertEqual(account.rating(of: "a", known: .like), .none, "your tap counts more than the old answer")
     }
 
+    func testRefusedChangesAreTakenBackAndTold() async {
+        let account = await signedIn { _ in throw YouTube.Problem.notDone }
+        let before = account.channels
+        account.rate("a", .dislike, known: .like)
+        account.subscribe(to: before[0], false)
+        XCTAssertFalse(account.isSubscribed(to: before[0]))
+        await account.changesDone()
+        XCTAssertEqual(account.rating(of: "a", known: .like), .like)
+        XCTAssertTrue(account.isSubscribed(to: before[0]))
+        XCTAssertEqual(account.channels, before)
+        XCTAssertNotNil(account.problem)
+    }
+
+    func testNothingIsChangedWithoutSigningIn() async {
+        _ = Account(store: .nonPersistent())
+        do { try await YouTube.make(.rate(video: "a", .like)); XCTFail("sent without an account") } catch { XCTAssertTrue("\(error)".contains("signedOut")) }
+    }
+
