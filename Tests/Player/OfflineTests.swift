@@ -184,3 +184,20 @@ import XCTest
         player.close()
     }
 
+    func testYouTubeAndYourMusicNeverPlayTogether() async throws {
+        try tone("1.wav", seconds: 5)
+        await store.look()
+        let songs = player()
+        let videos = Player(library: Library(folder: support.appending(path: "Library"))) { _ in WatchInfo() }
+        videos.takesOver = { songs.close() }
+        songs.takesOver = { videos.standAside() }
+        songs.play(store.songs[0], in: store.songs)
+        videos.play(Video(id: "a", title: "Video"), open: false)
+        XCTAssertNil(songs.song, "a video ends the song")
+        songs.play(store.songs[0], in: store.songs)
+        XCTAssertNil(videos.video, "a song ends the video")
+        XCTAssertTrue(videos.page.hasFailed, "its page is emptied, and opened again for the next video")
+        songs.close()
+        videos.close()
+    }
+}
