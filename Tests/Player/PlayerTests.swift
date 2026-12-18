@@ -76,3 +76,26 @@ import XCTest
         XCTAssertEqual(library.watched.map(\.id), ["s2", "a"])
         XCTAssertGreaterThan(library.progress(of: "a"), 0.4)
 
+        page.plays("s2", at: 90)
+        page.isReady = false
+        page.says(["offline": "gone"])
+        player.playNext(video("x"))
+        player.next()
+        XCTAssertTrue(library.watched.contains { $0.id == "s2" }, "an internet problem must not delete anything")
+    }
+
+    func testComesBackByItselfAfterTheInternetDrops() async {
+        await start("a", at: 80)
+        page.isReady = false
+        page.says(["crashed": true])
+        XCTAssertEqual(page.opened, ["a"])
+        page.says(["offline": "gone"])
+        XCTAssertEqual(player.problem?.isOffline, true)
+        await settle(3.4)
+        XCTAssertEqual(page.opened, ["a", "a"], "tried again without anyone pressing a button")
+        XCTAssertTrue(page.lastLoad.contains("80"), page.lastLoad)
+        page.plays("a", at: 80.5)
+        XCTAssertNil(player.problem)
+        XCTAssertTrue(player.hasStarted)
+    }
+
