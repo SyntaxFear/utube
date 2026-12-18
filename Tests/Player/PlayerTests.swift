@@ -268,3 +268,19 @@ import XCTest
         XCTAssertFalse(page.lastNeighbours.contains("around({id:\"podcast\""), "it is not its own previous video")
     }
 
+    func testOldLibraryFilesStillOpen() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let old = #"{"following":[{"id":"UC1","name":"One","subscribers":""}],"watched":[{"video":{"id":"v","title":"V","channel":"","views":"","published":"","length":"","isLive":false},"seconds":5,"length":10}]}"#
+        try Data(old.utf8).write(to: folder.appending(path: "library.json"))
+        let library = Library(folder: folder)
+        XCTAssertEqual(library.following.map(\.name), ["One"])
+        XCTAssertEqual(library.watched.map(\.id), ["v"])
+    }
+}
+
+@MainActor final class AccountTests: XCTestCase {
+    private func cookie(_ name: String, _ value: String = "x", _ domain: String = ".youtube.com") -> HTTPCookie {
+        HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/", .secure: "TRUE", .expires: Date(timeIntervalSinceNow: 9000)])!
+    }
+
