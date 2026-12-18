@@ -173,3 +173,21 @@ import XCTest
         XCTAssertEqual(player.queue.map(\.id), ["p5", "p6"])
     }
 
+    func testSongsHeardBeforeAreNotMissingFromAPlaylist() async {
+        await start("p30")
+        let list = UUID()
+        player.play(video("p1"), queue: [video("p2")], from: list, open: false)
+        player.extendQueue(with: [video("p2"), video("p30"), video("p31")], from: list, shuffled: false)
+        XCTAssertEqual(player.queue.map(\.id), ["p2", "p30", "p31"])
+    }
+
+    func testSavedPlaceSurvivesASlowStart() async {
+        await start("podcast", at: 2400, of: 6000)
+        await start("b")
+        page.says(["moved": "podcast", "back": true])
+        XCTAssertEqual(player.time, 2400)
+        page.isReady = false
+        page.says(["crashed": true])
+        XCTAssertTrue(page.lastLoad.contains("2400"), page.lastLoad)
+    }
+
