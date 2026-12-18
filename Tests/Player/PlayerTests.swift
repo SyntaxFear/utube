@@ -404,3 +404,30 @@ import XCTest
         XCTAssertEqual(Set(account.channels), [old, new])
     }
 
+    func testTappingTwiceWithoutInternetEndsWhereItBegan() async {
+        let account = await signedIn { _ in throw URLError(.notConnectedToInternet) }
+        account.rate("a", .like, known: .none)
+        account.rate("a", .none, known: .none)
+        let option = SaveOption(id: "WL", title: "Watch later")
+        account.put("a", in: "WL", true)
+        account.put("a", in: "WL", false)
+        account.put("a", in: "WL", true)
+        await account.changesDone()
+        XCTAssertEqual(account.rating(of: "a", known: .like), .none)
+        XCTAssertFalse(account.isIn("a", option))
+    }
+
+    func testPhoneFollowIsOnlyDroppedWhenYouTubeAgreed() async {
+        var works = false
+        let account = await signedIn { _ in if !works { throw YouTube.Problem.notDone } }
+        var agreed = 0
+        account.subscribe(to: account.channels[0], false) { agreed += 1 }
+        await account.changesDone()
+        XCTAssertEqual(agreed, 0)
+        works = true
+        account.subscribe(to: account.channels[0], false) { agreed += 1 }
+        await account.changesDone()
+        XCTAssertEqual(agreed, 1)
+        XCTAssertTrue(account.channels.isEmpty)
+    }
+}
