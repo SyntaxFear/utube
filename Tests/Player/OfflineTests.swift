@@ -80,3 +80,24 @@ import XCTest
         XCTAssertNil(two.preset, "changed by hand")
     }
 
+    func testAddingFindingAndDeletingMusic() async throws {
+        let outside = folder.deletingLastPathComponent().appending(path: "Elsewhere")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let first = try tone("Beta.wav", in: outside)
+        try Data("not music".utf8).write(to: outside.appending(path: "broken.mp3"))
+        try Data("text".utf8).write(to: outside.appending(path: "notes.txt"))
+        await store.add([outside])
+        XCTAssertEqual(store.songs.map(\.title), ["Beta"], "only what can be played")
+        XCTAssertEqual(store.songs[0].length, 1, accuracy: 0.05)
+        await store.add([first])
+        XCTAssertEqual(store.songs.count, 1, "the same file is not added twice")
+        try tone("Alpha.wav") // Put there with the Files app.
+        await store.look()
+        XCTAssertEqual(store.songs.map(\.title), ["Alpha", "Beta"])
+        XCTAssertEqual(SongStore(folder: folder, support: support).songs.count, 2, "known at once after a restart")
+        store.delete(store.songs[0])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appending(path: "Alpha.wav").path()))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: first.path()), "the copy elsewhere stays")
+        XCTAssertEqual(store.songs.map(\.title), ["Beta"])
+    }
+
