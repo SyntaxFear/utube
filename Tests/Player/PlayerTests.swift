@@ -320,3 +320,17 @@ import XCTest
         return account
     }
 
+    func testChangesShowAtOnceAndGoInOrder() async {
+        var sent: [YouTube.Change] = []
+        let account = await signedIn { sent.append($0) }
+        account.rate("a", .like, known: .none)
+        XCTAssertEqual(account.rating(of: "a", known: .none), .like, "before YouTube answered")
+        account.rate("a", .none, known: .none)
+        let new = Channel(id: "UCnew", name: "New")
+        account.subscribe(to: new, true)
+        XCTAssertTrue(account.isSubscribed(to: new))
+        await account.changesDone()
+        XCTAssertEqual(sent, [.rate(video: "a", .like), .rate(video: "a", .none), .subscribe(channel: "UCnew", true)])
+        XCTAssertEqual(account.rating(of: "a", known: .like), .none, "your tap counts more than the old answer")
+    }
+
