@@ -101,3 +101,32 @@ import XCTest
         XCTAssertEqual(store.songs.map(\.title), ["Beta"])
     }
 
+    private func player() -> SongPlayer { SongPlayer(store: store, equalizer: Equalizer(store: UserDefaults(suiteName: "test-player")!)) }
+    private func wait(_ seconds: Double = 6, until done: () -> Bool) async {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() && Date() < end { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    func testSongsFollowEachOtherAlsoWithOtherFormats() async throws {
+        try tone("1.wav", seconds: 0.8)
+        try tone("2.wav", seconds: 0.8, rate: 48000, channels: 1)
+        try tone("3.wav", seconds: 0.8, rate: 22050)
+        await store.look()
+        let player = player()
+        player.repeats = .off
+        var tookOver = 0
+        player.takesOver = { tookOver += 1 }
+        player.play(store.songs[0], in: store.songs)
+        XCTAssertFalse(player.isPaused)
+        await wait { player.song?.title == "3" }
+        XCTAssertEqual(player.song?.title, "3")
+        await wait { player.isPaused }
+        XCTAssertTrue(player.isPaused, "stops after the last one")
+        XCTAssertEqual(tookOver, 1)
+        player.repeats = .all
+        player.next()
+        XCTAssertEqual(player.song?.title, "1", "begins again")
+        player.close()
+        XCTAssertNil(player.song)
+    }
+
