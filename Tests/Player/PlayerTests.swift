@@ -284,3 +284,22 @@ import XCTest
         HTTPCookie(properties: [.name: name, .value: value, .domain: domain, .path: "/", .secure: "TRUE", .expires: Date(timeIntervalSinceNow: 9000)])!
     }
 
+    func testQuestionsAreSignedLikeYouTubesSite() {
+        XCTAssertEqual(Account.headers(for: [cookie("PREF")], at: .now), [:], "no account, nothing extra")
+        let headers = Account.headers(for: [cookie("SAPISID", "abc/123"), cookie("SID", "s")], at: Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertEqual(headers["Authorization"], "SAPISIDHASH 1700000000_3cf9bcb0f919abaa38afe55bafc11af12cd8b50d")
+        XCTAssertEqual(headers["Cookie"], "SAPISID=abc/123; SID=s")
+    }
+
+    func testSigningOutKeepsOnlyTheAnonymousVisitor() async {
+        let store = WKWebsiteDataStore.nonPersistent()
+        for c in [cookie("SAPISID"), cookie("LOGIN_INFO"), cookie("VISITOR_INFO1_LIVE"), cookie("SID", "x", ".google.com")] { await store.httpCookieStore.setCookie(c) }
+        let account = Account(store: store)
+        await account.check()
+        XCTAssertTrue(account.isSignedIn)
+        await account.signOut()
+        XCTAssertFalse(account.isSignedIn)
+        let left = await store.httpCookieStore.allCookies().map(\.name)
+        XCTAssertEqual(left, ["VISITOR_INFO1_LIVE"])
+    }
+
