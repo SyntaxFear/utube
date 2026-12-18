@@ -113,3 +113,27 @@ import XCTest
         XCTAssertTrue(page.lastLoad.contains("80"))
     }
 
+    func testPlayWorksAfterThePageWasUnloadedInALongPause() async {
+        await start("a", at: 50)
+        player.pause()
+        page.isReady = false
+        page.says(["crashed": true])
+        XCTAssertEqual(page.opened, [], "no work while paused")
+        player.togglePlay()
+        XCTAssertEqual(page.opened, ["a"])
+        XCTAssertTrue(page.lastLoad.contains("50"))
+    }
+
+    func testAutoplayOffStopsUnlessThereIsAList() async {
+        player.autoplay = false
+        await start("a")
+        XCTAssertTrue(page.lastNeighbours.hasSuffix("false)"))
+        XCTAssertTrue(player.hasNext, "the Next button still works")
+        page.says(["moved": "s1", "skipped": false])
+        page.says(["moved": "a", "back": true])
+        await settle()
+        XCTAssertTrue(page.lastNeighbours.hasSuffix("false)"), "going back does not make a list")
+        player.play(video("p1"), queue: [video("p2")], from: UUID(), open: false)
+        XCTAssertTrue(page.lastNeighbours.hasSuffix("true)"))
+    }
+
