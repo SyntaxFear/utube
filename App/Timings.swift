@@ -13,3 +13,10 @@ enum Timings {
 
     static func start() { _ = opened }
     static var sinceOpening: Int { milliseconds(since: opened) }
+    static func milliseconds(since date: Date) -> Int { Int(Date().timeIntervalSince(date) * 1000) }
+
+    static func note(_ what: String) {
+        lines.append("\(Date().formatted(.iso8601)) \(what)")
+        try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    }
+}
