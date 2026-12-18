@@ -53,3 +53,30 @@ import XCTest
         return 20 * log10(sqrt(sum / Double(count)) / (0.01 / sqrt(2)))
     }
 
+    func testTheEqualizerReallyChangesTheSound() throws {
+        let flat = Equalizer.presets[0].gains
+        var bass = flat
+        bass[1] = 12
+        XCTAssertEqual(try loudness(of: 64, gains: flat), 0, accuracy: 0.6, "flat leaves the sound alone")
+        // 12 up at 64 Hz, and 6 down for everything, so that it can't crackle.
+        XCTAssertEqual(try loudness(of: 64, gains: bass), 6, accuracy: 1)
+        XCTAssertEqual(try loudness(of: 4000, gains: bass), -6, accuracy: 1, "high sounds are not raised with the bass")
+        XCTAssertEqual(try loudness(of: 64, gains: bass, isOn: false), 0, accuracy: 0.6, "switched off")
+    }
+
+    func testTheEqualizerIsRemembered() {
+        let name = "test-\(UUID())"
+        let place = UserDefaults(suiteName: name)!
+        defer { place.removePersistentDomain(forName: name) }
+        let one = Equalizer(store: place)
+        XCTAssertFalse(one.isOn)
+        one.use("Bass boost")
+        XCTAssertTrue(one.isOn)
+        one.set(9, to: 99)
+        let two = Equalizer(store: place)
+        XCTAssertTrue(two.isOn)
+        XCTAssertEqual(two.gains[0], 7)
+        XCTAssertEqual(two.gains[9], 12, "never more than the limit")
+        XCTAssertNil(two.preset, "changed by hand")
+    }
+
