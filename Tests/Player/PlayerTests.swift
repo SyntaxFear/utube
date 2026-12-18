@@ -61,3 +61,18 @@ import XCTest
         XCTAssertEqual(player.upcoming.map(\.id), ["s2"], "never back to what was just heard")
     }
 
+    func testKeepsGoingWhenTheNextInfoNeverArrives() async {
+        await start("a")
+        internet = false
+        page.says(["moved": "s1", "skipped": false])
+        await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["s2"], "the suggestions from before are still there")
+    }
+
+    func testRefusedVideosLeaveHistoryButHalfWatchedOnesStay() async {
+        await start("a", at: 100)
+        page.says(["moved": "s1", "skipped": false])
+        page.says(["moved": "s2", "skipped": true])
+        XCTAssertEqual(library.watched.map(\.id), ["s2", "a"])
+        XCTAssertGreaterThan(library.progress(of: "a"), 0.4)
+
