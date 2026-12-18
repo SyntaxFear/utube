@@ -352,3 +352,19 @@ import XCTest
         do { try await YouTube.make(.rate(video: "a", .like)); XCTFail("sent without an account") } catch { XCTAssertTrue("\(error)".contains("signedOut")) }
     }
 
+    func testChangesAreAskedInYouTubesWords() {
+        XCTAssertEqual(YouTube.Change.rate(video: "a", .none).question.what, "like/removelike")
+        XCTAssertEqual(YouTube.Change.subscribe(channel: "c", false).question.what, "subscription/unsubscribe")
+        let add = YouTube.Change.put(video: "a", playlist: "PL", true).question
+        XCTAssertEqual(add.what, "browse/edit_playlist")
+        XCTAssertEqual((add.details["actions"] as? [[String: String]])?.first?["addedVideoId"], "a")
+    }
+
+    func testReadsRatingsAndSaveLists() throws {
+        let answer = try JSON(data: Data(#"{"a":[{"playlistAddToOptionRenderer":{"playlistId":"WL","title":{"simpleText":"Watch later"},"privacy":"PRIVATE","containsSelectedVideos":"ALL"}},{"playlistAddToOptionRenderer":{"playlistId":"PL1","title":{"simpleText":"Mine"},"privacy":"PUBLIC","containsSelectedVideos":"NONE"}}]}"#.utf8))
+        XCTAssertEqual(Reader.saveOptions(answer), [SaveOption(id: "WL", title: "Watch later", isPrivate: true, isIn: true), SaveOption(id: "PL1", title: "Mine")])
+        let video = try JSON(data: Data(#"{"contents":{"x":{"likeStatusEntity":{"likeStatus":"LIKE"}}},"frameworkUpdates":{"m":[{"subscriptionStateEntity":{"subscribed":true}}]}}"#.utf8))
+        XCTAssertEqual(Reader.watch(video).rating, .like)
+        XCTAssertTrue(Reader.watch(video).isSubscribed)
+    }
+
