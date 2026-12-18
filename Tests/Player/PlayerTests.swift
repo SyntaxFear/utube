@@ -230,3 +230,20 @@ import XCTest
         XCTAssertEqual(player.video?.id, "nobody knows this one", "the app follows, and never stops the sound")
     }
 
+    func testRefusedVideoYouTappedIsNotInHistory() async {
+        player.play(video("private"), open: false)
+        page.says(["failed": "private", "reason": "This video is private"])
+        XCTAssertEqual(player.problem?.isRefused, true)
+        XCTAssertTrue(library.watched.isEmpty)
+    }
+
+    func testVideosFromLinksGetTheirTitle() async {
+        info.title = "Real title"
+        info.channel = Channel(id: "UC1", name: "Real channel")
+        player.play(Video(id: "x", title: ""), at: 90, open: false)
+        await settle()
+        XCTAssertTrue(page.lastLoad.contains("90"))
+        XCTAssertEqual(library.watched.first?.video.title, "Real title")
+        XCTAssertEqual(player.video?.channel, "Real channel")
+    }
+
