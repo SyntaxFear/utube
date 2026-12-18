@@ -191,3 +191,23 @@ import XCTest
         XCTAssertTrue(page.lastLoad.contains("2400"), page.lastLoad)
     }
 
+    func testReloadsWhenPlayIsIgnored() async {
+        await start("a", at: 50)
+        player.pause()
+        player.togglePlay()
+        await settle(6.4)
+        XCTAssertEqual(page.opened, ["a"])
+        XCTAssertTrue(page.lastLoad.contains("50"))
+    }
+
+    func testPauseOnTheLockScreenBeforeTheStartIsKept() async {
+        await start("a")
+        page.says(["moved": "s1", "skipped": false])
+        page.says(["pressed": "pause"])
+        XCTAssertTrue(player.isPaused)
+        page.plays("s1", at: 0, paused: true)
+        XCTAssertTrue(player.isPaused)
+        page.says(["pressed": "play"])
+        XCTAssertFalse(player.isPaused)
+    }
+
