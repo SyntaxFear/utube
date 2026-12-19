@@ -14,3 +14,21 @@ function adPage() {
 }
 const player = { adPlacements: [1], adSlots: [2], playerAds: [3], videoDetails: { title: 'Song' } };
 
+test('JSON.parse drops ad fields and keeps the video', () => {
+  const ctx = adPage();
+  ctx.text = JSON.stringify([{ playerResponse: player }]);
+  assert.equal(vm.runInContext('JSON.stringify(JSON.parse(text))', ctx), '[{"playerResponse":{"videoDetails":{"title":"Song"}}}]');
+});
+
+test('fetched data is cleaned through Response.json', async () => {
+  const ctx = adPage();
+  ctx.text = JSON.stringify(player);
+  assert.equal(await vm.runInContext('new Response(text).json().then(v => JSON.stringify(v))', ctx), '{"videoDetails":{"title":"Song"}}');
+});
+
+test('data written into the page is cleaned', () => {
+  const ctx = adPage();
+  vm.runInContext(`var ytInitialPlayerResponse = ${JSON.stringify(player)};`, ctx);
+  assert.equal(vm.runInContext('JSON.stringify(ytInitialPlayerResponse)', ctx), '{"videoDetails":{"title":"Song"}}');
+});
+
