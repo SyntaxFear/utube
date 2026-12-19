@@ -300,3 +300,20 @@ test('Previous leaves a live stream, although it runs for hours already', () => 
   assert.equal(run('id'), 'a');
 });
 
+test('lock-screen buttons are reported at once', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); told = []; handlers.pause(); handlers.play()`);
+  assert.equal(run('JSON.stringify(told)'), '[{"pressed":"pause"},{"pressed":"play"}]');
+});
+
+test('silence fills the moment between two videos, and ends when the next one plays', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a')`);
+  assert.equal(run('filler.paused'), false);
+  run(`docL.playing.forEach((f) => f({ target: v }))`);
+  assert.equal(run('filler.paused'), true);
+  run(`quietPlayer.around(null, [{ id: 'b', start: 0 }], true); handlers.nexttrack()`);
+  assert.equal(run('filler.paused'), false, 'Next on the lock screen');
+  run('handlers.pause()');
+  assert.equal(run('filler.paused'), true, 'your pause means quiet');
+});
