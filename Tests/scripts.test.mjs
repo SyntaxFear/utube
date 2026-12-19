@@ -61,3 +61,21 @@ test('video requests ask for no ad slot, other data is left alone', () => {
   assert.equal(run(`JSON.stringify(undefined)`), undefined);
 });
 
+function backgroundPage() {
+  const ctx = vm.createContext({ setTimeout: (f, ms, ...a) => { if (ms < 4000) f(...a); }, clearTimeout() {}, clock: 10000 });
+  vm.runInContext(`
+    var window = globalThis; var state = 'visible'; var performance = { now: () => clock };
+    var docL = {}, winL = {};
+    class Document { get visibilityState() { return state; } get hidden() { return state !== 'visible'; }
+      addEventListener(t, f) { (docL[t] ??= []).push(f); } }
+    class HTMLMediaElement { paused = true; ended = false;
+      play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; } }
+    var document = new Document(); window.addEventListener = (t, f) => (winL[t] ??= []).push(f);
+    var systemPause = (v) => { v.paused = true; docL.pause.forEach(f => f({ target: v })); };
+    var change = (s) => { state = s; let stopped = false; winL.visibilitychange.forEach(f => f({ stopImmediatePropagation() { stopped = true; } })); return stopped; };
+  `, ctx);
+  vm.runInContext(source('background'), ctx);
+  vm.runInContext('var v = new HTMLMediaElement(); v.play();', ctx);
+  return (code) => vm.runInContext(code, ctx);
+}
+
