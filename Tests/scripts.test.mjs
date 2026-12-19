@@ -270,3 +270,19 @@ test('a long video goes on where it was, when you come back to it or reach it by
   assert.equal(run('player.start'), 2400);
 });
 
+test('the end of an ad is not the end of the video', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); player.classList = { contains: () => true }`);
+  assert.equal(run('end()'), false);
+  assert.equal(run('id'), 'a');
+});
+
+test('when YouTube refuses everything it stops after a few and says so', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); status = 'ERROR'; var refill = () => quietPlayer.around(null, [1, 2, 3].map((n) => ({ id: 'x' + Math.random() + n, start: 0 })), true);
+    refill(); v.currentTime = 0; v.readyState = 0; quietPlayer.goNext();`);
+  let failures = 0;
+  for (let i = 0; i < 30; i++) { run('refill()'); if (run('tick()').includes('failed')) failures++; }
+  assert.equal(failures, 1);
+});
+
