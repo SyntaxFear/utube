@@ -113,3 +113,23 @@ test('sound restarts at once when leaving, without waiting for a timer', () => {
   assert.equal(run('v.paused'), false);
 });
 
+test('if iOS refuses the first restart, it tries again, but not after you pause', () => {
+  const run = backgroundPage();
+  run(`var timers = []; setTimeout = (f, ms, ...a) => timers.push(() => f(...a)); __quietTubeBackground.left();`);
+  run(`v.paused = true; Object.defineProperty(v, 'paused', { configurable: true, get: () => true, set() {} });
+    docL.pause.forEach(f => f({ target: v }));`);
+  assert.equal(run('timers.length'), 1);
+  run(`delete v.paused; v.paused = true; timers.shift()()`);
+  assert.equal(run('v.paused'), false);
+  run(`systemPause(v); timers = [() => {}]; v.pause(); timers.forEach(f => f())`);
+  assert.equal(run('v.paused'), true);
+});
+
+test('a pause during a lock or swipe is undone at once, even before the page is hidden', () => {
+  const run = backgroundPage();
+  run(`setTimeout = () => {}; __quietTubeBackground.setLeaving(true); systemPause(v)`);
+  assert.equal(run('v.paused'), false);
+  run(`__quietTubeBackground.setLeaving(false); systemPause(v)`);
+  assert.equal(run('v.paused'), true);
+});
+
