@@ -160,3 +160,25 @@ function playerPage() {
   return (code) => vm.runInContext(code, ctx);
 }
 
+test('nothing plays until the app asks for a video', async () => {
+  const run = playerPage();
+  await assert.rejects(run('v.play()'));
+  assert.equal(run('v.paused'), true);
+  assert.equal(run('tick()'), '[{"ready":true,"visitor":"me","version":"9"}]');
+  assert.equal(run('tick()'), '[]');
+  run(`quietPlayer.load('a', 12)`);
+  assert.equal(run('v.paused'), false);
+  assert.equal(run('player.start'), 12);
+  assert.equal(run('player.loud'), true);
+});
+
+test('the app hears about changes, and only about changes', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a')`);
+  const state = JSON.parse(run('tick()'))[0].state;
+  assert.deepEqual(state, { id: 'a', time: 0, length: 100, buffered: 30, paused: false, waiting: false, wide: 16, high: 9, live: false, behind: false });
+  assert.equal(run('tick()'), '[]');
+  run('quietPlayer.pause()');
+  assert.equal(JSON.parse(run('tick()'))[0].state.paused, true);
+});
+
