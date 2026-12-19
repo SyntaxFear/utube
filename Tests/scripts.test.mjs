@@ -251,3 +251,22 @@ test('Next on the lock screen without a next video changes nothing', () => {
   assert.equal(run('v.paused'), false);
 });
 
+test('with automatic next switched off it stops at the end, but the Next button still works', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], false); end()`);
+  assert.equal(run('JSON.stringify(told)'), '[{"ended":true}]');
+  assert.equal(run('id'), 'a');
+  run('handlers.nexttrack()');
+  assert.equal(run('id'), 'b');
+});
+
+test('a long video goes on where it was, when you come back to it or reach it by Next', () => {
+  const run = playerPage();
+  run(`tick(); v.duration = 4000; quietPlayer.load('podcast'); quietPlayer.around(null, [{ id: 'talk', start: 900 }], true); v.currentTime = 2400; handlers.nexttrack()`);
+  assert.equal(run('id'), 'talk');
+  assert.equal(run('player.start'), 900);
+  run(`v.currentTime = 2; handlers.previoustrack()`);
+  assert.equal(run('id'), 'podcast');
+  assert.equal(run('player.start'), 2400);
+});
+
