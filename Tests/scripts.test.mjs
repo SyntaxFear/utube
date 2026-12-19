@@ -47,3 +47,17 @@ test('data without ads and revivers are untouched', () => {
   assert.throws(() => vm.runInContext(`JSON.parse('{')`, ctx));
 });
 
+test('video requests ask for no ad slot, other data is left alone', () => {
+  const ctx = adPage();
+  const run = (code) => vm.runInContext(code, ctx);
+  assert.equal(run(`JSON.stringify({ videoId: 'a', playbackContext: { contentPlaybackContext: {} } })`),
+    '{"videoId":"a","playbackContext":{"contentPlaybackContext":{}},"params":"eAFgAQ%3D%3D"}');
+  // A link's own setting is kept, with ours added once, even if the request is written twice.
+  run(`var req = { params: 'ugUEEgJydQ%3D%3D', playbackContext: { contentPlaybackContext: {} } }; JSON.stringify(req); JSON.stringify(req)`);
+  const bytes = Buffer.from(decodeURIComponent(run('req.params')), 'base64url').toString('hex');
+  assert.equal(bytes, Buffer.from('ugUEEgJydQ==', 'base64').toString('hex') + '78016001');
+  assert.equal(run(`JSON.stringify({ a: 1 }, null, 1)`), '{\n "a": 1\n}');
+  assert.equal(run(`JSON.stringify(null)`), 'null');
+  assert.equal(run(`JSON.stringify(undefined)`), undefined);
+});
+
