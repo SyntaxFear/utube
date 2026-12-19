@@ -79,3 +79,19 @@ function backgroundPage() {
   return (code) => vm.runInContext(code, ctx);
 }
 
+test('the page never learns it is hidden', () => {
+  const run = backgroundPage();
+  assert.equal(run(`change('hidden')`), true);
+  assert.equal(run('document.visibilityState'), 'visible');
+  assert.equal(run('document.hidden'), false);
+});
+
+test('a system pause just before or after leaving is undone', () => {
+  let run = backgroundPage();
+  run(`systemPause(v); clock += 300; __quietTubeBackground.left()`);
+  assert.equal(run('v.paused'), false);
+  run = backgroundPage();
+  run(`__quietTubeBackground.left(); clock += 300; systemPause(v)`);
+  assert.equal(run('v.paused'), false);
+});
+
