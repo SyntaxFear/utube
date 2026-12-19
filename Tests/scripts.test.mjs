@@ -133,3 +133,30 @@ test('a pause during a lock or swipe is undone at once, even before the page is 
   assert.equal(run('v.paused'), true);
 });
 
+function playerPage() {
+  const ctx = vm.createContext({ Date, Promise, Uint8Array, DataView, setTimeout: () => 1, clearTimeout() {}, URL: { createObjectURL: () => 'blob:silence' }, Blob: class {} });
+  vm.runInContext(`
+    var window = globalThis, ticks = [], told = [], docL = {}, winL = {}, handlers = {};
+    window.top = window;
+    var setInterval = (f) => ticks.push(f), DOMException = Error;
+    window.webkit = { messageHandlers: { player: { postMessage: (m) => told.push(m) } } };
+    window.ytcfg = { get: () => ({ client: { visitorData: 'me', clientVersion: '9' } }) };
+    class HTMLMediaElement { paused = true; ended = false; currentTime = 0; duration = 100; readyState = 4; videoWidth = 16; videoHeight = 9;
+      buffered = { length: 1, end: () => 30 }; play() { this.paused = false; return Promise.resolve(); } pause() { this.paused = true; } }
+    window.Audio = class extends HTMLMediaElement { constructor() { super(); window.filler = this; } };
+    class MediaSession { setActionHandler(a, f) { handlers[a] = f; } }
+    window.MediaSession = MediaSession; var navigator = { mediaSession: new MediaSession() };
+    var v = new HTMLMediaElement(), id = 'warm', status = 'OK';
+    var player = { querySelector: () => v, getVideoData: () => ({ video_id: id }), isMuted: () => true, unMute() { this.loud = true; },
+      loadVideoById(o) { id = o.videoId; this.start = o.startSeconds; v.currentTime = o.startSeconds; v.ended = false; v.play(); },
+      playVideo: () => v.play(), pauseVideo: () => v.pause(), seekTo: (s) => { v.currentTime = s; },
+      getPlayerResponse: () => ({ videoDetails: { videoId: id }, playabilityStatus: { status, reason: 'Gone' } }) };
+    var document = { querySelector: () => player, createElement: () => ({}), documentElement: { append() {} }, addEventListener: (t, f) => (docL[t] ??= []).push(f) };
+    window.addEventListener = (t, f) => (winL[t] ??= []).push(f);
+    var tick = () => { told = []; ticks.forEach((f) => f()); return JSON.stringify(told); };
+    var end = () => { let hidden = false; v.ended = true; told = []; winL.ended.forEach((f) => f({ target: v, stopImmediatePropagation() { hidden = true; } })); return hidden; };
+  `, ctx);
+  vm.runInContext(source('player'), ctx);
+  return (code) => vm.runInContext(code, ctx);
+}
+
