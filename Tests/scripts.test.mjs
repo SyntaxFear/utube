@@ -182,3 +182,24 @@ test('the app hears about changes, and only about changes', () => {
   assert.equal(JSON.parse(run('tick()'))[0].state.paused, true);
 });
 
+test('at the end the next video starts inside the page, and YouTube never hears of the end', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true)`);
+  assert.equal(run('end()'), true);
+  assert.equal(run('id'), 'b');
+  assert.equal(run('JSON.stringify(told)'), '[{"moved":"b","skipped":false}]');
+  run(`v.currentTime = 2; told = []; handlers.previoustrack()`);
+  assert.equal(run('id'), 'a');
+  assert.equal(run('JSON.stringify(told)'), '[{"moved":"a","back":true}]');
+});
+
+test('without a next video it stops, and play starts it again from the beginning', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [])`);
+  assert.equal(run('end()'), true);
+  assert.equal(run('JSON.stringify(told)'), '[{"ended":true}]');
+  run(`v.currentTime = 100; v.paused = true; handlers.play()`);
+  assert.equal(run('v.currentTime'), 0);
+  assert.equal(run('v.paused'), false);
+});
+
