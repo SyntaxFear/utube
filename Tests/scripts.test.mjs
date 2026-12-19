@@ -234,3 +234,20 @@ test('after the user closes the video nothing can start again by itself', async 
   assert.equal(run('id'), 'a');
 });
 
+test('moving on passes over videos that cannot be played, and previous still finds the last good one', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'bad', start: 0 }, { id: 'c', start: 0 }], true); end(); status = 'ERROR';`);
+  assert.equal(run('id'), 'bad');
+  assert.equal(run('tick()'), '[{"moved":"c","skipped":true}]');
+  run(`status = 'OK'; v.currentTime = 1; handlers.previoustrack()`);
+  assert.equal(run('id'), 'a');
+});
+
+test('Next on the lock screen without a next video changes nothing', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, []); told = []; handlers.nexttrack()`);
+  assert.equal(run('JSON.stringify(told)'), '[]');
+  assert.equal(run('id'), 'a');
+  assert.equal(run('v.paused'), false);
+});
+
