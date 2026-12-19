@@ -286,3 +286,17 @@ test('when YouTube refuses everything it stops after a few and says so', () => {
   assert.equal(failures, 1);
 });
 
+test('captions show one entry for each language, the written one first', () => {
+  const run = playerPage();
+  run(`player.getPlayerResponse = () => ({ captions: { playerCaptionsTracklistRenderer: { captionTracks: [
+    { languageCode: 'en', kind: 'asr', name: { simpleText: 'English (auto)' } }, { languageCode: 'en', name: { simpleText: 'English' } },
+    { languageCode: 'ka', kind: 'asr', name: { runs: [{ text: 'Georgian (auto)' }] } }] } } })`);
+  assert.deepEqual(JSON.parse(run('JSON.stringify(quietPlayer.options().captions.list.map((c) => c.name))')), ['English', 'Georgian (auto)']);
+});
+
+test('Previous leaves a live stream, although it runs for hours already', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('live'); player.getVideoData = () => ({ video_id: id, isLive: true }); v.currentTime = 36000; quietPlayer.around({ id: 'a', start: 0 }, []); handlers.previoustrack()`);
+  assert.equal(run('id'), 'a');
+});
+
