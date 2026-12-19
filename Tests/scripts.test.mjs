@@ -95,3 +95,21 @@ test('a system pause just before or after leaving is undone', () => {
   assert.equal(run('v.paused'), false);
 });
 
+test('pausing from the lock screen later stays paused', () => {
+  const run = backgroundPage();
+  run(`__quietTubeBackground.left(); clock += 60000; systemPause(v)`);
+  assert.equal(run('v.paused'), true);
+});
+
+test('a video you paused yourself does not restart when you leave', () => {
+  const run = backgroundPage();
+  run(`v.pause(); systemPause(v); clock += 300; __quietTubeBackground.left()`);
+  assert.equal(run('v.paused'), true);
+});
+
+test('sound restarts at once when leaving, without waiting for a timer', () => {
+  const run = backgroundPage();
+  run(`setTimeout = () => {}; __quietTubeBackground.left(); clock += 10; systemPause(v)`);
+  assert.equal(run('v.paused'), false);
+});
+
