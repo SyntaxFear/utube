@@ -203,3 +203,17 @@ test('without a next video it stops, and play starts it again from the beginning
   assert.equal(run('v.paused'), false);
 });
 
+test('previous goes to the start when the video is already going', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('b'); quietPlayer.around({ id: 'a', start: 0 }, []); v.currentTime = 40; handlers.previoustrack()`);
+  assert.equal(run('id'), 'b');
+  assert.equal(run('v.currentTime'), 0);
+});
+
+test('a video that cannot be played is reported once, with the reason', () => {
+  const run = playerPage();
+  run(`tick(); status = 'ERROR'; quietPlayer.load('x')`);
+  assert.equal(run('tick()'), '[{"failed":"x","reason":"Gone","detail":""}]');
+  assert.ok(!run('tick()').includes('failed'));
+});
+
