@@ -32,3 +32,18 @@ test('data written into the page is cleaned', () => {
   assert.equal(vm.runInContext('JSON.stringify(ytInitialPlayerResponse)', ctx), '{"videoDetails":{"title":"Song"}}');
 });
 
+test('ad entries leave feeds and Shorts, normal entries stay', () => {
+  const ctx = adPage();
+  ctx.text = JSON.stringify({
+    contents: [{ adSlotRenderer: {} }, { video: 1 }, { richItemRenderer: { content: { adSlotRenderer: {} } } }],
+    entries: [{ command: { reelWatchEndpoint: { adClientParams: { isAd: true } } } }, { command: { reelWatchEndpoint: { videoId: 'a' } } }],
+  });
+  assert.equal(vm.runInContext('JSON.stringify(JSON.parse(text))', ctx), '{"contents":[{"video":1}],"entries":[{"command":{"reelWatchEndpoint":{"videoId":"a"}}}]}');
+});
+
+test('data without ads and revivers are untouched', () => {
+  const ctx = adPage();
+  assert.equal(vm.runInContext(`JSON.parse('{"a":1}', (k, v) => k === 'a' ? v + 1 : v).a`, ctx), 2);
+  assert.throws(() => vm.runInContext(`JSON.parse('{')`, ctx));
+});
+
