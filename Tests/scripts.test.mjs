@@ -217,3 +217,20 @@ test('a video that cannot be played is reported once, with the reason', () => {
   assert.ok(!run('tick()').includes('failed'));
 });
 
+test('lock-screen buttons stay ours', () => {
+  const run = playerPage();
+  run(`navigator.mediaSession.setActionHandler('pause', null); quietPlayer.load('a'); handlers.pause()`);
+  assert.equal(run('v.paused'), true);
+  run('handlers.seekto({ seekTime: 33 })');
+  assert.equal(run('v.currentTime'), 33);
+});
+
+test('after the user closes the video nothing can start again by itself', async () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); quietPlayer.stop()`);
+  assert.equal(run('v.paused'), true);
+  await assert.rejects(run('v.play()'));
+  run('end()');
+  assert.equal(run('id'), 'a');
+});
+
