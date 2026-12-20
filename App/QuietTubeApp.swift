@@ -68,6 +68,21 @@ struct QuietTubeApp: App {
     }
 }
 
+extension QuietTubeApp {
+    /// From the widget: whatever is loaded plays on, or else the last thing you played.
+    private func goOn() {
+        if songs.song != nil {
+            songs.isOpen = true
+            if songs.isPaused { songs.resume() }
+        } else if player.video != nil {
+            player.isOpen = true
+            if player.isPaused { player.togglePlay() }
+        } else if Latest.load()?.kind == .song, let last = store.lastPlayed {
+            songs.play(last, in: store.songs, open: true)
+        } else if let last = library.watched.first { player.play(last.plain) }
+    }
+}
+
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
