@@ -95,6 +95,18 @@ final class SongPlayer {
         remember()
         tellLockScreen()
     }
+    /// Slowly quieter, then silent. For falling asleep.
+    func fadeOut() async {
+        guard !isPaused else { return }
+        let mixer = chain.engine.mainMixerNode
+        let full = mixer.outputVolume
+        for step in 1...30 where !isPaused {
+            mixer.outputVolume = full * Float(30 - step) / 30
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        pause()
+        mixer.outputVolume = full
+    }
     func seek(to seconds: Double) {
         guard let song else { return }
         time = min(max(0, seconds), max(0, song.length - 0.2))
