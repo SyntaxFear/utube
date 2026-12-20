@@ -14,6 +14,10 @@ The current signing profile ends on 6 July 2027. Run it again around then to ren
 - Lists, search, comments and channels come straight from the service YouTube's own mobile site uses (`App/Data/YouTube.swift`).
 - Videos play in YouTube's own player, inside a hidden web page that shows only the picture (`App/Player`, `App/Web`).
   The page loads once when the app opens, so each video after that starts in about a second.
+- The sleep timer (`App/SleepTimer.swift`) counts in the app and in YouTube's page, so it also works on a locked phone.
+- Ads read out inside videos are skipped with times from the open project SponsorBlock (`App/Data/Sponsors.swift`; data CC BY-NC-SA 4.0,
+  sponsor.ajay.app). It only gets four letters of a scrambled video name. Switch it off under the gear in the player.
+- The widget (`Widget`) reads one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`).
 - Offline plays your own music files with the app's own player and a 10-band equalizer (`App/Offline`). The files are in the
   app's folder in the Files app. It takes nothing from YouTube. The equalizer can't work for YouTube's player: iOS gives apps
   no sound from streamed video.
