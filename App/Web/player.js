@@ -16,6 +16,9 @@
   let skipped = 0; // How many in a row. YouTube refusing everything must not go on forever.
   let skipsFailures = false; // Moving on by itself passes over videos that can't be played.
   let failedId = null;
+  let sleepAt = null; // The time to stop by itself.
+  let sleepAtEnd = false;
+  let sponsors = { id: null, parts: [] }; // { from, until, length, done } in seconds.
 
   const { play } = HTMLMediaElement.prototype;
   HTMLMediaElement.prototype.play = function () {
@@ -116,6 +119,7 @@
     // If an ad ever gets through, its end is not the end of the video.
     if (!wanted || event.target !== video() || youTube().classList?.contains('ad-showing')) return;
     event.stopImmediatePropagation();
+    if (sleepAtEnd) { sleepAtEnd = false; return tell({ ended: true, slept: true }); }
     if (!mayMoveOn || !goNext()) tell({ ended: true });
   }, true);
 
@@ -141,6 +145,8 @@
     // Closed by the user: from here nothing may start by itself again.
     stop: () => { youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
     around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
+    sleep: (at, atEnd) => { sleepAt = at; sleepAtEnd = atEnd; },
+    sponsors: (id, parts) => { sponsors = { id, parts }; },
     // Real time and video time together, to see how much sound was lost while leaving or returning.
     clock: () => {
       const v = video();
