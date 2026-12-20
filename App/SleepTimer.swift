@@ -29,3 +29,18 @@ final class SleepTimer {
         changed()
     }
 
+    /// It did its work, here or in the page.
+    func finished() {
+        guard choice != nil else { return }
+        Timings.note("sleep timer stopped the sound")
+        set(nil)
+    }
+
+    func text(at now: Date) -> String? {
+        switch choice {
+        case .minutes: "\(max(1, Int(((ends ?? now).timeIntervalSince(now) / 60).rounded(.up)))) min"
+        case .end: "At the end"
+        case nil: nil
+        }
+    }
+}
