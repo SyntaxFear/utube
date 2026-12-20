@@ -31,6 +31,14 @@ struct QuietTubeApp: App {
         player.takesOver = { songs.close() }
         songs.takesOver = { player.standAside() }
         songs.letsGo = { player.comeBack() }
+        let sleep = SleepTimer()
+        sleep.changed = { player.sleep(at: sleep.ends, atEnd: sleep.choice == .end); songs.stopsAtEnd = sleep.choice == .end }
+        sleep.stop = { if player.video != nil && !player.isPaused { player.pause() }; Task { await songs.fadeOut() } }
+        player.slept = { sleep.finished() }
+        songs.slept = { sleep.finished() }
+        player.playsNow = { LatestNote.write($0) }
+        songs.playsNow = { LatestNote.write($0, picture: store.picture(of: $0)) }
+        _sleep = State(initialValue: sleep)
         _player = State(initialValue: player)
         _store = State(initialValue: store)
         _songs = State(initialValue: songs)
