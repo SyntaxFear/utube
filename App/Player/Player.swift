@@ -397,6 +397,20 @@ final class Player {
         let parts = sponsors.parts.map { "{from:\($0.from),until:\($0.until),length:\($0.length)}" }.joined(separator: ",")
         page.run("quietPlayer.sponsors(\(Self.quoted(sponsors.id)), [\(parts)])")
     }
+    private func skipped(_ part: Sponsors.Part) {
+        Timings.note("skipped a sponsor of \(Int(part.until - part.from)) s")
+        skippedPart = part
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if skippedPart == part { skippedPart = nil }
+        }
+    }
+    func playSkippedPart() {
+        guard let part = skippedPart else { return }
+        skippedPart = nil
+        seek(to: part.from)
+    }
+
     // MARK: Inside
 
     private static func quoted(_ text: String?) -> String {
