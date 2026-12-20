@@ -448,6 +448,8 @@ final class Player {
         library.remember(new)
         prepareNeighbours()
         loadInfo()
+        skippedPart = nil
+        findSponsors()
     }
 
     private func advance(to new: Video, skipped: Bool) {
@@ -640,6 +642,8 @@ final class Player {
             if let visitor = message["visitor"] as? String, !visitor.isEmpty { YouTube.visitor = visitor }
             if let version = message["version"] as? String, !version.isEmpty { YouTube.siteVersion = version }
             if fills { page.run("quietPlayer.fill(true)") }
+            page.run(sleepCode)
+            if !sponsors.parts.isEmpty { sendSponsors() }
             Timings.note("player ready \(Timings.sinceOpening) ms after opening")
         } else if let state = message["state"] as? [String: Any] {
             update(state)
