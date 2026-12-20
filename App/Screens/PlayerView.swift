@@ -75,6 +75,15 @@ struct PlayerControls: View {
                     .frame(maxWidth: .infinity, alignment: jump < 0 ? .leading : .trailing).padding(.horizontal, 40)
                     .allowsHitTesting(false)
             }
+            if player.skippedPart != nil {
+                Button { player.playSkippedPart() } label: {
+                    HStack(spacing: 8) { Text("Sponsor skipped"); Text("Undo").foregroundStyle(.red) }.font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 14).frame(minHeight: 36).background(.black.opacity(0.75), in: .capsule).frame(minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain).accessibilityLabel("Sponsor skipped. Undo")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 14).padding(.bottom, 52)
+                .transition(.opacity).zIndex(1)
+            }
             if let problem = player.problem { trouble(problem) } else if !visible && player.isWaiting {
                 ProgressView().controlSize(.large).tint(.white)
             }
