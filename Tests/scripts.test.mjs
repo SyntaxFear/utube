@@ -332,3 +332,16 @@ test('the sleep timer pauses by itself, or waits for the end instead of going on
   assert.equal(run('id'), 'b', 'only once');
 });
 
+test('sponsor parts are jumped over once, and only in the right video', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 50; told = [];
+    quietPlayer.sponsors('b', [{ from: 40, until: 80, length: 300 }]); tick()`);
+  assert.equal(run('v.currentTime'), 50, 'times of another video');
+  run(`quietPlayer.sponsors('a', [{ from: 40, until: 80, length: 300 }, { from: 100, until: 120, length: 999 }]); tick()`);
+  assert.equal(run('v.currentTime'), 80);
+  assert.ok(run('JSON.stringify(told)').includes('{"sponsor":40,"until":80}'));
+  run(`v.currentTime = 45; tick()`);
+  assert.equal(run('v.currentTime'), 45, 'going back plays it');
+  run(`v.currentTime = 105; tick()`);
+  assert.equal(run('v.currentTime'), 105, 'the video was cut again since');
+});
