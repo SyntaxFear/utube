@@ -10,6 +10,7 @@ struct QuietTubeApp: App {
     @State private var account = Account()
     @State private var store: SongStore
     @State private var songs: SongPlayer
+    @State private var sleep: SleepTimer
 
     init() {
         Timings.start()
