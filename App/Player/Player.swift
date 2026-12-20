@@ -381,6 +381,22 @@ final class Player {
     @ObservationIgnored private var sponsorTask: Task<Void, Never>?
     @ObservationIgnored private let askSponsors: (String) async -> [Sponsors.Part]
 
+    private func findSponsors() {
+        sponsorTask?.cancel()
+        sponsors = ("", [])
+        guard let id = video?.id else { return }
+        guard skipsSponsors else { return sendSponsors() }
+        sponsorTask = Task {
+            let parts = await askSponsors(id)
+            guard !Task.isCancelled, video?.id == id, !parts.isEmpty else { return }
+            sponsors = (id, parts)
+            sendSponsors()
+        }
+    }
+    private func sendSponsors() {
+        let parts = sponsors.parts.map { "{from:\($0.from),until:\($0.until),length:\($0.length)}" }.joined(separator: ",")
+        page.run("quietPlayer.sponsors(\(Self.quoted(sponsors.id)), [\(parts)])")
+    }
     // MARK: Inside
 
     private static func quoted(_ text: String?) -> String {
