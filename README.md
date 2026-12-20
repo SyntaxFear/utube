@@ -22,3 +22,23 @@ The current signing profile ends on 6 July 2027. Run it again around then to ren
 - Followed channels, history and searches are kept only on the phone (`library.json`). Home recommendations come from
   YouTube, based on what this app has played (an anonymous visitor name, no account).
 
+## If something stops working
+
+| What you see | Look at |
+|---|---|
+| A list or screen is empty | Run `Tests/check.sh`. It names the broken list; fix it in `App/Data/Reader.swift` |
+| Ads are back, or videos start after 10 seconds | `App/Web/adblock.js` (same file as in the first QuietTube), `App/Web/ad-rules.json` |
+| Videos don't start at all, or controls do nothing | `App/Web/player.js` |
+| Sound stops when you lock or leave | `App/Player/GaplessBackground.swift`, `App/Web/background.js` |
+
+Ad rules to compare with: `quick-fixes.txt` in github.com/uBlockOrigin/uAssets.
+
+## Tests
+
+- `node --test Tests/*.mjs`: ad removal, background playing, player page
+- `Tests/Player` (in Xcode: Product > Test): what plays next, internet drops, history, playlists
+- `Tests/phone-timings.sh`: how fast videos started on the real iPhone (numbers only)
+- `Tests/check.sh`: asks the real YouTube for every list and checks it can be read
+
+In the simulator the app is always muted. The test switches are in `App/TestSupport.swift`.
+The icon is the picture `Design/icon/chosen.png`; `swift Design/make-icon.swift` makes its dark and launch versions. The project file comes from `project.yml` with `xcodegen generate`.
