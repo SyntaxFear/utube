@@ -317,3 +317,18 @@ test('silence fills the moment between two videos, and ends when the next one pl
   run('handlers.pause()');
   assert.equal(run('filler.paused'), true, 'your pause means quiet');
 });
+
+test('the sleep timer pauses by itself, or waits for the end instead of going on', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.paused = false; quietPlayer.sleep(Date.now() + 60000, false); tick()`);
+  assert.equal(run('v.paused'), false, 'not yet');
+  run(`told = []; quietPlayer.sleep(Date.now() - 1, false); tick()`);
+  assert.equal(run('v.paused'), true);
+  assert.ok(run('JSON.stringify(told)').includes('{"slept":true}'));
+  run(`v.paused = false; told = []; quietPlayer.sleep(null, true); end()`);
+  assert.equal(run('id'), 'a', 'the next one does not start');
+  assert.ok(run('JSON.stringify(told)').includes('"slept":true'));
+  run(`end()`);
+  assert.equal(run('id'), 'b', 'only once');
+});
+
