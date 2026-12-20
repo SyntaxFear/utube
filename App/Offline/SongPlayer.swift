@@ -183,6 +183,7 @@ final class SongPlayer {
         useEqualizer()
         useSpeed()
         play(from: resumePoint(for: new))
+        playsNow(new)
     }
 
     private func play(from seconds: Double) {
@@ -220,6 +221,12 @@ final class SongPlayer {
         guard which == turn, !isPaused else { return }
         time = 0 // Heard to the end: next time it begins again.
         remember()
+        if stopsAtEnd {
+            isPaused = true
+            chain.engine.pause()
+            tellLockScreen()
+            return slept()
+        }
         if repeats == .one { return play(from: 0) }
         if place + 1 < order.count || repeats == .all { return next() }
         isPaused = true
