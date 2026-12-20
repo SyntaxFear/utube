@@ -12,3 +12,20 @@ final class SleepTimer {
     @ObservationIgnored var stop: () -> Void = {}
     @ObservationIgnored private var wait: Task<Void, Never>?
 
+    func set(_ new: Choice?, unit: Double = 60) {
+        wait?.cancel()
+        choice = new
+        ends = nil
+        if case .minutes(let minutes) = new {
+            let end = Date().addingTimeInterval(Double(minutes) * unit)
+            ends = end
+            wait = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+                guard !Task.isCancelled, let self else { return }
+                stop()
+                finished()
+            }
+        }
+        changed()
+    }
+
