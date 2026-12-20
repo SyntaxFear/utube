@@ -709,6 +709,7 @@ final class Player {
             if options.quality != "auto" { setQuality(options.quality) }
             if !options.caption.isEmpty { setCaption(options.caption) }
         }
+        if let video { playsNow(video) }
         Timings.note("video started after \(Timings.milliseconds(since: askedAt)) ms, try \(attempt), \(whereabouts)")
     }
 
