@@ -361,6 +361,26 @@ final class Player {
     func lineUp(_ videos: [Video]) { queue = videos; prepareNeighbours() }
     #endif
 
+    // MARK: Sleep timer and sponsors
+
+    /// Called when the page stopped by itself, because the sleep timer said so.
+    @ObservationIgnored var slept: () -> Void = {}
+    @ObservationIgnored private var sleepCode = "quietPlayer.sleep(null, false)"
+    func sleep(at end: Date?, atEnd: Bool) {
+        sleepCode = "quietPlayer.sleep(\(end.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? "null"), \(atEnd))"
+        // A page that isn't there yet hears it as soon as it is ready.
+        if page.isReady { page.run(sleepCode) }
+    }
+
+    var skipsSponsors = UserDefaults.standard.object(forKey: "skipsSponsors") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(skipsSponsors, forKey: "skipsSponsors"); findSponsors() }
+    }
+    /// The part that was just jumped over, for a few seconds, so that you can go back to it.
+    private(set) var skippedPart: Sponsors.Part?
+    @ObservationIgnored private var sponsors: (id: String, parts: [Sponsors.Part]) = ("", [])
+    @ObservationIgnored private var sponsorTask: Task<Void, Never>?
+    @ObservationIgnored private let askSponsors: (String) async -> [Sponsors.Part]
+
     // MARK: Inside
 
     private static func quoted(_ text: String?) -> String {
