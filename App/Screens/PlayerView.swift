@@ -101,6 +101,7 @@ struct PlayerControls: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .animation(.easeOut(duration: 0.18), value: visible)
+        .animation(.easeOut(duration: 0.18), value: player.skippedPart)
         .task(id: hideAt) {
             try? await Task.sleep(for: .seconds(max(0, hideAt.timeIntervalSinceNow)))
             if !Task.isCancelled && dragged == nil && !player.isPaused && !UIAccessibility.isVoiceOverRunning { isShown = false }
@@ -291,6 +292,7 @@ struct PlayerMenu<Icon: View>: View {
                 } label: { Label("Quality", systemImage: "slider.horizontal.3") }
             }
             Toggle("Play next automatically", systemImage: "forward.end", isOn: $player.autoplay)
+            Toggle("Skip sponsor parts", systemImage: "forward.frame", isOn: $player.skipsSponsors)
         } label: { icon }
         .pickerStyle(.menu)
         .accessibilityLabel("Settings")
@@ -412,6 +414,7 @@ struct VideoDetails: View {
         if player.info == nil || player.info?.comments != nil {
             Button { showsComments = true } label: { PillLabel(title: "Comments", icon: "text.bubble") }.disabled(player.info == nil)
         }
+        SleepMenu(what: "video") { PillLabel(title: $0 ?? "Sleep", icon: $0 == nil ? "moon" : "moon.fill") }
         ShareLink(item: video.link) { PillLabel(title: "Share", icon: "square.and.arrow.up") }
     }
 
