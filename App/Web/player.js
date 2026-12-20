@@ -191,6 +191,19 @@
     document.addEventListener('playing', install, true);
   }
 
+  // Jumps over ads that are read out inside the video, once each: going back to one plays it.
+  function skipSponsor() {
+    const v = video();
+    if (sponsors.id !== wanted || !v || v.paused || v.readyState < 3 || youTube().getVideoData().video_id !== wanted) return;
+    const part = sponsors.parts.find((p) => !p.done && v.currentTime >= p.from && v.currentTime < p.until - 1);
+    if (!part) return;
+    part.done = true;
+    // A different length means that the video was cut again, and the times are no longer right.
+    if (part.length && Math.abs(part.length - v.duration) > 2) return;
+    seek(Math.min(part.until, v.duration));
+    tell({ sponsor: part.from, until: part.until });
+  }
+
   // Tells the app what is going on, a few times a second, but only when something changed.
   let ready = false;
   let last = '';
