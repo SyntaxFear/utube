@@ -32,6 +32,10 @@ final class SongPlayer {
     /// Called when a song takes over, so nothing else plays at the same time, and when it is closed.
     @ObservationIgnored var takesOver: () -> Void = {}
     @ObservationIgnored var letsGo: () -> Void = {}
+    /// The sleep timer waits for the end of this song.
+    @ObservationIgnored var stopsAtEnd = false
+    @ObservationIgnored var slept: () -> Void = {}
+    @ObservationIgnored var playsNow: (Song) -> Void = { _ in }
     @ObservationIgnored private let store: SongStore
     @ObservationIgnored private var source: [Song] = []
     @ObservationIgnored private var file: AVAudioFile?
