@@ -16,3 +16,14 @@ enum Sponsors {
         return read(answer, video: video)
     }
 
+    /// The answer holds other videos with the same first letters too.
+    static func read(_ answer: JSON, video: String) -> [Part] {
+        let mine = answer.array.first { $0["videoID"].string == video }?["segments"].array ?? []
+        return mine.compactMap { part -> Part? in
+            func number(_ json: JSON) -> Double? { (json.raw as? NSNumber)?.doubleValue }
+            guard let from = number(part["segment"][0]), let until = number(part["segment"][1]), until - from > 1.5,
+                  (number(part["votes"]) ?? 0) >= -1 else { return nil }
+            return Part(from: from, until: until, length: number(part["videoDuration"]) ?? 0)
+        }.sorted { $0.from < $1.from }
+    }
+}
