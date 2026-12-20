@@ -217,6 +217,13 @@
     if (!ready || !wanted) return;
     // YouTube stops by itself after hours without a touch. This says someone is still here.
     window._lact = Date.now();
+    if (sleepAt && Date.now() >= sleepAt) {
+      sleepAt = null;
+      player.pauseVideo();
+      endFiller();
+      tell({ slept: true });
+    }
+    skipSponsor();
     const v = video();
     const answer = player.getPlayerResponse?.();
     const status = answer?.playabilityStatus;
