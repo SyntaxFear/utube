@@ -46,6 +46,8 @@ final class SongStore {
         sort()
     }
 
+    /// Remembered for the widget.
+    var lastPlayed: Song? { UserDefaults.standard.string(forKey: "lastSong").flatMap { id in songs.first { $0.id == id } } }
     var size: Int { songs.reduce(0) { $0 + $1.size } }
     func file(of song: Song) -> URL { folder.appending(path: song.id) }
     func picture(of song: Song) -> URL { pictures.appending(path: Self.name(for: song.id)) }
