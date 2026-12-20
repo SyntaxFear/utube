@@ -53,8 +53,10 @@ struct QuietTubeApp: App {
                 .environment(account)
                 .environment(store)
                 .environment(songs)
+                .environment(sleep)
                 // Music opened from the Files app or another app.
                 .onOpenURL { file in
+                    if file.scheme == Latest.link.scheme { return goOn() }
                     guard file.isFileURL else { return }
                     router.tab = .offline
                     Task { await store.add([file]) }
