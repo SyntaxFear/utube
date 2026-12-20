@@ -58,6 +58,8 @@ struct SongPlayerView: View {
                     }
                     .accessibilityLabel("Repeat").accessibilityValue(player.repeats == .off ? "Off" : player.repeats == .all ? "All songs" : "This song")
                     Spacer()
+                    SleepMenu(what: "song") { icon($0 == nil ? "moon" : "moon.fill").foregroundStyle($0 == nil ? Color.primary : .red) }
+                    Spacer()
                     Button { opensEqualizer = true } label: { icon("slider.vertical.3").foregroundStyle(player.equalizer.isOn ? Color.red : .primary) }
                         .accessibilityLabel("Equalizer").accessibilityValue(player.equalizer.isOn ? "On" : "Off")
                     Spacer()
