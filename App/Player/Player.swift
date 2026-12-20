@@ -653,7 +653,15 @@ final class Player {
             Timings.note("iOS did not let it play (\(whereabouts)): \(refusal)")
         } else if let button = message["pressed"] as? String {
             pressed(button)
+        } else if let from = message["sponsor"] as? Double, let until = message["until"] as? Double {
+            skipped(Sponsors.Part(from: from, until: until, length: 0))
+        } else if message["slept"] != nil && message["ended"] == nil {
+            isPaused = true
+            note()
+            endAskedTime()
+            slept()
         } else if message["ended"] != nil {
+            if message["slept"] != nil { slept() }
             Timings.note("ended, nothing next (\(whereabouts))")
             isFinished = true
             isPaused = true
