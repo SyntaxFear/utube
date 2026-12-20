@@ -86,7 +86,9 @@ final class Player {
     // recommendations on it, so it is a popular song and not something odd.
     private static let placeholder = "kJQP7kiw5Fk"
 
-    init(library: Library, page: PlayerPage? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch) {
+    init(library: Library, page: PlayerPage? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch,
+         askSponsors: @escaping (String) async -> [Sponsors.Part] = Sponsors.parts) {
+        self.askSponsors = askSponsors
         self.library = library
         self.page = page ?? PlayerPage()
         self.askYouTube = askYouTube
@@ -236,6 +238,8 @@ final class Player {
         watchResume()
         if !hasStarted { attempt = 0; askedAt = Date(); watchStart(from: start) }
     }
+    /// Called when a video really starts.
+    @ObservationIgnored var playsNow: (Video) -> Void = { _ in }
     func pause() { isPaused = true; page.run("quietPlayer.pause()"); note(); endAskedTime() }
     var hasNext: Bool { !upcoming.isEmpty }
 
