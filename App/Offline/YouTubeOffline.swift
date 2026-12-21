@@ -113,3 +113,19 @@ final class YouTubeOffline: SongSource {
         }
     }
 
+    struct Refused: Error {}
+
+    /// The whole sound in one request. Google's servers want the byte range written out in full, and a
+    /// browser-like name; without those, they answer 403 with an empty body.
+    nonisolated static func download(_ audio: YouTube.OfflineAudio) async throws -> Data {
+        guard audio.size > 0 else { throw Refused() }
+        var request = URLRequest(url: audio.url)
+        request.timeoutInterval = 60
+        request.setValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36", forHTTPHeaderField: "User-Agent")
+        request.setValue("bytes=0-\(audio.size - 1)", forHTTPHeaderField: "Range")
+        let (data, answer) = try await session.data(for: request)
+        let code = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 206 || code == 200, data.count == audio.size else { throw Refused() }
+        return data
+    }
+
