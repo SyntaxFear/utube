@@ -147,3 +147,31 @@ import XCTest
         return try Data(contentsOf: place)
     }
 
+    func testTheMusicPlayerPlaysSavedYouTubeAndOnlyOneAtATime() async throws {
+        let sound = try wav()
+        let store = YouTubeOffline(folder: folder,
+            askAudio: { id in YouTube.OfflineAudio(url: URL(string: "https://example.invalid/\(id)")!, size: sound.count, title: "Song \(id)", channel: "Channel", seconds: 20, isOpus: false) },
+            fetch: { _ in sound })
+        store.save(Video(id: "one", title: ""))
+        store.save(Video(id: "two", title: ""))
+        await waiting { store.videos.count == 2 }
+        let songs = SongPlayer(store: SongStore(folder: support.appending(path: "Music"), support: support), equalizer: Equalizer(store: UserDefaults(suiteName: "test-\(UUID())")!))
+        let videos = Player(library: Library(folder: support.appending(path: "Library"))) { _ in WatchInfo() }
+        videos.takesOver = { songs.close() }
+        songs.takesOver = { videos.standAside() }
+        let list = store.songs
+        XCTAssertEqual(Set(list.map(\.title)), ["Song one", "Song two"])
+        songs.play(list[0], in: list, from: store)
+        let first = songs.song?.title
+        XCTAssertFalse(songs.isPaused)
+        songs.next()
+        XCTAssertNotEqual(songs.song?.title, first, "saved videos follow each other")
+        // A YouTube video ends the saved sound, and a saved sound ends the YouTube video.
+        videos.play(Video(id: "live", title: "Live"), open: false)
+        XCTAssertNil(songs.song)
+        songs.play(list[0], in: list, from: store)
+        XCTAssertNil(videos.video)
+        songs.close()
+        videos.close()
+    }
+}
