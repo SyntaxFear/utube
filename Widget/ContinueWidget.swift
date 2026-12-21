@@ -76,3 +76,15 @@ struct ContinueView: View {
         }
     }
 
+    private var button: some View {
+        Image(systemName: "play.fill").font(.body).foregroundStyle(.white).frame(width: 36, height: 36).background(.red, in: .circle)
+            .accessibilityLabel("Continue")
+    }
+    @ViewBuilder private var picture: some View {
+        if let data = latest?.picture, let image = UIImage(data: data) {
+            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped()
+        } else {
+            ZStack { Color.red.opacity(0.85); Image(systemName: "headphones").font(.largeTitle).foregroundStyle(.white) }
+        }
+    }
+}
