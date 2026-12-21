@@ -115,3 +115,21 @@ import XCTest
         XCTAssertNotNil(always.problem, "after all tries, it says so")
     }
 
+    func testAnEmptyDownloadIsNotSavedAsMusic() async {
+        let store = YouTubeOffline(folder: folder,
+            askAudio: { id in YouTube.OfflineAudio(url: URL(string: "https://example.invalid/\(id)")!, size: 0, title: "Song", channel: "C", seconds: 2, isOpus: true) },
+            fetch: { try await YouTubeOffline.download($0) })
+        store.save(Video(id: "empty", title: ""))
+        await waiting(8) { !store.isSaving("empty") }
+        XCTAssertFalse(store.isSaved("empty"), "a zero-byte answer is a refusal, not music")
+        XCTAssertNotNil(store.problem)
+    }
+
+    func testAVideoThatCantBeSavedSaysSo() async {
+        let store = YouTubeOffline(folder: folder, askAudio: { _ in throw YouTube.Problem.notAvailable }, fetch: { _ in Data() })
+        store.save(Video(id: "private", title: "Private"))
+        await waiting { !store.isSaving("private") }
+        XCTAssertEqual(store.problem, YouTube.Problem.notAvailable.errorDescription)
+        XCTAssertTrue(store.videos.isEmpty)
+    }
+
