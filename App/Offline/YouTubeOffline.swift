@@ -40,3 +40,17 @@ final class YouTubeOffline: SongSource {
         return URLSession(configuration: config)
     }()
 
+    init(folder: URL = .applicationSupportDirectory.appending(path: "YouTubeOffline"),
+         askAudio: @escaping (String) async throws -> YouTube.OfflineAudio = YouTube.offlineAudio,
+         fetch: @escaping (YouTube.OfflineAudio) async throws -> Data = YouTubeOffline.download) {
+        self.folder = folder
+        self.askAudio = askAudio
+        self.fetch = fetch
+        pictures = folder.appending(path: "pictures")
+        index = folder.appending(path: "videos.json")
+        try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
+        let saved = (try? JSONDecoder().decode([Saved].self, from: Data(contentsOf: index))) ?? []
+        videos = saved.filter { FileManager.default.fileExists(atPath: folder.appending(path: $0.file).path(percentEncoded: false)) }
+    }
+
+    func isSaved(_ id: String) -> Bool { videos.contains { $0.id == id } }
