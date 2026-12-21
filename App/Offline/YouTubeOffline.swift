@@ -129,3 +129,17 @@ final class YouTubeOffline: SongSource {
         return data
     }
 
+    func cancel(_ id: String) {
+        tasks[id]?.cancel()
+        tasks[id] = nil
+        saving[id] = nil
+    }
+
+    func remove(_ id: String) {
+        guard let saved = videos.first(where: { $0.id == id }) else { return }
+        try? FileManager.default.removeItem(at: folder.appending(path: saved.file))
+        try? FileManager.default.removeItem(at: pictures.appending(path: Self.pictureName(for: saved.file)))
+        videos.removeAll { $0.id == id }
+        persist()
+    }
+
