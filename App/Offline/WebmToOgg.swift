@@ -41,3 +41,26 @@ enum WebmToOgg {
             return value
         }
 
+        mutating func readSize() -> Int? {
+            guard pos < bytes.count else { return nil }
+            let first = bytes[pos]
+            let len = first.leadingZeroBitCount + 1
+            guard len <= 8, pos + len <= bytes.count else { return nil }
+            var value: UInt64 = UInt64(first & (0xFF >> len))
+            for i in 1..<len { value = (value << 8) | UInt64(bytes[pos + i]) }
+            pos += len
+            if value == (UInt64(1) << (7 * len)) - 1 { return -1 }
+            guard value <= UInt64(Int.max) else { return nil }
+            return Int(value)
+        }
+
+        func vint(_ at: Int) -> (len: Int, value: Int)? {
+            guard at < bytes.count else { return nil }
+            let first = bytes[at]
+            let len = first.leadingZeroBitCount + 1
+            guard len <= 8, at + len <= bytes.count else { return nil }
+            var value = Int(first & (0xFF >> len))
+            for i in 1..<len { value = (value << 8) | Int(bytes[at + i]) }
+            return (len, value)
+        }
+
