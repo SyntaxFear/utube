@@ -30,3 +30,49 @@ struct Source: TimelineProvider {
     }
 }
 
+struct ContinueView: View {
+    @Environment(\.widgetFamily) private var family
+    let latest: Latest?
+    private var title: String { latest?.title ?? "Nothing played yet" }
+
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            Image(systemName: "play.fill").font(.title2).frame(maxWidth: .infinity, maxHeight: .infinity)
+                .containerBackground(for: .widget) { AccessoryWidgetBackground() }.accessibilityLabel("Continue: \(title)")
+        case .accessoryRectangular:
+            HStack(spacing: 8) {
+                Image(systemName: "play.circle.fill").font(.title2)
+                VStack(alignment: .leading) {
+                    Text(title).font(.headline).lineLimit(2)
+                    if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.caption).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+            }
+            .containerBackground(.clear, for: .widget)
+        case .systemMedium:
+            HStack(spacing: 14) {
+                picture.frame(width: 118, height: 118).clipShape(.rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Continue").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                    Text(title).font(.headline).lineLimit(3)
+                    if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Spacer(minLength: 0)
+                button
+            }
+            .padding(18)
+            .containerBackground(Color(.systemBackground), for: .widget)
+        default:
+            VStack(alignment: .leading) {
+                HStack { Spacer(); button }
+                Spacer()
+                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).shadow(radius: 3)
+            }
+            .padding(14)
+            .containerBackground(for: .widget) {
+                ZStack { picture; LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
+            }
+        }
+    }
+
