@@ -89,3 +89,46 @@ enum WebmToOgg {
             }
         }
 
+        mutating func block(_ start: Int, _ end: Int) {
+            var p = start
+            guard let tn = vint(p) else { return }
+            p += tn.len
+            guard p + 3 <= end else { return }
+            let flags = bytes[p + 2]
+            p += 3
+            guard tn.value == track else { return }
+            let lacing = (flags >> 1) & 3
+            if lacing == 0 { packets.append(Array(bytes[p..<end])); return }
+            guard p < end else { return }
+            let count = Int(bytes[p]) + 1
+            p += 1
+            var sizes: [Int] = []
+            if lacing == 1 {
+                for _ in 0..<(count - 1) {
+                    var size = 0
+                    while p < end { let b = Int(bytes[p]); p += 1; size += b; if b != 255 { break } }
+                    sizes.append(size)
+                }
+            } else if lacing == 2 {
+                let each = (end - p) / count
+                for _ in 0..<(count - 1) { sizes.append(each) }
+            } else {
+                var total = 0
+                for _ in 0..<(count - 1) {
+                    guard let v = vint(p) else { return }
+                    p += v.len
+                    total += v.value
+                    sizes.append(total)
+                }
+            }
+            var cursor = p
+            for (i, s) in sizes.enumerated() {
+                let length = lacing == 3 ? (i == 0 ? s : s - sizes[i - 1]) : s
+                guard length >= 0, cursor + length <= end else { return }
+                packets.append(Array(bytes[cursor..<(cursor + length)]))
+                cursor += length
+            }
+            if cursor < end { packets.append(Array(bytes[cursor..<end])) }
+        }
+    }
+
