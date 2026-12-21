@@ -73,7 +73,39 @@ struct OfflineView: View {
         } message: { _ in Text("The file is removed from the app. A copy elsewhere stays.") }
         .alert("Offline music", isPresented: Binding { store.problem != nil || player.problem != nil || youtube.problem != nil } set: { if !$0 { store.problem = nil; player.problem = nil; youtube.problem = nil } }) {
             Button("OK") {}
-        } message: { Text(store.problem ?? player.problem ?? "") }
+        } message: { Text(store.problem ?? player.problem ?? youtube.problem ?? "") }
+    }
+
+    /// YouTube videos saved for listening without internet, above your own music.
+    @ViewBuilder private var savedSection: some View {
+        Text("From YouTube").font(.headline).accessibilityAddTraits(.isHeader)
+            .listRowSeparator(.hidden).listRowInsets(.init(top: 18, leading: 16, bottom: 2, trailing: 16))
+        if !youtube.videos.isEmpty {
+            HStack {
+                Button { let list = youtube.songs; player.play(list[0], in: list, from: youtube) } label: { wide("Play", "play.fill") }
+                    .buttonStyle(.borderedProminent)
+                Button { player.shuffle(youtube.songs, from: youtube) } label: { wide("Shuffle", "shuffle") }
+                    .buttonStyle(.bordered)
+            }
+            .listRowSeparator(.hidden).listRowInsets(.init(top: 4, leading: 16, bottom: 8, trailing: 16))
+        }
+        ForEach(Array(youtube.saving.keys), id: \.self) { id in
+            if let video = youtube.saving[id] {
+                SavingRow(video: video) { youtube.cancel(id) }
+                    .listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 16, bottom: 6, trailing: 16))
+            }
+        }
+        ForEach(youtube.videos) { saved in
+            SavedRow(saved: saved) {
+                guard let song = youtube.songs.first(where: { $0.id == saved.file }) else { return }
+                if player.song?.id == song.id { player.isOpen = true } else { player.play(song, in: youtube.songs, from: youtube) }
+            }
+            .listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 16, bottom: 6, trailing: 16))
+            .swipeActions { Button("Delete", systemImage: "trash") { youtube.remove(saved.id) }.tint(.red) }
+            .contextMenu {
+                Button("Remove offline", systemImage: "trash", role: .destructive) { youtube.remove(saved.id) }.tint(.primary)
+            }
+        }
     }
 
     /// Part of the list, so it scrolls away with it.
