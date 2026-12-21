@@ -102,6 +102,20 @@ enum YouTube {
         try page(try await ask("next", ["continuation": key]))
     }
 
+    /// The original sound track of a video for listening offline: YouTube's best audio, unchanged.
+    struct OfflineAudio {
+        var url: URL
+        /// How many bytes the sound is: Google's servers need the whole range asked for by number.
+        var size: Int
+        var title: String
+        var channel: String
+        var seconds: Double
+        /// Opus 48 kHz stereo from its WebM file, or AAC as it comes.
+        var isOpus: Bool
+    }
+
+    }
+
     static func comments(_ key: String) async throws -> (list: [Comment], more: String?) {
         let answer = try await ask("next", ["continuation": key])
         let comments = Reader.comments(answer)
