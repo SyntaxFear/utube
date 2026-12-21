@@ -143,3 +143,17 @@ final class YouTubeOffline: SongSource {
         persist()
     }
 
+    private func persist() { try? JSONEncoder().encode(videos).write(to: index, options: .atomic) }
+
+    private static func words(_ error: Error) -> String {
+        if let failure = error as? WebmToOgg.Failure { return failure.message }
+        if let problem = error as? YouTube.Problem { return problem.errorDescription ?? "This video can't be saved offline." }
+        if error is URLError { return plainWords(error) }
+        if error is Refused { return "YouTube wouldn't send this video just now. Try again in a moment." }
+        return "This video couldn't be saved. Check the internet connection and try again."
+    }
+}
+
+/// Anything that can hand the music player the file and picture of a song.
+@MainActor protocol SongSource: AnyObject {
+    func file(of song: Song) -> URL
