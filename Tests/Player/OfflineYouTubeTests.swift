@@ -93,3 +93,25 @@ import XCTest
         XCTAssertTrue(store.songs.isEmpty)
     }
 
+    func testARefusedLinkIsTriedAgainWithAFreshOne() async throws {
+        let sound = webm(seconds: 2)
+        var asked = 0
+        var fetches = 0
+        let store = YouTubeOffline(folder: folder,
+            askAudio: { id in asked += 1; return YouTube.OfflineAudio(url: URL(string: "https://example.invalid/\(id)")!, size: sound.count, title: "Song", channel: "C", seconds: 2, isOpus: true) },
+            fetch: { _ in fetches += 1; if fetches < 3 { throw YouTubeOffline.Refused() }; return sound })
+        store.save(Video(id: "abc", title: ""))
+        await waiting { store.isSaved("abc") && !store.isSaving("abc") }
+        XCTAssertTrue(store.isSaved("abc"), "saved once a fresh link worked")
+        XCTAssertEqual(asked, 3, "a new link was asked for after each refusal")
+        XCTAssertNil(store.problem)
+
+        let always = YouTubeOffline(folder: folder.appending(path: "again"),
+            askAudio: { id in YouTube.OfflineAudio(url: URL(string: "https://example.invalid/\(id)")!, size: sound.count, title: "Song", channel: "C", seconds: 2, isOpus: true) },
+            fetch: { _ in throw YouTubeOffline.Refused() })
+        always.save(Video(id: "bad", title: ""))
+        await waiting(8) { !always.isSaving("bad") }
+        XCTAssertFalse(always.isSaved("bad"))
+        XCTAssertNotNil(always.problem, "after all tries, it says so")
+    }
+
