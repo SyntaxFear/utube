@@ -157,3 +157,7 @@ final class YouTubeOffline: SongSource {
 /// Anything that can hand the music player the file and picture of a song.
 @MainActor protocol SongSource: AnyObject {
     func file(of song: Song) -> URL
+    func picture(of song: Song) -> URL
+}
+
+extension SongStore: SongSource {}
