@@ -191,3 +191,41 @@ private struct SongRow: View {
         .accessibilityAction { isPlaying ? player.isOpen = true : start() }
     }
 }
+
+/// A YouTube video saved for offline, in the Offline tab.
+private struct SavedRow: View {
+    @Environment(SongPlayer.self) private var player
+    @Environment(YouTubeOffline.self) private var youtube
+    let saved: YouTubeOffline.Saved
+    let start: () -> Void
+
+    var body: some View {
+        let song = youtube.songs.first { $0.id == saved.file }
+        let isPlaying = song != nil && player.song?.id == saved.file
+        Button(action: start) {
+            HStack(spacing: 12) {
+                SongPicture(song: song ?? Song(id: saved.file, title: saved.title, artist: saved.channel, length: saved.seconds), width: 50)
+                    .overlay {
+                        if isPlaying {
+                            Image(systemName: "waveform").font(.title3.bold()).foregroundStyle(.white)
+                                .symbolEffect(.variableColor.iterative, isActive: !player.isPaused)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45), in: .rect(cornerRadius: 6))
+                        }
+                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(saved.title).font(.subheadline.weight(.semibold)).foregroundStyle(isPlaying ? Color.red : .primary).lineLimit(2)
+                    if !saved.channel.isEmpty { Text(saved.channel).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Text(clock(saved.seconds)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(TouchStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([isPlaying ? "Now playing: \(saved.title)" : saved.title, saved.channel, clock(saved.seconds)].filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { start() }
+    }
+}
+
