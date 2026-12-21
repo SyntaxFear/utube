@@ -18,3 +18,25 @@ final class YouTubeOffline: SongSource {
         var added = Date()
     }
 
+    private(set) var videos: [Saved] = []
+    /// Videos being saved now, by id, so a row can show a spinner and its title.
+    private(set) var saving: [String: Video] = [:]
+    var problem: String?
+
+    @ObservationIgnored let folder: URL
+    @ObservationIgnored private let pictures: URL
+    @ObservationIgnored private let index: URL
+    @ObservationIgnored private let askAudio: (String) async throws -> YouTube.OfflineAudio
+    @ObservationIgnored private let fetch: (YouTube.OfflineAudio) async throws -> Data
+    @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+
+    /// No cookies, and nothing is kept between downloads. The audio comes straight from Google's video servers.
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpShouldSetCookies = false
+        config.httpCookieAcceptPolicy = .never
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 3600
+        return URLSession(configuration: config)
+    }()
+
