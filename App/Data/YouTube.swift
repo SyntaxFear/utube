@@ -114,6 +114,55 @@ enum YouTube {
         var isOpus: Bool
     }
 
+    /// Asked as YouTube's own Vision headset app would, without an account and without any cookies.
+    /// The iPhone app's links are often refused by Google's video servers; these work.
+    /// The link goes straight to Google's video servers, so it is downloaded by `YouTubeOffline`.
+    static func offlineAudio(for id: String) async throws -> OfflineAudio {
+        #if DEBUG && os(iOS)
+        if TestSupport.listsAreOffline { throw URLError(.notConnectedToInternet) }
+        #endif
+        let agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
+        let visitor = try await offlineVisitor(agent)
+        let client: [String: Any] = ["clientName": "VISIONOS", "clientVersion": "1.02", "deviceMake": "Apple",
+                                     "deviceModel": "RealityDevice17,1", "userAgent": agent, "osName": "visionOS",
+                                     "osVersion": "26.5.23O471", "hl": "en", "timeZone": "UTC", "utcOffsetMinutes": 0,
+                                     "visitorData": visitor]
+        var request = URLRequest(url: URL(string: "https://www.youtube.com/youtubei/v1/player?prettyPrint=false")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
+        request.setValue("101", forHTTPHeaderField: "X-Youtube-Client-Name")
+        request.setValue("1.02", forHTTPHeaderField: "X-Youtube-Client-Version")
+        request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id")
+        request.setValue("en-us,en;q=0.5", forHTTPHeaderField: "Accept-Language")
+        request.httpShouldHandleCookies = false // Never the sign-in cookies.
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "videoId": id, "context": ["client": client],
+            "playbackContext": ["contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS", "signatureTimestamp": 20802001]],
+            "contentCheckOk": true, "racyCheckOk": true])
+        let (data, answer) = try await URLSession.shared.data(for: request, delegate: staysHere)
+        let code = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw Problem.refused(code) }
+        let json = try JSON(data: data)
+        let status = json["playabilityStatus"]["status"].string ?? ""
+        guard status == "OK" else { throw Problem.notAvailable }
+        let details = json["videoDetails"]
+        let formats = (json["streamingData"]["adaptiveFormats"].array + json["streamingData"]["formats"].array)
+            .filter { $0["mimeType"].string?.hasPrefix("audio/") == true && $0["url"].string != nil }
+        // The best sound YouTube gives without an account: first Opus 48 kHz stereo (itag 251), then the highest bitrate.
+        let opus = formats.filter { $0["mimeType"].string?.contains("opus") == true && $0["audioSampleRate"].string == "48000" }
+        let best = opus.max { ($0["bitrate"].int ?? 0) < ($1["bitrate"].int ?? 0) }
+            ?? formats.filter { $0["mimeType"].string?.contains("mp4") == true }.max { ($0["bitrate"].int ?? 0) < ($1["bitrate"].int ?? 0) }
+        guard let best, let address = best["url"].string, let url = URL(string: address) else { throw Problem.unreadable }
+        let title = details["title"].string ?? ""
+        guard !title.isEmpty else { throw Problem.unreadable }
+        return OfflineAudio(url: url, size: Int(best["contentLength"].string ?? "") ?? 0, title: title,
+                            channel: details["author"].string ?? "",
+                            seconds: Double(details["lengthSeconds"].string ?? "") ?? 0,
+                            isOpus: best["mimeType"].string?.contains("opus") == true)
+    }
+
     }
 
     static func comments(_ key: String) async throws -> (list: [Comment], more: String?) {
