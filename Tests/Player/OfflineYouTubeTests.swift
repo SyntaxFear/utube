@@ -36,3 +36,22 @@ import XCTest
         return Data(bytes)
     }
 
+    func testOpusSoundIsRepackedIntoOggWithoutReEncoding() throws {
+        let input = webm(seconds: 2)
+        let result = try WebmToOgg.convert(input, title: "Song", artist: "Channel")
+        XCTAssertEqual(Array(result.data.prefix(4)), Array("OggS".utf8))
+        XCTAssertEqual(result.seconds, 2, accuracy: 0.1)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let out = folder.appending(path: "test.ogg")
+        try result.data.write(to: out)
+        let file = try AVAudioFile(forReading: out)
+        XCTAssertEqual(file.processingFormat.sampleRate, 48000)
+        XCTAssertEqual(file.processingFormat.channelCount, 2)
+        XCTAssertEqual(Double(file.length) / 48000, 2, accuracy: 0.1)
+        // Every sound packet is there unchanged: conversion only changes the wrapping.
+        var found = 0
+        let bytes = [UInt8](result.data), packet: [UInt8] = [0x78, 0xAA, 0x55]
+        for i in 0...(bytes.count - packet.count) where Array(bytes[i..<(i + packet.count)]) == packet { found += 1 }
+        XCTAssertEqual(found, 100)
+    }
+
