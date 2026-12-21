@@ -38,6 +38,9 @@ targets:
         UIBackgroundModes: [audio]
         # Shows the app's music folder in the Files app and in Finder.
         UIFileSharingEnabled: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.parastashvili.quiettube2
+            CFBundleURLSchemes: [quiettube2]
         LSSupportsOpeningDocumentsInPlace: true
         CFBundleDocumentTypes:
           - CFBundleTypeName: Audio
