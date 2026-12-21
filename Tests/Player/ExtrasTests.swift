@@ -30,3 +30,17 @@ import XCTest
         XCTAssertNil(timer.choice)
     }
 
+    func testReadsOnlyThisVideosSponsors() throws {
+        let answer = try JSON(data: Data(#"[{"videoID":"other","segments":[{"segment":[1,50],"votes":9,"videoDuration":100}]},{"videoID":"mine","segments":[{"segment":[90.5,120],"votes":3,"videoDuration":300.2},{"segment":[10,40],"votes":0,"videoDuration":0},{"segment":[200,220],"votes":-5},{"segment":[5,6],"votes":1}]}]"#.utf8))
+        XCTAssertEqual(Sponsors.read(answer, video: "mine"), [Sponsors.Part(from: 10, until: 40, length: 0), Sponsors.Part(from: 90.5, until: 120, length: 300.2)])
+        XCTAssertEqual(Sponsors.read(answer, video: "none"), [])
+    }
+
+    func testTheNoteForTheWidgetComesBackTheSame() {
+        let old = Latest.load()
+        defer { old?.save() }
+        let note = Latest(kind: .song, title: "Test", subtitle: "Someone", picture: Data([1, 2, 3]))
+        XCTAssertTrue(note.save())
+        XCTAssertEqual(Latest.load(), note)
+    }
+}
