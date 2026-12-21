@@ -229,3 +229,26 @@ private struct SavedRow: View {
     }
 }
 
+/// A YouTube video being saved right now.
+private struct SavingRow: View {
+    let video: Video
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Color(.secondarySystemFill)
+                ProgressView().controlSize(.regular)
+            }
+            .frame(width: 50, height: 50).clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(video.title.isEmpty ? "Saving video…" : video.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(2)
+                Text("Saving for offline…").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(action: cancel) { Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                .accessibilityLabel("Cancel download")
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
