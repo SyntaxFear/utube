@@ -55,3 +55,41 @@ import XCTest
         XCTAssertEqual(found, 100)
     }
 
+    func testBrokenSoundIsRefused() {
+        XCTAssertThrowsError(try WebmToOgg.convert(Data("not a video".utf8)))
+    }
+
+    private func waiting(_ seconds: Double = 3, until done: () -> Bool) async {
+        let end = Date().addingTimeInterval(seconds)
+        while !done() && Date() < end { try? await Task.sleep(for: .milliseconds(30)) }
+    }
+
+    func testSavingAndRemovingAVideo() async throws {
+        let sound = webm(seconds: 2)
+        let store = YouTubeOffline(folder: folder,
+            askAudio: { id in YouTube.OfflineAudio(url: URL(string: "https://example.invalid/\(id)")!, size: sound.count, title: "My song", channel: "My channel", seconds: 2, isOpus: true) },
+            fetch: { _ in sound })
+        store.save(Video(id: "abc", title: "Old title"))
+        await waiting { store.isSaved("abc") && !store.isSaving("abc") }
+        XCTAssertTrue(store.isSaved("abc"))
+        XCTAssertFalse(store.isSaving("abc"))
+        XCTAssertNil(store.problem)
+        let saved = try XCTUnwrap(store.videos.first)
+        XCTAssertEqual(saved.title, "My song")
+        XCTAssertEqual(saved.channel, "My channel")
+        XCTAssertEqual(saved.seconds, 2, accuracy: 0.1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: store.file(of: store.songs[0]).path(percentEncoded: false)))
+        XCTAssertEqual(store.songs.map(\.title), ["My song"])
+        // Kept after a restart.
+        let again = YouTubeOffline(folder: folder)
+        XCTAssertTrue(again.isSaved("abc"))
+        // Saving the same video twice does nothing.
+        store.save(Video(id: "abc", title: "Old title"))
+        await waiting(0.3) { !store.isSaving("abc") }
+        XCTAssertEqual(store.videos.count, 1)
+        store.remove("abc")
+        XCTAssertFalse(store.isSaved("abc"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.file(of: Song(id: saved.file, title: "")).path(percentEncoded: false)))
+        XCTAssertTrue(store.songs.isEmpty)
+    }
+
