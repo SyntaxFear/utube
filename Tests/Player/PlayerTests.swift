@@ -63,6 +63,19 @@ import XCTest
         player.skipsSponsors = true
     }
 
+    func testTheSleepTimerReachesThePageAndNothingFollows() async {
+        var slept = 0
+        player.slept = { slept += 1 }
+        player.play(video("a"))
+        await settle()
+        player.sleep(at: nil, atEnd: true)
+        XCTAssertEqual(page.asked.last, "quietPlayer.sleep(null, true)")
+        page.plays("a", at: 199)
+        page.says(["ended": true, "slept": true])
+        XCTAssertEqual(slept, 1)
+        XCTAssertTrue(player.isPaused)
+        XCTAssertEqual(player.video?.id, "a")
+    }
     private func settle(_ seconds: Double = 0.1) async { try? await Task.sleep(for: .seconds(seconds)) }
     private func start(_ id: String, at time: Double = 1, of length: Double = 200) async {
         player.play(video(id), open: false)
