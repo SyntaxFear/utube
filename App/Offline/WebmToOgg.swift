@@ -64,3 +64,28 @@ enum WebmToOgg {
             return (len, value)
         }
 
+        mutating func walk(_ level: Level, _ end: Int) {
+            while pos < end {
+                let start = pos
+                guard let id = readId(), let size = readSize() else { pos = end; return }
+                let contentEnd = size < 0 ? end : min(end, pos + size)
+                if level != .segment && level != .top && topIDs.contains(id) { pos = start; return }
+                switch id {
+                case idSegment: walk(.segment, contentEnd); if size >= 0 { pos = contentEnd }; continue
+                case idTracks: walk(.tracks, contentEnd); if size >= 0 { pos = contentEnd }; continue
+                case idTrackEntry: walk(.trackEntry, contentEnd); if size >= 0 { pos = contentEnd }; continue
+                case idCluster: walk(.cluster, contentEnd); if size >= 0 { pos = contentEnd }; continue
+                case idBlockGroup: walk(.blockGroup, contentEnd); if size >= 0 { pos = contentEnd }; continue
+                case idTrackNumber: if level == .trackEntry, contentEnd > pos { track = bytes[pos..<contentEnd].reduce(0) { ($0 << 8) | Int($1) } }
+                case idCodecPrivate:
+                    if level == .trackEntry, contentEnd - pos >= 19, Array(bytes[pos..<pos+8]) == Array("OpusHead".utf8) {
+                        opusHead = Array(bytes[pos..<contentEnd])
+                    }
+                case idSimpleBlock: if level == .cluster { block(pos, contentEnd) }
+                case idBlock: if level == .blockGroup { block(pos, contentEnd) }
+                default: break
+                }
+                pos = contentEnd
+            }
+        }
+
