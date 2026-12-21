@@ -18,3 +18,26 @@ enum WebmToOgg {
     private static let idBlock: UInt32 = 0xA1
     private static let topIDs: Set<UInt32> = [0x18538067, 0x1F43B675, 0x1654AE6B, 0x1549A966, 0x114D9B74, 0x1C53BB6B, 0x1254C367, 0x1941A469, 0x1043A770]
 
+    enum Level { case top, segment, tracks, trackEntry, cluster, blockGroup }
+
+    struct Parser {
+        let bytes: [UInt8]
+        var pos = 0
+        var opusHead: [UInt8]?
+        var track = 1
+        var packets: [[UInt8]] = []
+
+        mutating func read() {
+            walk(.top, bytes.count)
+        }
+
+        mutating func readId() -> UInt32? {
+            guard pos < bytes.count else { return nil }
+            let len = bytes[pos].leadingZeroBitCount + 1
+            guard len <= 4, pos + len <= bytes.count else { return nil }
+            var value: UInt32 = 0
+            for i in 0..<len { value = (value << 8) | UInt32(bytes[pos + i]) }
+            pos += len
+            return value
+        }
+
