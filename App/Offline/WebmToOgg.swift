@@ -132,3 +132,22 @@ enum WebmToOgg {
         }
     }
 
+    static func samples(in packet: [UInt8]) -> Int {
+        guard let toc = packet.first else { return 0 }
+        let config = Int(toc >> 3)
+        let unit: Int
+        switch config {
+        case 0...11: unit = [10, 20, 40, 60][config % 4] * 48
+        case 12...15: unit = (config % 2 == 0 ? 10 : 20) * 48
+        default: unit = Int([2.5, 5, 10, 20][config % 4] * 48)
+        }
+        let code = toc & 3
+        let count: Int
+        switch code {
+        case 0: count = 1
+        case 1, 2: count = 2
+        default: count = packet.count > 1 ? Int(packet[1] & 0x3F) : 1
+        }
+        return unit * count
+    }
+
