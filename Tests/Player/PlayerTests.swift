@@ -46,6 +46,23 @@ import XCTest
     }
 
     private func video(_ id: String) -> Video { Video(id: id, title: id, channel: "c", length: "3:20") }
+
+    func testSponsorsAreSentShownAndCanBeUndone() async {
+        sponsors = [Sponsors.Part(from: 10, until: 40, length: 200)]
+        player.skipsSponsors = true
+        player.play(video("a"))
+        await settle()
+        XCTAssertTrue(page.asked.contains { $0.contains(#"sponsors("a", [{from:10.0,until:40.0,length:200.0}])"#) })
+        page.says(["sponsor": 10.0, "until": 40.0])
+        XCTAssertEqual(player.skippedPart?.from, 10)
+        player.playSkippedPart()
+        XCTAssertTrue(page.asked.last?.contains("seek(10") ?? false)
+        XCTAssertNil(player.skippedPart)
+        player.skipsSponsors = false
+        XCTAssertTrue(page.asked.last?.contains(#"sponsors("", [])"#) ?? false, "switched off at once")
+        player.skipsSponsors = true
+    }
+
     private func settle(_ seconds: Double = 0.1) async { try? await Task.sleep(for: .seconds(seconds)) }
     private func start(_ id: String, at time: Double = 1, of length: Double = 200) async {
         player.play(video(id), open: false)
