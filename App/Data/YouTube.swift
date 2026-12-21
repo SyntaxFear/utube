@@ -3,13 +3,14 @@ import Foundation
 /// Asks YouTube for lists directly, the same way its mobile site does, but without the site.
 enum YouTube {
     enum Problem: LocalizedError {
-        case refused(Int), unreadable, signedOut, notDone
+        case refused(Int), unreadable, signedOut, notDone, notAvailable
         var errorDescription: String? {
             switch self {
             case .refused(let code): "YouTube didn't answer properly (\(code))."
             case .signedOut: "YouTube wants you to sign in again. Open You, then your account, sign out, and sign in."
             case .notDone: "YouTube didn't save this change."
             case .unreadable: "YouTube changed this list, and the app can't read it yet. It needs an update."
+            case .notAvailable: "This video can't be saved offline. It may be private, age-restricted or a live stream."
             }
         }
     }
