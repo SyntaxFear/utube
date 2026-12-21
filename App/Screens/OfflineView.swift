@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct OfflineView: View {
     @Environment(SongStore.self) private var store
     @Environment(SongPlayer.self) private var player
+    @Environment(YouTubeOffline.self) private var youtube
     @State private var picksFiles = false
     @State private var opensEqualizer = false
     @State private var leaving: Song?
@@ -37,14 +38,15 @@ struct OfflineView: View {
                             .tint(.primary)
                         }
                 }
-                Text("\(store.songs.count == 1 ? "1 song" : "\(store.songs.count) songs") · \(Int64(store.size).formatted(.byteCount(style: .file)))\nYou can also put music into the QuietTube 2 folder in the Files app.")
+                Text("\(store.songs.count == 1 ? "1 song" : "\(store.songs.count) songs") · \(Int64(store.size).formatted(.byteCount(style: .file)))\nYou can also put music into the UTube folder in the Files app.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity).padding(.vertical, 12).listRowSeparator(.hidden)
             }
+            if !youtube.videos.isEmpty || !youtube.saving.isEmpty { savedSection }
         }
         .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
         .overlay {
-            if store.songs.isEmpty && store.hasLooked && store.adding == 0 {
+            if store.songs.isEmpty && store.hasLooked && store.adding == 0 && youtube.videos.isEmpty && youtube.saving.isEmpty {
                 ContentUnavailableView {
                     Label("Your music, without internet", systemImage: "music.note")
                 } description: {
@@ -69,7 +71,7 @@ struct OfflineView: View {
                             titleVisibility: .visible, presenting: leaving) { song in
             Button("Delete", role: .destructive) { player.removed(song); withAnimation(.snappy) { store.delete(song) } }
         } message: { _ in Text("The file is removed from the app. A copy elsewhere stays.") }
-        .alert("Offline music", isPresented: Binding { store.problem != nil || player.problem != nil } set: { if !$0 { store.problem = nil; player.problem = nil } }) {
+        .alert("Offline music", isPresented: Binding { store.problem != nil || player.problem != nil || youtube.problem != nil } set: { if !$0 { store.problem = nil; player.problem = nil; youtube.problem = nil } }) {
             Button("OK") {}
         } message: { Text(store.problem ?? player.problem ?? "") }
     }
