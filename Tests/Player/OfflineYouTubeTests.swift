@@ -133,3 +133,17 @@ import XCTest
         XCTAssertTrue(store.videos.isEmpty)
     }
 
+    /// A quiet WAV file, so the music player has something real to open without any sound being heard.
+    private func wav() throws -> Data {
+        let place = support.appending(path: "tone.wav")
+        try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
+        let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 2)!
+        let file = try AVAudioFile(forWriting: place, settings: format.settings)
+        let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100 * 20)!
+        buffer.frameLength = buffer.frameCapacity
+        for c in 0..<2 { for i in 0..<Int(buffer.frameLength) { buffer.floatChannelData![c][i] = 0.001 * sin(2 * .pi * 64 * Float(i) / 44100) } }
+        try file.write(from: buffer)
+        file.close()
+        return try Data(contentsOf: place)
+    }
+
