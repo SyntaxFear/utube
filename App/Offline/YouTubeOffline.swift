@@ -54,3 +54,62 @@ final class YouTubeOffline: SongSource {
     }
 
     func isSaved(_ id: String) -> Bool { videos.contains { $0.id == id } }
+    func isSaving(_ id: String) -> Bool { saving[id] != nil }
+
+    /// The saved videos as songs for the music player.
+    var songs: [Song] {
+        videos.map { Song(id: $0.file, title: $0.title, artist: $0.channel, length: $0.seconds, added: $0.added) }
+    }
+    func file(of song: Song) -> URL { folder.appending(path: song.id) }
+    func picture(of song: Song) -> URL { pictures.appending(path: Self.pictureName(for: song.id)) }
+    private static func pictureName(for file: String) -> String { file.appending(".jpg") }
+
+    /// Asks YouTube for the best sound, downloads it, and keeps it unchanged.
+    /// Google's video servers sometimes refuse a link: then a fresh one is asked for and tried again.
+    func save(_ video: Video) {
+        guard !isSaved(video.id), !isSaving(video.id) else { return }
+        saving[video.id] = video
+        tasks[video.id] = Task {
+            do {
+                var info = try await askAudio(video.id)
+                try Task.checkCancellation()
+                var raw = Data()
+                var lastError: Error?
+                for attempt in 1...5 {
+                    do { raw = try await fetch(info); lastError = nil; break }
+                    catch {
+                        lastError = error
+                        guard !Task.isCancelled else { throw CancellationError() }
+                        try? await Task.sleep(for: .seconds(1))
+                        info = try await askAudio(video.id)
+                    }
+                }
+                if let lastError { throw lastError }
+                try Task.checkCancellation()
+                // A long video takes a moment to unpack; this happens off the main thread.
+                let (data, seconds) = try await Task.detached(priority: .userInitiated) {
+                    try info.isOpus ? WebmToOgg.convert(raw, title: info.title, artist: info.channel) : (raw, info.seconds)
+                }.value
+                try Task.checkCancellation()
+                let file = "yt-\(video.id).\(info.isOpus ? "ogg" : "m4a")"
+                try data.write(to: folder.appending(path: file), options: .atomic)
+                let saved = Saved(id: video.id, title: info.title.isEmpty ? video.title : info.title,
+                                  channel: info.channel.isEmpty ? video.channel : info.channel,
+                                  file: file, seconds: seconds > 0 ? seconds : info.seconds)
+                videos.insert(saved, at: 0)
+                persist()
+                // Its picture, for the list and the lock screen. Without it, a music note is shown.
+                if let pictureURL = URL(string: "https://i.ytimg.com/vi/\(video.id)/hqdefault.jpg"),
+                   let (image, _) = try? await YouTubeOffline.session.data(from: pictureURL) {
+                    try? image.write(to: pictures.appending(path: Self.pictureName(for: file)), options: .atomic)
+                }
+            } catch is CancellationError {
+                // The user stopped it: say nothing.
+            } catch {
+                problem = Self.words(error)
+            }
+            saving[video.id] = nil
+            tasks[video.id] = nil
+        }
+    }
+
