@@ -55,6 +55,29 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+  QuietTube2Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - App/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.parastashvili.quiettube2.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.parastashvili.quiettube2]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: QuietTube 2
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
   QuietTube2Tests:
     type: bundle.unit-test
     platform: iOS
