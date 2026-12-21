@@ -177,3 +177,29 @@ enum WebmToOgg {
         var sequence: UInt32 = 0
         let serial = UInt32.random(in: 1...UInt32.max)
 
+        func flush(_ header: UInt8) {
+            guard !segments.isEmpty || header == 0x02 else { return }
+            var page = Array("OggS".utf8)
+            page += [0, header]
+            page += le64(granule)
+            page += le32(serial)
+            page += le32(sequence)
+            page += [0, 0, 0, 0]
+            page.append(UInt8(segments.count))
+            page += segments
+            page += body
+            let crc = crc32(page)
+            page[22] = UInt8(crc & 0xFF); page[23] = UInt8((crc >> 8) & 0xFF)
+            page[24] = UInt8((crc >> 16) & 0xFF); page[25] = UInt8((crc >> 24) & 0xFF)
+            out += page
+            segments = []; body = []; sequence += 1
+        }
+        func queue(_ data: [UInt8]) {
+            var left = data.count
+            var segs: [UInt8] = []
+            while left >= 255 { segs.append(255); left -= 255 }
+            segs.append(UInt8(left))
+            if segments.count + segs.count > 255 || body.count + data.count > 65000 { flush(0) }
+            segments += segs; body += data
+        }
+
