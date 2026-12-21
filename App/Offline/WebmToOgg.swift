@@ -151,3 +151,29 @@ enum WebmToOgg {
         return unit * count
     }
 
+    private static let crcTable: [UInt32] = (0..<256).map { i in
+        var r = UInt32(i) << 24
+        for _ in 0..<8 { r = (r & 0x8000_0000) != 0 ? (r << 1) ^ 0x04C1_1DB7 : r << 1 }
+        return r
+    }
+    private static func crc32(_ bytes: [UInt8]) -> UInt32 {
+        var crc: UInt32 = 0
+        for b in bytes { crc = (crc << 8) ^ crcTable[Int(((crc >> 24) ^ UInt32(b)) & 0xFF)] }
+        return crc
+    }
+    private static func le32(_ n: UInt32) -> [UInt8] { [UInt8(n & 0xFF), UInt8((n >> 8) & 0xFF), UInt8((n >> 16) & 0xFF), UInt8((n >> 24) & 0xFF)] }
+    private static func le64(_ n: Int64) -> [UInt8] { (0..<8).map { UInt8((UInt64(bitPattern: n) >> (8 * UInt64($0))) & 0xFF) } }
+
+    static func convert(_ webm: Data, title: String = "", artist: String = "") throws -> (data: Data, seconds: Double) {
+        var parser = Parser(bytes: [UInt8](webm))
+        parser.read()
+        guard let head = parser.opusHead, head.count >= 19 else { throw Failure(message: "This sound isn't in a format the app can play.") }
+        guard !parser.packets.isEmpty else { throw Failure(message: "The sound was empty.") }
+        let preSkip = Int(head[10]) | (Int(head[11]) << 8)
+        var out: [UInt8] = []
+        var segments: [UInt8] = []
+        var body: [UInt8] = []
+        var granule: Int64 = 0
+        var sequence: UInt32 = 0
+        let serial = UInt32.random(in: 1...UInt32.max)
+
