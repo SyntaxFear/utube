@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>QuietTube 2</string>
+	<string>UTube</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
