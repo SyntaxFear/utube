@@ -25,6 +25,7 @@ import XCTest
     private var player: Player!
     private var info = WatchInfo()
     private var internet = true
+    private var sponsors: [Sponsors.Part] = []
 
     override func setUp() async throws {
         page = FakePage()
@@ -40,7 +41,7 @@ import XCTest
         player = Player(library: library, page: page) { [unowned self] _ in
             guard await self.internet else { throw URLError(.notConnectedToInternet) }
             return await self.info
-        }
+        } askSponsors: { [unowned self] _ in await self.sponsors }
         player.autoplay = true
     }
 
