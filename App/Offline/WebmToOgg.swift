@@ -203,3 +203,28 @@ enum WebmToOgg {
             segments += segs; body += data
         }
 
+        // OpusHead page
+        queue(head)
+        flush(0x02)
+        // OpusTags page
+        var tags = Array("OpusTags".utf8)
+        func addString(_ s: String) { let b = Array(s.utf8); tags += le32(UInt32(b.count)); tags += b }
+        addString("QuietTube")
+        let comments = [("TITLE", title), ("ARTIST", artist)].filter { !$0.1.isEmpty }.map { "\($0.0)=\($0.1)" }
+        tags += le32(UInt32(comments.count))
+        for c in comments { addString(c) }
+        queue(tags)
+        flush(0)
+
+        var total = 0
+        for (i, packet) in parser.packets.enumerated() {
+            let s = samples(in: packet)
+            queue(packet)
+            total += s > 0 ? s : 960
+            granule = Int64(total)
+            if i == parser.packets.count - 1 { flush(0x04) }
+        }
+        let seconds = max(0, Double(total - preSkip) / 48000)
+        return (Data(out), seconds)
+    }
+}
