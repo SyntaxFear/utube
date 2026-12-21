@@ -163,6 +163,20 @@ enum YouTube {
                             isOpus: best["mimeType"].string?.contains("opus") == true)
     }
 
+    /// The anonymous visitor name a YouTube client needs to be answered. Not an account, and no cookies.
+    private static func offlineVisitor(_ agent: String) async throws -> String {
+        var request = URLRequest(url: URL(string: "https://www.youtube.com/youtubei/v1/visitor_id?prettyPrint=false")!)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 15
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue(agent, forHTTPHeaderField: "User-Agent")
+        request.httpShouldHandleCookies = false
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["context": ["client": ["clientName": "VISIONOS", "clientVersion": "1.02"]]])
+        let (data, answer) = try await URLSession.shared.data(for: request, delegate: staysHere)
+        let code = (answer as? HTTPURLResponse)?.statusCode ?? 0
+        guard code == 200 else { throw Problem.refused(code) }
+        let json = try JSON(data: data)
+        return json["responseContext"]["visitorData"].string ?? json["visitorData"].string ?? ""
     }
 
     static func comments(_ key: String) async throws -> (list: [Comment], more: String?) {
