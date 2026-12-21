@@ -137,6 +137,7 @@ struct OfflineView: View {
 
 struct SongPicture: View {
     @Environment(SongStore.self) private var store
+    @Environment(YouTubeOffline.self) private var youtube
     let song: Song
     let width: CGFloat
     @State private var image: UIImage?
@@ -151,7 +152,8 @@ struct SongPicture: View {
         .frame(width: width, height: width).clipShape(.rect(cornerRadius: max(6, width * 0.06)))
         .accessibilityHidden(true)
         .task(id: song.id) {
-            let (file, size) = (store.picture(of: song), width * 3)
+            let saved = youtube.picture(of: song)
+            let (file, size) = (FileManager.default.fileExists(atPath: saved.path(percentEncoded: false)) ? saved : store.picture(of: song), width * 3)
             image = await Task.detached { await UIImage(contentsOfFile: file.path(percentEncoded: false))?.byPreparingThumbnail(ofSize: CGSize(width: size, height: size)) }.value
         }
     }
@@ -182,7 +184,7 @@ private struct SongRow: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TouchStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([isPlaying ? "Now playing: \(song.title)" : song.title, song.artist, clock(song.length)].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAddTraits(.isButton)
