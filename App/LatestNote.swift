@@ -4,6 +4,31 @@ import WidgetKit
 /// Tells the widget what plays now.
 @MainActor enum LatestNote {
     private static var last: Task<Void, Never>?
+    /// What changes while the same thing plays.
+    struct Facts {
+        var isPlaying = false
+        var sleeps = false
+        /// Nil: nothing is loaded, and what the widget showed last stays.
+        var next: [String]?
+        var position = 0.0, length = 0.0, speed = 1.0
+        var at = Date()
+
+        /// The bar moves on by itself, so only a jump counts.
+        func isLike(_ old: Facts) -> Bool {
+            let expected = old.position + (old.isPlaying ? at.timeIntervalSince(old.at) * old.speed : 0)
+            return isPlaying == old.isPlaying && sleeps == old.sleeps && next == old.next && speed == old.speed
+                && abs(length - old.length) < 1 && abs(position - expected) < 3
+        }
+        func put(in note: inout Latest) {
+            (note.isPlaying, note.sleeps) = (isPlaying, sleeps)
+            guard let next else { return }
+            (note.next, note.position, note.length, note.speed, note.noted) = (next, position, length, speed, at)
+        }
+    }
+    private static var facts: Facts?
+    /// The facts as they are now, for what has this title.
+    static var current: (String) -> Facts = { _ in Facts() }
+
 
     static func write(_ video: Video) {
         write(Latest(kind: .video, title: video.title, subtitle: video.channel)) { (try? await URLSession.shared.data(from: video.thumbnail))?.0 }
