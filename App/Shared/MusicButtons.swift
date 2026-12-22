@@ -49,3 +49,25 @@ struct AheadButton: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Ahead 15 seconds"
     static let isDiscoverable = false
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.ahead) }
+}
+struct SleepButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Sleep in 30 minutes"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.sleep) }
+}
+struct SpeedButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Speed"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.speed) }
+}
+/// Plays one from the "Up next" list.
+struct JumpButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play from up next"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @Parameter(title: "Title") var name: String
+    init() {}
+    init(name: String) { self.name = name }
