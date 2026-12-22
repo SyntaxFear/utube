@@ -78,23 +78,23 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
-  QuietTube2Tests:
+  UTubeTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - Tests/Player
     dependencies:
-      - target: QuietTube2
+      - target: UTube
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.parastashvili.quiettube2.tests
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  QuietTube2:
+  UTube:
     build:
       targets:
-        QuietTube2: all
-        QuietTube2Tests: [test]
+        UTube: all
+        UTubeTests: [test]
     test:
       targets:
-        - QuietTube2Tests
+        - UTubeTests
