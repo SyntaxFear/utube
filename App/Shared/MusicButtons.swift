@@ -33,3 +33,19 @@ struct PlayPauseButton: AudioPlaybackIntent {
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     @MainActor func perform() async throws -> some IntentResult { try await run(.playPause) }
 }
+struct NextButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Next"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.next) }
+}
+struct BackButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Back 15 seconds"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.back) }
+}
+struct AheadButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Ahead 15 seconds"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
