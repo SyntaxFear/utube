@@ -109,3 +109,22 @@ import UIKit
         return false
     }
 
+    /// Keeps the app awake until the video plays.
+    private func starts(_ changed: () -> Bool) async -> Bool {
+        let awake = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(awake) }
+        let end = Date().addingTimeInterval(7)
+        while Date() < end {
+            if changed() && player.hasStarted && !player.isPaused && !player.isWaiting { return true }
+            if player.problem != nil { return false }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        return false
+    }
+
+    private func changeSpeed() {
+        let now = songs.song != nil ? songs.speed : player.options.speed
+        let new = Self.speeds.first { $0 > now + 0.01 } ?? 1
+        if songs.song != nil { songs.speed = new } else { player.setSpeed(new) }
+    }
+
