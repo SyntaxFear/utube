@@ -116,6 +116,9 @@ final class SongPlayer {
         if isPaused { tellLockScreen() } else { play(from: time) }
     }
 
+    /// Exact also while the app is not on screen.
+    func place(after seconds: Double) -> Double { now + seconds }
+
     var hasNext: Bool { place + 1 < order.count || repeats != .off }
     func next() { move(by: 1) }
     func previous() { if now > 5 || (place == 0 && repeats != .all) { seek(to: 0) } else { move(by: -1) } }
