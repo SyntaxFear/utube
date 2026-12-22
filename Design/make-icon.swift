@@ -26,7 +26,7 @@ func write(_ file: String, back: (Int, Int), front: (Int, Int), zoom: Double = 1
         let bottom = rgb(back.1), top = rgb(back.0), f0 = rgb(front.0), f1 = rgb(front.1)
         for x in 0..<size {
             // Zooms into the middle, for the launch logo.
-            let sx = Int((Double(x) - 512) / zoom + 512), sy = Int((Double(y) - 500) / zoom + 500)
+            let sx = Int((Double(x) - 512) / zoom + 512), sy = Int((Double(y) - 512) / zoom + (zoom == 1 ? 512 : 545))
             let a = (0..<size).contains(sx) && (0..<size).contains(sy) ? symbol[sy * size + sx] : 0
             for i in 0..<3 {
                 let b = top[i] + (bottom[i] - top[i]) * t, f = f0[i] + (f1[i] - f0[i]) * t
@@ -53,5 +53,5 @@ let icon = URL(fileURLWithPath: "\(assets)/AppIcon.appiconset/icon.png")
 try! Data(contentsOf: URL(fileURLWithPath: "Design/icon/chosen.png")).write(to: icon)
 write("AppIcon.appiconset/icon-dark", back: (0x2A1418, 0x0D0507), front: (0xFF5A50, 0xE0102C))
 write("AppIcon.appiconset/icon-tinted", back: (0x000000, 0x000000), front: (0xFFFFFF, 0xD8D8D8))
-write("LaunchLogo.imageset/logo", back: (0xFFFFFF, 0xFFFFFF), front: (0xFF4A42, 0xC4001F), zoom: 1.45, width: 384)
-write("LaunchLogo.imageset/logo-dark", back: (0x0F0F0F, 0x0F0F0F), front: (0xFF5A50, 0xE0102C), zoom: 1.45, width: 384)
+write("LaunchLogo.imageset/logo", back: (0xFFFFFF, 0xFFFFFF), front: (0xFF4A42, 0xC4001F), zoom: 1.25, width: 384)
+write("LaunchLogo.imageset/logo-dark", back: (0x0F0F0F, 0x0F0F0F), front: (0xFF5A50, 0xE0102C), zoom: 1.25, width: 384)
