@@ -112,7 +112,7 @@ final class Library {
     private func save() {
         guard canSave else { return }
         do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) } catch {
-            NSLog("QuietTube: could not save: \(error)")
+            NSLog("UTube: could not save: \(error)")
         }
     }
 }
