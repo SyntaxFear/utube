@@ -71,3 +71,12 @@ struct JumpButton: AudioPlaybackIntent {
     @Parameter(title: "Title") var name: String
     init() {}
     init(name: String) { self.name = name }
+    @MainActor func perform() async throws -> some IntentResult { try await run(.jump(name)) }
+}
+/// MENU on the classic player opens the app.
+struct MenuButton: AppIntent {
+    static let title: LocalizedStringResource = "Open UTube"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = .foreground(.immediate)
+    @MainActor func perform() async throws -> some IntentResult { .result() }
+}
