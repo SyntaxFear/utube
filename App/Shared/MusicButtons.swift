@@ -19,3 +19,17 @@ extension AudioPlaybackIntent {
     }
 }
 
+// `supportedModes` is written out in each one on purpose: iOS reads it when the app is built, and
+// doesn't find it in a shared extension.
+struct PreviousButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Previous"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.previous) }
+}
+struct PlayPauseButton: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Play or pause"
+    static let isDiscoverable = false
+    static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
+    @MainActor func perform() async throws -> some IntentResult { try await run(.playPause) }
+}
