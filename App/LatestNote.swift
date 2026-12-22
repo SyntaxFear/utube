@@ -29,6 +29,30 @@ import WidgetKit
     /// The facts as they are now, for what has this title.
     static var current: (String) -> Facts = { _ in Facts() }
 
+    static func set(_ new: Facts) {
+        if let facts, new.isLike(facts) { return }
+        facts = new
+        guard var note = Latest.load() else { return }
+        new.put(in: &note)
+        note.save()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+    /// The Home Screen can keep the look from before a press until something else happens. A second drawing
+    /// shortly after the button has answered shows the new one.
+    static func drawAgain() {
+        let awake = UIApplication.shared.beginBackgroundTask()
+        Task {
+            for wait in [350, 900] {
+                try? await Task.sleep(for: .milliseconds(wait))
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            UIApplication.shared.endBackgroundTask(awake)
+        }
+    }
+
+    /// The title and picture of what was just started are saved too.
+    static func finished() async { await last?.value }
 
     static func write(_ video: Video) {
         write(Latest(kind: .video, title: video.title, subtitle: video.channel)) { (try? await URLSession.shared.data(from: video.thumbnail))?.0 }
