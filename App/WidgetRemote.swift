@@ -45,3 +45,67 @@ import UIKit
         LatestNote.drawAgain()
         return worked
     }
+    private static func name(_ button: MusicButtons.Press) -> String { if case .jump = button { "jump" } else { "\(button)" } }
+
+    private func act(on button: MusicButtons.Press) async -> Bool {
+        if songs.song == nil && player.video == nil {
+            // iOS closed the app since then. Own music starts again without the screen, YouTube doesn't.
+            if button == .sleep || button == .speed { return true }
+            guard playLastSong() else { return false }
+            if button == .playPause { return !songs.isPaused }
+        }
+        switch button {
+        case .sleep: sleep.set(sleep.choice == nil ? .minutes(30) : nil); return true
+        case .speed: changeSpeed(); return true
+        default: break
+        }
+        if songs.song != nil {
+            switch button {
+            case .previous: songs.previous()
+            case .playPause: songs.togglePlay()
+            case .next: songs.next()
+            case .back: songs.seek(to: songs.place(after: -15))
+            case .ahead: songs.seek(to: songs.place(after: 15))
+            case .jump(let name): if let song = songs.order.dropFirst(songs.place + 1).first(where: { $0.title == name }) { songs.jump(to: song) }
+            case .sleep, .speed: break
+            }
+            return true
+        }
+        let (old, time, played) = (player.video?.id, player.time, plays)
+        var changed: () -> Bool = { true }
+        switch button {
+        case .previous:
+            player.previous()
+            changed = { [player] in player.video?.id != old || player.time < time || time < 1 }
+        case .playPause:
+            player.togglePlay()
+            if player.isPaused { return true }
+            changed = { [player] in player.time != time }
+        case .next:
+            guard let new = player.upcoming.first else { return true }
+            LatestNote.write(new) // At once; the video itself needs about a second.
+            player.next()
+            changed = { [player] in player.video?.id != old }
+        case .jump(let name):
+            guard let index = player.upcoming.firstIndex(where: { $0.title == name }) else { return true }
+            LatestNote.write(player.upcoming[index])
+            let new = player.upcoming[index]
+            // Yours are in the queue; the others are YouTube's suggestions.
+            if let place = player.queue.firstIndex(where: { $0.id == new.id }) { player.jump(to: place) } else { player.play(new, open: false) }
+            changed = { [player] in player.video?.id != old }
+        case .back: player.seek(to: time - 15); return true
+        case .ahead: player.seek(to: time + 15); return true
+        case .sleep, .speed: return true
+        }
+        let start = Task { await starts(changed) }
+        // While it plays the app is awake anyway. The widget is drawn only after the answer, so answer at once.
+        if played {
+            Task { _ = await start.value; tell() } // Previous may only have gone back to the start.
+            return true
+        }
+        if await start.value { return true }
+        // It didn't start in the background. Paused, so that opening the app starts it.
+        player.pause()
+        return false
+    }
+
