@@ -14,3 +14,50 @@ struct UTubeApp: App {
     @State private var sleep: SleepTimer
     private let remote: WidgetRemote
 
+    init() {
+        Timings.start()
+        TestSupport.markOpened()
+        // "Playback" keeps sound on when the phone is locked or on silent.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+        GaplessBackground.install()
+        URLCache.shared = URLCache(memoryCapacity: 30_000_000, diskCapacity: 200_000_000)
+        let library = Library()
+        #if DEBUG
+        ShapeCheck.run()
+        #endif
+        _library = State(initialValue: library)
+        let player = Player(library: library)
+        let store = SongStore()
+        let songs = SongPlayer(store: store, equalizer: Equalizer())
+        let youtubeOffline = YouTubeOffline()
+        // YouTube and your own music never play at the same time.
+        player.takesOver = { songs.close() }
+        songs.takesOver = { player.standAside() }
+        songs.letsGo = { player.comeBack() }
+        let sleep = SleepTimer()
+        sleep.changed = { player.sleep(at: sleep.ends, atEnd: sleep.choice == .end); songs.stopsAtEnd = sleep.choice == .end }
+        sleep.stop = { if player.video != nil && !player.isPaused { player.pause() }; Task { await songs.fadeOut() } }
+        player.slept = { sleep.finished() }
+        songs.slept = { sleep.finished() }
+        player.playsNow = { LatestNote.write($0) }
+        songs.playsNow = { song in
+            let isSaved = youtubeOffline.songs.contains { $0.id == song.id }
+            LatestNote.write(song, picture: isSaved ? youtubeOffline.picture(of: song) : store.picture(of: song))
+        }
+        let remote = WidgetRemote(player: player, songs: songs, store: store, saved: youtubeOffline, library: library, sleep: sleep)
+        MusicButtons.press = { await remote.press($0) }
+        MusicButtons.open = { remote.goOn() }
+        InTheCar.shared.isPlaying = { remote.plays }
+        InTheCar.shared.answered = { if $0 != .cancel { remote.goOn(again: $0 == .again) } }
+        InTheCar.shared.start()
+        LatestNote.current = { remote.facts(for: $0) }
+        LatestNote.set(.init())
+        remote.watch()
+        self.remote = remote
+        _sleep = State(initialValue: sleep)
+        _player = State(initialValue: player)
+        _store = State(initialValue: store)
+        _songs = State(initialValue: songs)
+        _youtubeOffline = State(initialValue: youtubeOffline)
+    }
+
