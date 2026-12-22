@@ -128,3 +128,19 @@ import UIKit
         if songs.song != nil { songs.speed = new } else { player.setSpeed(new) }
     }
 
+    var plays: Bool {
+        songs.song != nil ? !songs.isPaused : player.video != nil && !player.isPaused && !player.isFinished && player.problem == nil
+    }
+
+    /// Whoever changes it, here, on the lock screen or on the headphones: the widget shows it.
+    func watch() {
+        withObservationTracking {
+            _ = (plays, next, player.length, player.hasStarted, songs.song, songs.speed, player.options.speed, sleep.choice)
+        } onChange: {
+            Task { @MainActor in self.tell(); self.watch() }
+        }
+    }
+    private var next: [String]? {
+        if songs.song != nil { return songs.order.dropFirst(songs.place + 1).prefix(5).map(\.title) }
+        return player.video == nil ? nil : player.upcoming.prefix(5).map(\.title)
+    }
