@@ -71,7 +71,7 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func run(_ code: String) {
         guard isReady else { waiting.append(code); return }
         webView.evaluateJavaScript(code) { _, problem in
-            if let problem { NSLog("QuietTube: player said \(problem)") }
+            if let problem { NSLog("UTube: player said \(problem)") }
         }
     }
 
