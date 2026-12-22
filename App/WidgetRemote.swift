@@ -25,3 +25,23 @@ import UIKit
         } else if let last = library.watched.first { player.play(last.plain, at: again ? 0 : nil) }
     }
 
+    private func playLastSong() -> Bool {
+        guard Latest.load()?.kind == .song else { return false }
+        if let last = store.lastPlayed { songs.play(last, in: store.songs); return true }
+        let id = UserDefaults.standard.string(forKey: "lastSong")
+        guard let last = saved.songs.first(where: { $0.id == id }) else { return false }
+        songs.play(last, in: saved.songs, from: saved)
+        return true
+    }
+
+    /// A button on the widget. Answers only when the music really changed: right after the answer, iOS may
+    /// put an app that makes no sound to sleep. False when only the open app can go on.
+    func press(_ button: MusicButtons.Press) async -> Bool {
+        let start = Date()
+        let worked = await act(on: button)
+        await LatestNote.finished()
+        tell()
+        Timings.note("widget \(Self.name(button)): \(worked ? "done" : "needs the app") after \(Timings.milliseconds(since: start)) ms")
+        LatestNote.drawAgain()
+        return worked
+    }
