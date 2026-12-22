@@ -1,0 +1,21 @@
+import AppIntents
+
+/// The buttons on the widget. iOS runs these inside the app itself, also while it is in the background,
+/// so the music changes without the app opening.
+@MainActor enum MusicButtons {
+    enum Press: Sendable, Equatable { case previous, playPause, next, back, ahead, sleep, speed, jump(String) }
+    /// Set by the app. False: this can only go on with the app on screen.
+    static var press: (Press) async -> Bool = { _ in true }
+    static var open: () -> Void = {}
+}
+
+extension AudioPlaybackIntent {
+    @MainActor func run(_ press: MusicButtons.Press) async throws -> some IntentResult {
+        if await !MusicButtons.press(press) {
+            try await continueInForeground(alwaysConfirm: false)
+            MusicButtons.open()
+        }
+        return .result()
+    }
+}
+
