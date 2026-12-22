@@ -61,3 +61,28 @@ struct UTubeApp: App {
         _youtubeOffline = State(initialValue: youtubeOffline)
     }
 
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(library)
+                .environment(player)
+                .environment(router)
+                .environment(account)
+                .environment(store)
+                .environment(songs)
+                .environment(youtubeOffline)
+                .environment(sleep)
+                // Music opened from the Files app or another app.
+                .onOpenURL { file in
+                    if file.scheme == Latest.link.scheme { return remote.goOn() }
+                    guard file.isFileURL else { return }
+                    router.tab = .offline
+                    Task { await store.add([file]) }
+                }
+                .onChange(of: account.switches) { player.accountChanged() }
+                .onReceive(NotificationCenter.default.publisher(for: .internetIsBack)) { _ in if account.listsProblem != nil { Task { await account.refresh() } } }
+                .task { TestSupport.start(player: player, library: library, router: router) }
+        }
+    }
+}
+
