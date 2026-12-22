@@ -15,7 +15,7 @@ enum GaplessBackground {
     private static func silence(_ name: String, in type: AnyClass, argumentCount: Int) {
         let selector = NSSelectorFromString(name)
         guard let method = class_getInstanceMethod(type, selector) else {
-            NSLog("QuietTube: WebKit no longer has \(name)")
+            NSLog("UTube: WebKit no longer has \(name)")
             return
         }
         let nothing: Any = argumentCount == 0
