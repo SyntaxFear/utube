@@ -13,7 +13,7 @@ enum ScreenTurning {
 
     static func turn(sideways: Bool) {
         scene?.requestGeometryUpdate(.iOS(interfaceOrientations: sideways ? .landscapeRight : .portrait)) { problem in
-            NSLog("QuietTube: could not turn: \(problem.localizedDescription)")
+            NSLog("UTube: could not turn: \(problem.localizedDescription)")
         }
     }
 
