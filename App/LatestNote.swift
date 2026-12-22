@@ -65,7 +65,7 @@ import WidgetKit
     /// Fills the shape and cuts off the rest: YouTube's pictures come with black bars above and below.
     nonisolated private static func small(_ data: Data, isWide: Bool) -> Data? {
         guard let image = UIImage(data: data), image.size.width > 0, image.size.height > 0 else { return nil }
-        let size = isWide ? CGSize(width: 480, height: 270) : CGSize(width: 360, height: 360)
+        let size = isWide ? CGSize(width: 640, height: 360) : CGSize(width: 420, height: 420)
         let scale = max(size.width / image.size.width, size.height / image.size.height)
         let (width, height) = (image.size.width * scale, image.size.height * scale)
         let format = UIGraphicsImageRendererFormat()
@@ -82,6 +82,9 @@ import WidgetKit
             var note = note
             if let data = await picture() { note.picture = await Task.detached { small(data, isWide: note.kind == .video) }.value }
             guard !Task.isCancelled else { return }
+            let now = current(note.title)
+            facts = now
+            now.put(in: &note)
             if !note.save() { Timings.note("the widget's note could not be saved") }
             WidgetCenter.shared.reloadAllTimelines()
         }
