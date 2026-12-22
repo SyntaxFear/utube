@@ -1,6 +1,6 @@
 import AVFoundation
 import XCTest
-@testable import QuietTube2
+@testable import UTube
 
 /// Your own music. Everything is measured in numbers; nothing can be heard.
 @MainActor final class OfflineTests: XCTestCase {
