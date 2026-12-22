@@ -10,6 +10,23 @@ struct Latest: Codable, Equatable {
     var subtitle = ""
     /// A small JPEG.
     var picture: Data?
+    /// Missing in notes from before the widget had buttons.
+    var isPlaying: Bool?
+    /// Titles of what comes next, for the biggest widget.
+    var next: [String]?
+    /// Where it was at `noted`, so the widget can move its bar by itself.
+    var position: Double?
+    var length: Double?
+    var speed: Double?
+    var noted: Date?
+    /// The sleep timer runs.
+    var sleeps: Bool?
+
+    func position(at date: Date) -> Double {
+        let start = position ?? 0
+        guard isPlaying == true, let noted else { return start }
+        return min(max(0, start + date.timeIntervalSince(noted) * (speed ?? 1)), length ?? .infinity)
+    }
 
     static let link = URL(string: "quiettube2://continue")!
     private static let place: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: "latest", kSecAttrAccount: "latest"]
