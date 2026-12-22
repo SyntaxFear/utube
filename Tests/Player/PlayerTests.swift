@@ -1,6 +1,6 @@
 import WebKit
 import XCTest
-@testable import QuietTube2
+@testable import UTube
 
 /// Stands in for YouTube's page: notes what the app asks for, and the tests say what the page answers.
 @MainActor private final class FakePage: PlayerPage {
