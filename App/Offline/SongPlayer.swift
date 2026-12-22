@@ -36,7 +36,8 @@ final class SongPlayer {
     @ObservationIgnored var stopsAtEnd = false
     @ObservationIgnored var slept: () -> Void = {}
     @ObservationIgnored var playsNow: (Song) -> Void = { _ in }
-    @ObservationIgnored private let store: SongStore
+    @ObservationIgnored private let music: SongStore
+    @ObservationIgnored private var store: SongSource
     @ObservationIgnored private var source: [Song] = []
     @ObservationIgnored private var file: AVAudioFile?
     /// Where in the file the sound that plays now began.
@@ -51,6 +52,7 @@ final class SongPlayer {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
     init(store: SongStore, equalizer: Equalizer) {
+        music = store
         self.store = store
         self.equalizer = equalizer
         repeats = UserDefaults.standard.string(forKey: "songRepeats").flatMap(Repeats.init) ?? .off
@@ -66,17 +68,18 @@ final class SongPlayer {
 
     // MARK: What you can do
 
-    func play(_ song: Song, in list: [Song], open: Bool = false) {
+    func play(_ song: Song, in list: [Song], open: Bool = false, from origin: SongSource? = nil) {
+        store = origin ?? music
         source = list
         order = shuffles ? [song] + list.filter { $0.id != song.id }.shuffled() : list
         place = order.firstIndex { $0.id == song.id } ?? 0
         if open { isOpen = true }
         start(tries: order.count)
     }
-    func shuffle(_ list: [Song]) {
+    func shuffle(_ list: [Song], from origin: SongSource? = nil) {
         guard let first = list.randomElement() else { return }
         shuffles = true
-        play(first, in: list)
+        play(first, in: list, from: origin)
     }
 
     func togglePlay() { isPaused ? resume() : pause() }
