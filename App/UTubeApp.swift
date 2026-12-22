@@ -86,3 +86,10 @@ struct UTubeApp: App {
     }
 }
 
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func applicationWillTerminate(_ application: UIApplication) { LatestNote.set(.init()) }
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        ScreenTurning.allowed
+    }
+}
