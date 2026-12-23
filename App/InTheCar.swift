@@ -70,3 +70,12 @@ import UserNotifications
     }
 }
 
+/// For the automation in Shortcuts.
+struct AskInTheCar: AppIntent {
+    static let title: LocalizedStringResource = "Ask to Continue in the Car"
+    static let description = IntentDescription("Asks if your last video or song should go on. For an automation that runs when CarPlay connects.")
+    @MainActor func perform() async throws -> some IntentResult {
+        InTheCar.shared.ask()
+        return .result()
+    }
+}
