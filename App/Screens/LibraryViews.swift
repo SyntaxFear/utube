@@ -118,6 +118,7 @@ struct YouView: View {
     @Environment(Account.self) private var account
     @State private var asksToClear = false
     @State private var opensAccount = false
+    @State private var opensCar = false
 
     var body: some View {
         List {
@@ -158,6 +159,7 @@ struct YouView: View {
         .refreshable { await account.refresh() }
         .floatingTop()
         .sheet(isPresented: $opensAccount) { AccountView() }
+        .sheet(isPresented: $opensCar) { CarView() }
     }
 
     /// Part of the list, so it scrolls away with it.
@@ -168,6 +170,7 @@ struct YouView: View {
             Menu {
                 Group {
                     Button(account.isSignedIn ? "YouTube account" : "Sign in to YouTube", systemImage: "person.crop.circle") { opensAccount = true }
+                    Button("In the car", systemImage: "car") { opensCar = true }
                     if !library.watched.isEmpty { Button("Clear history", systemImage: "trash", role: .destructive) { asksToClear = true } }
                 }
                 .tint(.primary)
