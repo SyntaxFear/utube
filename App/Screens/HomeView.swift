@@ -42,6 +42,7 @@ struct HomeView: View {
             }
         }
         .scrollIndicators(.hidden)
+        .sensoryFeedback(.selection, trigger: topic)
     }
 }
 
