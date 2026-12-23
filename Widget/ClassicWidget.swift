@@ -125,3 +125,26 @@ struct ClassicView: View {
             .font(.custom("Helvetica", size: 10)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
         }
     }
+    private static func clock(_ seconds: Double) -> String {
+        Duration.seconds(max(0, seconds)).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+    }
+
+    // MARK: The wheel
+
+    private func wheel(_ size: CGFloat) -> some View {
+        let ink = isBlack ? Color(white: 0.92) : Color(white: 0.38)
+        let reach = size * 0.355, touch = size * 0.32, icon = size * 0.085
+        return ZStack {
+            Circle().fill(LinearGradient(colors: isBlack ? [Color(white: 0.30), Color(white: 0.20)] : [Color(white: 0.87), Color(white: 0.79)], startPoint: .top, endPoint: .bottom))
+                .overlay { Circle().strokeBorder(.black.opacity(isBlack ? 0.5 : 0.16), lineWidth: 1) }
+            part(MenuButton(), "Open UTube", touch) { Text("MENU").font(.custom("Helvetica-Bold", size: max(8, size * 0.075))) }.offset(y: -reach)
+            part(PreviousButton(), "Previous", touch) { Image(systemName: "backward.end.alt.fill").font(.system(size: icon)) }.offset(x: -reach)
+            part(NextButton(), "Next", touch) { Image(systemName: "forward.end.alt.fill").font(.system(size: icon)) }.offset(x: reach)
+            part(PlayPauseButton(), isPlaying ? "Pause" : "Play", touch) { Image(systemName: "playpause.fill").font(.system(size: icon)) }.offset(y: reach)
+            // The middle one works too: it is the easiest to hit.
+            Button(intent: PlayPauseButton()) { Color.clear.frame(width: size * 0.36, height: size * 0.36).contentShape(.circle) }
+                .buttonStyle(MiddleStyle(isBlack: isBlack)).accessibilityLabel(isPlaying ? "Pause" : "Play")
+        }
+        .foregroundStyle(ink)
+        .frame(width: size, height: size)
+    }
