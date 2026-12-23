@@ -67,8 +67,11 @@ struct SongPlayerView: View {
                 }
                 .padding(.horizontal, 24).padding(.vertical, 10)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ControlStyle())
         }
+        .sensoryFeedback(.selection, trigger: player.shuffles)
+        .sensoryFeedback(.selection, trigger: player.repeats)
+        .sensoryFeedback(trigger: dragged == nil) { _, ended in .impact(flexibility: .soft, intensity: ended ? 0.8 : 0.5) }
         .background(Color(.systemBackground))
         .gesture(DragGesture(minimumDistance: 25).onEnded { if $0.translation.height > 60, $0.translation.height > abs($0.translation.width) { player.isOpen = false } })
         .sheet(isPresented: $opensEqualizer) { EqualizerView() }
@@ -134,7 +137,7 @@ struct SongMiniPlayer: View {
             .accessibilityLabel("Now playing: \(player.song?.title ?? "")").accessibilityHint("Opens the player")
             .accessibilityAddTraits(.isButton).accessibilityAction { player.isOpen = true }
             Button { player.togglePlay() } label: {
-                Image(systemName: player.isPaused ? "play.fill" : "pause.fill").font(.title3).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: player.isPaused ? "play.fill" : "pause.fill").font(.title3).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(.rect)
             }
             .accessibilityLabel(player.isPaused ? "Play" : "Pause")
             if placement != .inline {
@@ -144,7 +147,7 @@ struct SongMiniPlayer: View {
                     .accessibilityLabel("Stop and close")
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlStyle())
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.leading, 12).padding(.trailing, 4)
         .contentShape(.rect)
