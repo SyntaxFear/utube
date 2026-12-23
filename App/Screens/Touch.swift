@@ -14,3 +14,11 @@ struct ControlStyle: ButtonStyle {
     }
 }
 
+/// Pills, rows and pictures in lists. Seen, not felt: scrolling starts on them too.
+struct TouchStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1).scaleEffect(configuration.isPressed ? 0.965 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.12) : .spring(duration: 0.35, bounce: 0.35), value: configuration.isPressed)
+    }
+}
