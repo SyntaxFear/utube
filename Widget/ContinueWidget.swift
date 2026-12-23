@@ -36,7 +36,14 @@ struct Source: TimelineProvider {
     /// The app says when something new plays. In between only the bar moves, in steps: a bar that iOS moves
     /// by itself (`timerInterval`) kept the Home Screen from drawing what a button changed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
-        completion(Timeline(entries: [Moment(date: .now, latest: Latest.load())], policy: .never))
+        let (now, latest) = (Date(), Latest.load())
+        var dates = [now]
+        if let latest, latest.isPlaying == true, let length = latest.length, length > 1 {
+            let left = (length - latest.position(at: now)) / max(0.25, latest.speed ?? 1)
+            let step = max(5, left / 40)
+            dates += stride(from: step, through: max(step, left), by: step).map { now.addingTimeInterval($0) }
+        }
+        completion(Timeline(entries: dates.map { Moment(date: $0, latest: latest) }, policy: .never))
     }
 }
 
