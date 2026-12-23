@@ -1,5 +1,5 @@
 import XCTest
-@testable import QuietTube2
+@testable import UTube
 
 @MainActor final class ExtrasTests: XCTestCase {
     private func wait(_ seconds: Double = 5, until done: () -> Bool) async {
