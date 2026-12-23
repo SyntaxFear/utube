@@ -164,6 +164,23 @@ struct ContinueView: View {
         }
     }
 
+    @ViewBuilder private var bar: some View {
+        if let latest, let length = latest.length, length > 1 {
+            ProgressView(value: min(latest.position(at: date), length), total: length).progressViewStyle(.linear).tint(.red).accessibilityHidden(true)
+        }
+    }
+    private var extras: some View {
+        HStack(spacing: 10) {
+            Button(intent: SleepButton()) {
+                pill(latest?.sleeps == true ? "Sleep on" : "Sleep 30 min", latest?.sleeps == true ? "moon.fill" : "moon", isOn: latest?.sleeps == true)
+            }
+            .buttonStyle(SoftPressStyle())
+            Button(intent: SpeedButton()) {
+                pill("Speed \((latest?.speed ?? 1).formatted())×", "gauge.with.dots.needle.67percent", isOn: (latest?.speed ?? 1) != 1)
+            }
+            .buttonStyle(SoftPressStyle())
+        }
+    }
     }
     @ViewBuilder private var picture: some View {
         if let data = latest?.picture, let image = UIImage(data: data) {
