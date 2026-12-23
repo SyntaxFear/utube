@@ -144,9 +144,26 @@ struct ContinueView: View {
         }
     }
 
-    private var button: some View {
-        Image(systemName: "play.fill").font(.body).foregroundStyle(.white).frame(width: 36, height: 36).background(.red, in: .circle)
-            .accessibilityLabel("Continue")
+    private var names: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.title3.weight(.semibold)).lineLimit(2)
+            if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+        }
+    }
+    private var allButtons: some View {
+        HStack(spacing: 0) {
+            button(BackButton(), "gobackward.15", "Back 15 seconds", size: 48)
+            Spacer(minLength: 0)
+            button(PreviousButton(), "backward.fill", "Previous", size: 48)
+            Spacer(minLength: 0)
+            playPause(size: 60)
+            Spacer(minLength: 0)
+            button(NextButton(), "forward.fill", "Next", size: 48)
+            Spacer(minLength: 0)
+            button(AheadButton(), "goforward.15", "Ahead 15 seconds", size: 48)
+        }
+    }
+
     }
     @ViewBuilder private var picture: some View {
         if let data = latest?.picture, let image = UIImage(data: data) {
