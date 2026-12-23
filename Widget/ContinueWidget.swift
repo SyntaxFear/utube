@@ -11,6 +11,11 @@ import WidgetKit
 
 /// What plays now, with its buttons. A tap beside them opens the app and goes on.
 struct ContinueWidget: Widget {
+    private static var sizes: [WidgetFamily] {
+        var sizes: [WidgetFamily] = [.systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular]
+        if #available(iOS 27.0, *) { sizes.append(.systemExtraLargePortrait) }
+        return sizes
+    }
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "continue", provider: Source()) { ContinueView(latest: $0.latest).widgetURL(Latest.link) }
             .configurationDisplayName("Continue listening")
