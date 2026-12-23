@@ -56,3 +56,17 @@ import UserNotifications
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "car", content: question, trigger: nil))
     }
 
+    // With completion handlers on purpose: the async forms answer iOS from another thread, and iOS then stops the app.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .list]) }
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                            withCompletionHandler done: @escaping () -> Void) {
+        let choice = response.actionIdentifier
+        MainActor.assumeIsolated {
+            // A tap on the question itself means Continue.
+            if choice != UNNotificationDismissActionIdentifier { answered(Answer(rawValue: choice) ?? .goOn) }
+        }
+        done()
+    }
+}
+
