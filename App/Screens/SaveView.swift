@@ -54,7 +54,7 @@ private struct SaveView: View {
                             }
                             .contentShape(.rect)
                         }
-                        .accessibilityAddTraits(isIn ? .isSelected : [])
+                        .accessibilityAddTraits(isIn ? .isSelected : []).sensoryFeedback(.selection, trigger: isIn)
                     }
                     Button { name = ""; asksForName = true } label: {
                         HStack(spacing: 12) {
