@@ -237,7 +237,7 @@ struct PlayerControls: View {
                 line(box.size.width, .white.opacity(0.3))
                 line(box.size.width * min(1, player.buffered / total), .white.opacity(0.4))
                 line(box.size.width * place, .red)
-                Circle().fill(.red).frame(width: handle, height: handle).offset(x: box.size.width * place - handle / 2)
+                Circle().fill(.red).frame(width: handle, height: handle).offset(x: box.size.width * place - handle / 2).animation(.spring(duration: 0.25, bounce: 0.4), value: handle)
             }
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
@@ -313,6 +313,7 @@ struct VideoDetails: View {
     @Environment(Player.self) private var player
     @Environment(Router.self) private var router
     @Environment(Account.self) private var account
+    @Environment(YouTubeOffline.self) private var youtubeOffline
     let video: Video
     /// Full screen: nothing of this may cover the video.
     var isFolded = false
@@ -363,7 +364,7 @@ struct VideoDetails: View {
                     }
                 }
                 ScrollView(.horizontal) { HStack(spacing: 10) { pills }.padding(.horizontal) }
-                    .scrollIndicators(.hidden).padding(.horizontal, -16).buttonStyle(.plain)
+                    .scrollIndicators(.hidden).padding(.horizontal, -16).buttonStyle(TouchStyle())
             }
             .padding(.horizontal).padding(.top, 14)
             if !player.queue.isEmpty {
@@ -418,6 +419,7 @@ struct VideoDetails: View {
 
     @ViewBuilder private var pills: some View {
         // There from the start, so nothing moves under your finger when the rest arrives.
+        OfflinePill(video: video)
         if account.isSignedIn { AccountPills(video: video, known: player.info?.rating) }
         if player.info == nil || player.info?.comments != nil {
             Button { showsComments = true } label: { PillLabel(title: "Comments", icon: "text.bubble") }.disabled(player.info == nil)
