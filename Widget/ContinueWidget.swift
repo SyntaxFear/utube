@@ -88,8 +88,39 @@ struct ContinueView: View {
                         button(AheadButton(), "goforward.15", "Ahead 15 seconds", size: 36)
                     }
                 }
-                Spacer(minLength: 0)
-                button
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(18)
+            .containerBackground(Color(.systemBackground), for: .widget)
+        case .systemLarge:
+            VStack(alignment: .leading, spacing: 12) {
+                picture.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: 18))
+                names
+                bar
+                allButtons
+                extras
+            }
+            .padding(18)
+            .containerBackground(Color(.systemBackground), for: .widget)
+        case .systemExtraLargePortrait:
+            VStack(alignment: .leading, spacing: 14) {
+                picture.frame(maxWidth: .infinity, maxHeight: .infinity).clipShape(.rect(cornerRadius: 18))
+                names
+                bar
+                allButtons
+                extras
+                if let next = latest?.next, !next.isEmpty {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("Up next").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        ForEach(Array(next.prefix(4).enumerated()), id: \.offset) { _, name in
+                            Button(intent: JumpButton(name: name)) {
+                                Text(name).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
+                            }
+                            .buttonStyle(SoftPressStyle())
+                        }
+                    }
+                }
             }
             .padding(18)
             .containerBackground(Color(.systemBackground), for: .widget)
