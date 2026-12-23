@@ -42,5 +42,36 @@ import XCTest
         let note = Latest(kind: .song, title: "Test", subtitle: "Someone", picture: Data([1, 2, 3]))
         XCTAssertTrue(note.save())
         XCTAssertEqual(Latest.load(), note)
+        LatestNote.set(.init(isPlaying: true))
+        XCTAssertEqual(Latest.load()?.isPlaying, true)
+        LatestNote.set(.init(isPlaying: false))
+        XCTAssertEqual(Latest.load()?.isPlaying, false)
+    }
+
+    func testAsksInTheCarOnlyWhenItShould() {
+        let (old, wasOn, car) = (Latest.load(), InTheCar.isOn, InTheCar())
+        defer { old?.save(); InTheCar.isOn = wasOn }
+        Latest(kind: .song, title: "Test").save()
+        var (asked, plays) = (0, true)
+        car.show = { _ in asked += 1 }
+        car.isPlaying = { plays }
+        InTheCar.isOn = true
+        car.ask()
+        XCTAssertEqual(asked, 0, "music that plays just goes on")
+        plays = false
+        InTheCar.isOn = false
+        car.ask()
+        XCTAssertEqual(asked, 0, "switched off")
+        InTheCar.isOn = true
+        car.ask()
+        car.ask()
+        XCTAssertEqual(asked, 1, "the app and the automation together ask once")
+        car.ask(now: .now.addingTimeInterval(120))
+        XCTAssertEqual(asked, 2)
+    }
+
+    func testAnOlderNoteCanStillBeRead() throws {
+        let note = try JSONDecoder().decode(Latest.self, from: Data(#"{"kind":"video","title":"Old","subtitle":""}"#.utf8))
+        XCTAssertNil(note.isPlaying)
     }
 }
