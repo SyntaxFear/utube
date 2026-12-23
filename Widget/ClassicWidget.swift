@@ -106,3 +106,22 @@ struct ClassicView: View {
         .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.black.opacity(0.75), lineWidth: 2) }
     }
 
+    @ViewBuilder private var cover: some View {
+        if let data = latest?.picture, let image = UIImage(data: data) {
+            Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().overlay { Rectangle().strokeBorder(.black.opacity(0.25), lineWidth: 0.5) }
+        } else {
+            ZStack { Color(white: 0.85); Image(systemName: "music.note").font(.title2).foregroundStyle(Color(white: 0.5)) }
+        }
+    }
+
+    @ViewBuilder private var progress: some View {
+        if let latest, let length = latest.length, length > 1 {
+            let position = min(latest.position(at: date), length)
+            HStack(spacing: 6) {
+                Text(Self.clock(position)).frame(width: 40, alignment: .leading)
+                ProgressView(value: position, total: length).progressViewStyle(.linear).tint(Color(red: 0.25, green: 0.52, blue: 0.86))
+                Text("-" + Self.clock(length - position)).frame(width: 40, alignment: .trailing)
+            }
+            .font(.custom("Helvetica", size: 10)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+        }
+    }
