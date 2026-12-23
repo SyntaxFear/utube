@@ -38,3 +38,21 @@ import UserNotifications
         }
     }
 
+    /// Not while something plays, because that simply goes on in the car, and only once per drive off.
+    func ask(now: Date = .now) {
+        guard Self.isOn, !isPlaying(), now.timeIntervalSince(lastAsked) > 60, let last = Latest.load() else { return }
+        lastAsked = now
+        show(last)
+    }
+
+    static func allow() async -> Bool { (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false }
+
+    private static func notify(_ last: Latest) {
+        let question = UNMutableNotificationContent()
+        question.title = "Continue in the car?"
+        question.body = [last.title, last.subtitle].filter { !$0.isEmpty }.joined(separator: " · ")
+        question.categoryIdentifier = "car"
+        question.interruptionLevel = .active
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "car", content: question, trigger: nil))
+    }
+
