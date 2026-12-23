@@ -50,6 +50,7 @@ struct Source: TimelineProvider {
 struct ContinueView: View {
     @Environment(\.widgetFamily) private var family
     let latest: Latest?
+    let date: Date
     private var title: String { latest?.title ?? "Nothing played yet" }
 
     var body: some View {
@@ -68,11 +69,10 @@ struct ContinueView: View {
             }
             .containerBackground(.clear, for: .widget)
         case .systemMedium:
-            HStack(spacing: 14) {
-                picture.frame(width: 118, height: 118).clipShape(.rect(cornerRadius: 14))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Continue").font(.caption.weight(.semibold)).foregroundStyle(.red)
-                    Text(title).font(.headline).lineLimit(3)
+            HStack(spacing: 16) {
+                picture.frame(width: 122, height: 122).clipShape(.rect(cornerRadius: 16))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.headline).lineLimit(2)
                     if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                 }
                 Spacer(minLength: 0)
