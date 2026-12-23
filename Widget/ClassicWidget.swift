@@ -148,3 +148,21 @@ struct ClassicView: View {
         .foregroundStyle(ink)
         .frame(width: size, height: size)
     }
+    private func part(_ intent: some AppIntent, _ name: String, _ size: CGFloat, @ViewBuilder label: () -> some View) -> some View {
+        Button(intent: intent) { label().frame(width: size, height: size).contentShape(.rect) }.buttonStyle(PressStyle(shade: isBlack ? .white : .black)).accessibilityLabel(name)
+    }
+}
+
+/// The middle of the wheel sinks in.
+private struct MiddleStyle: ButtonStyle {
+    let isBlack: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        let (dark, light) = isBlack ? (Color(white: 0.10), Color(white: 0.20)) : (Color(white: 0.84), Color.white)
+        configuration.label
+            .background {
+                Circle().fill(LinearGradient(colors: configuration.isPressed ? [dark, dark] : [dark, light], startPoint: .top, endPoint: .bottom))
+                    .overlay { Circle().strokeBorder(.black.opacity(isBlack ? 0.6 : 0.12), lineWidth: 1) }
+            }
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+    }
+}
