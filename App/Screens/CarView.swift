@@ -48,3 +48,7 @@ struct CarView: View {
         }
     }
 
+    private func step(_ number: Int, _ text: String) -> some View {
+        Label { Text(text) } icon: { Image(systemName: "\(number).circle.fill").foregroundStyle(.red) }
+    }
+}
