@@ -228,6 +228,13 @@ struct VideoMenu: View {
     @ViewBuilder private var items: some View {
         Button("Play next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(video) }
         Button("Play last", systemImage: "text.line.last.and.arrowtriangle.forward") { player.playLast(video) }
+        if youtubeOffline.isSaved(video.id) {
+            Button("Remove offline", systemImage: "trash") { asksToRemove = true }
+        } else if youtubeOffline.isSaving(video.id) {
+            Button("Cancel download", systemImage: "xmark.circle") { youtubeOffline.cancel(video.id) }
+        } else if !video.isLive {
+            Button("Download for offline", systemImage: "arrow.down.circle") { youtubeOffline.save(video) }
+        }
         if account.isSignedIn {
             Button("Save to playlist", systemImage: "text.badge.plus") { account.saving = video }
         }
