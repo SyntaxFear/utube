@@ -107,6 +107,10 @@ struct PlayerControls: View {
             if !Task.isCancelled && dragged == nil && !player.isPaused && !UIAccessibility.isVoiceOverRunning { isShown = false }
         }
         .onChange(of: isHeld) { player.hurry(isHeld) }
+        .sensoryFeedback(trigger: isHeld) { _, held in held ? .impact(weight: .medium, intensity: 0.8) : .impact(flexibility: .soft, intensity: 0.5) }
+        .sensoryFeedback(trigger: jump) { _, new in new == nil ? nil : .impact(flexibility: .soft, intensity: 0.8) }
+        .sensoryFeedback(trigger: dragged == nil) { _, ended in .impact(flexibility: .soft, intensity: ended ? 0.8 : 0.5) }
+        .sensoryFeedback(trigger: atEdge) { _, edge in edge ? .impact(flexibility: .rigid, intensity: 0.6) : nil }
         .onChange(of: showsButtons, initial: true) { player.raiseCaptions(showsButtons) }
         .onChange(of: player.hasStarted) { player.raiseCaptions(showsButtons) }
         .onDisappear { player.raiseCaptions(false) }
@@ -168,6 +172,7 @@ struct PlayerControls: View {
             Spacer()
             PlayerMenu { icon("gearshape") }
         }
+        .buttonStyle(ControlStyle(isFelt: false))
         .padding(.horizontal, 6)
     }
 
@@ -188,6 +193,7 @@ struct PlayerControls: View {
             Button { player.next(); keepAwhile() } label: { icon("forward.end.fill", .title2) }
                 .disabled(!player.hasNext).opacity(player.hasNext ? 1 : 0.4).accessibilityLabel("Next")
         }
+        .buttonStyle(ControlStyle())
     }
 
     private var bottom: some View {
@@ -216,6 +222,8 @@ struct PlayerControls: View {
         }
     }
 
+    /// The finger reached the beginning or the end of the bar.
+    private var atEdge: Bool { dragged.map { $0 <= 0 || $0 >= player.length } ?? false }
     private var handle: CGFloat { dragged == nil ? 13 : 20 }
     private func line(_ width: CGFloat, _ color: Color) -> some View {
         Capsule().fill(color).frame(width: max(0, width), height: 4)
