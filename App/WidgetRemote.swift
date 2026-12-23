@@ -144,3 +144,21 @@ import UIKit
         if songs.song != nil { return songs.order.dropFirst(songs.place + 1).prefix(5).map(\.title) }
         return player.video == nil ? nil : player.upcoming.prefix(5).map(\.title)
     }
+    private func tell() { LatestNote.set(facts) }
+    /// Something that was only just asked for has no place in time yet.
+    func facts(for title: String) -> LatestNote.Facts {
+        var facts = facts
+        if (songs.song?.title ?? player.video?.title) != title { (facts.position, facts.length) = (0, 0) }
+        return facts
+    }
+    private var facts: LatestNote.Facts {
+        var facts = LatestNote.Facts(isPlaying: plays, sleeps: sleep.choice != nil)
+        facts.next = next
+        if let song = songs.song {
+            (facts.position, facts.length, facts.speed) = (songs.place(after: 0), song.length, songs.speed)
+        } else if player.video != nil, !player.isLive {
+            (facts.position, facts.length, facts.speed) = (player.time, player.length, player.options.speed)
+        }
+        return facts
+    }
+}
