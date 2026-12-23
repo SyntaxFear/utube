@@ -181,6 +181,23 @@ struct ContinueView: View {
             .buttonStyle(SoftPressStyle())
         }
     }
+    private func pill(_ text: String, _ icon: String, isOn: Bool) -> some View {
+        Label(text, systemImage: icon).font(.footnote.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, minHeight: 34)
+            .foregroundStyle(isOn ? Color.white : .primary)
+            .background(isOn ? AnyShapeStyle(.red) : AnyShapeStyle(Color(.secondarySystemFill)), in: .capsule)
+    }
+
+    private var isPlaying: Bool { latest?.isPlaying == true }
+    private func playPause(size: CGFloat) -> some View {
+        Button(intent: PlayPauseButton()) { disc(isPlaying ? "pause.fill" : "play.fill", size) }
+            .buttonStyle(PressStyle()).accessibilityLabel(isPlaying ? "Pause" : "Play")
+    }
+    private func disc(_ icon: String, _ size: CGFloat) -> some View {
+        Image(systemName: icon).font(.system(size: size * 0.42)).foregroundStyle(.white).frame(width: size, height: size).background(.red, in: .circle)
+    }
+    private func button(_ intent: some AppIntent, _ icon: String, _ name: String, size: CGFloat) -> some View {
+        Button(intent: intent) { Image(systemName: icon).font(.system(size: size * 0.46)).frame(width: size, height: size).contentShape(.rect) }
+            .buttonStyle(PressStyle()).accessibilityLabel(name)
     }
     @ViewBuilder private var picture: some View {
         if let data = latest?.picture, let image = UIImage(data: data) {
