@@ -125,10 +125,16 @@ struct ContinueView: View {
             .padding(18)
             .containerBackground(Color(.systemBackground), for: .widget)
         default:
-            VStack(alignment: .leading) {
-                HStack { Spacer(); button }
-                Spacer()
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).shadow(radius: 3)
+            VStack(alignment: .leading, spacing: 6) {
+                Spacer(minLength: 0)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(2).shadow(radius: 3)
+                HStack(spacing: 0) {
+                    button(PreviousButton(), "backward.fill", "Previous", size: 40)
+                    Spacer(minLength: 0)
+                    playPause(size: 44)
+                    Spacer(minLength: 0)
+                    button(NextButton(), "forward.fill", "Next", size: 40)
+                }
             }
             .padding(14)
             .containerBackground(for: .widget) {
