@@ -58,3 +58,51 @@ struct ClassicView: View {
         }
     }
 
+    // MARK: The screen
+
+    private func screen(isTiny: Bool = false, isTall: Bool = false) -> some View {
+        VStack(spacing: 0) {
+            if isTiny {
+                HStack(spacing: 5) {
+                    Image(systemName: isPlaying ? "play.fill" : "pause.fill").font(.system(size: 8))
+                    Text(latest?.title ?? "Nothing played yet").font(.custom("Helvetica-Bold", size: 11)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 7).frame(maxHeight: .infinity)
+            } else {
+                HStack {
+                    Image(systemName: isPlaying ? "play.fill" : "pause.fill").font(.system(size: 9)).foregroundStyle(.blue)
+                    Spacer()
+                    Text("Now Playing").font(.custom("Helvetica-Bold", size: 12))
+                    Spacer()
+                    Image(systemName: "battery.75percent").font(.system(size: 12)).foregroundStyle(.green)
+                }
+                .padding(.horizontal, 8).frame(height: 21)
+                .background(LinearGradient(colors: [.white, Color(white: 0.76)], startPoint: .top, endPoint: .bottom))
+                Color(white: 0.6).frame(height: 1)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .center, spacing: 10) {
+                        // A square cover, as it was.
+                        cover.aspectRatio(1, contentMode: .fit).frame(maxHeight: .infinity)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(latest?.title ?? "Nothing played yet").font(.custom("Helvetica-Bold", size: isTall ? 17 : 13)).lineLimit(isTall ? 4 : 3)
+                            if let text = latest?.subtitle, !text.isEmpty {
+                                Text(text).font(.custom("Helvetica", size: isTall ? 14 : 11)).foregroundStyle(Color(white: 0.35)).lineLimit(isTall ? 2 : 1)
+                            }
+                            if isTall, let next = latest?.next?.first {
+                                Text("Next: \(next)").font(.custom("Helvetica", size: 12)).foregroundStyle(Color(white: 0.5)).lineLimit(2).padding(.top, 4)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    progress
+                }
+                .padding(8)
+            }
+        }
+        .foregroundStyle(.black)
+        .background(LinearGradient(colors: [.white, Color(red: 0.90, green: 0.93, blue: 0.96)], startPoint: .top, endPoint: .bottom))
+        .clipShape(.rect(cornerRadius: 6))
+        .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.black.opacity(0.75), lineWidth: 2) }
+    }
+
