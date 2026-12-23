@@ -17,10 +17,10 @@ struct ContinueWidget: Widget {
         return sizes
     }
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "continue", provider: Source()) { ContinueView(latest: $0.latest).widgetURL(Latest.link) }
-            .configurationDisplayName("Continue listening")
-            .description("Goes on with your last video or song.")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryCircular])
+        StaticConfiguration(kind: "continue", provider: Source()) { ContinueView(latest: $0.latest, date: $0.date).widgetURL(Latest.link) }
+            .configurationDisplayName("Music controls")
+            .description("Previous, play or pause, and next, for YouTube and Offline.")
+            .supportedFamilies(Self.sizes)
             .contentMarginsDisabled()
     }
 }
@@ -33,7 +33,8 @@ struct Source: TimelineProvider {
     func getSnapshot(in context: Context, completion: @escaping (Moment) -> Void) {
         completion(Moment(date: .now, latest: Latest.load() ?? (context.isPreview ? Self.example : nil)))
     }
-    /// The app says when something new plays, so there is nothing to look for in between.
+    /// The app says when something new plays. In between only the bar moves, in steps: a bar that iOS moves
+    /// by itself (`timerInterval`) kept the Home Screen from drawing what a button changed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
         completion(Timeline(entries: [Moment(date: .now, latest: Latest.load())], policy: .never))
     }
