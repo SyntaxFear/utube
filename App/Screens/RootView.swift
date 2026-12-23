@@ -40,6 +40,8 @@ struct RootView: View {
             // Only one of them ever plays.
             Group { if songs.song != nil { SongMiniPlayer() } else { MiniPlayer() } }.matchedTransitionSource(id: "player", in: space)
         }
+        // Opening and closing the big player, by a tap or a swipe.
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: player.isOpen || songs.isOpen)
         .savesVideos(isInFront: !player.isOpen)
         .fullScreenCover(isPresented: $player.isOpen) {
             PlayerView().navigationTransition(.zoom(sourceID: "player", in: space))
