@@ -24,7 +24,7 @@ struct MiniPlayer: View {
             .accessibilityLabel("Now playing: \(player.video?.title ?? "")").accessibilityHint("Opens the player")
             .accessibilityAddTraits(.isButton).accessibilityAction { player.isOpen = true }
             Button { player.togglePlay() } label: {
-                Image(systemName: player.problem != nil ? "arrow.clockwise" : player.isPaused ? "play.fill" : "pause.fill").font(.title3).frame(width: 44, height: 44).contentShape(.rect)
+                Image(systemName: player.problem != nil ? "arrow.clockwise" : player.isPaused ? "play.fill" : "pause.fill").font(.title3).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(.rect)
             }
             .accessibilityLabel(player.problem != nil ? "Try again" : player.isPaused ? "Play" : "Pause")
             if placement != .inline {
@@ -32,7 +32,7 @@ struct MiniPlayer: View {
                     .accessibilityLabel("Stop and close")
             }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ControlStyle())
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // The system gives this bar a fixed height.
         .padding(.leading, 12).padding(.trailing, 4)
         .overlay(alignment: .bottomLeading) { ProgressLine().padding(.horizontal, 20) }
