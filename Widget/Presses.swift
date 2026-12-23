@@ -13,3 +13,10 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// Wide things: pills and rows.
+struct SoftPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1).opacity(configuration.isPressed ? 0.55 : 1)
+    }
+}
