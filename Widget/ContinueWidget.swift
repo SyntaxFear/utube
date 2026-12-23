@@ -74,6 +74,19 @@ struct ContinueView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline).lineLimit(2)
                     if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    Spacer(minLength: 4)
+                    bar
+                    HStack(spacing: 0) {
+                        button(BackButton(), "gobackward.15", "Back 15 seconds", size: 36)
+                        Spacer(minLength: 0)
+                        button(PreviousButton(), "backward.fill", "Previous", size: 36)
+                        Spacer(minLength: 0)
+                        playPause(size: 44)
+                        Spacer(minLength: 0)
+                        button(NextButton(), "forward.fill", "Next", size: 36)
+                        Spacer(minLength: 0)
+                        button(AheadButton(), "goforward.15", "Ahead 15 seconds", size: 36)
+                    }
                 }
                 Spacer(minLength: 0)
                 button
