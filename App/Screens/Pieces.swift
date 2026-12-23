@@ -109,7 +109,7 @@ struct VideoCard: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(CardStyle())
+        .buttonStyle(TouchStyle())
         // The channel's own button lies over its picture, a bit bigger than it looks.
         .overlay(alignment: .top) {
             if let channel = video.channelLink {
@@ -123,15 +123,6 @@ struct VideoCard: View {
         .padding(.horizontal)
         .spoken(video) { player.play(video) } openChannel: { router.open(.channel($0)) }
         .contextMenu { VideoMenu(video: video) }
-    }
-}
-
-/// A light answer to the touch, like in Apple's own apps.
-private struct CardStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.75 : 1).scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
@@ -150,7 +141,7 @@ struct PillLabel: View {
     let title: String
     let icon: String
     var body: some View {
-        HStack(spacing: 8) { Image(systemName: icon).imageScale(.medium); if !title.isEmpty { Text(title) } }
+        HStack(spacing: 8) { Image(systemName: icon).imageScale(.medium).contentTransition(.symbolEffect(.replace)); if !title.isEmpty { Text(title) } }
             .font(.subheadline.weight(.medium)).foregroundStyle(Color.primary)
             .padding(.horizontal, 14).frame(minHeight: 36)
             .background(Color(.secondarySystemFill), in: .capsule)
@@ -192,7 +183,7 @@ struct VideoRow: View {
             .multilineTextAlignment(.leading)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TouchStyle())
         .accessibilityLabel(isPlaying ? "Now playing: \(video.spoken)" : video.spoken)
         .contextMenu {
             VideoMenu(video: video)
@@ -222,11 +213,16 @@ struct VideoMenu: View {
     @Environment(Library.self) private var library
     @Environment(Router.self) private var router
     @Environment(Account.self) private var account
+    @Environment(YouTubeOffline.self) private var youtubeOffline
     let video: Video
+    @State private var asksToRemove = false
 
     var body: some View {
         // iOS colours menu pictures like the app's red, which would look like "delete".
         Group { items }.tint(.primary)
+            .confirmationDialog("Remove this video from offline?", isPresented: $asksToRemove, titleVisibility: .visible) {
+                Button("Remove offline", role: .destructive) { youtubeOffline.remove(video.id) }
+            } message: { Text("The saved sound is deleted from this iPhone. You can save it again any time.") }
     }
 
     @ViewBuilder private var items: some View {
