@@ -16,3 +16,25 @@ import UserNotifications
     /// The question itself, exchanged in tests.
     var show: (Latest) -> Void = InTheCar.notify
 
+    static var isOn: Bool {
+        get { UserDefaults.standard.bool(forKey: "asksInTheCar") }
+        set { UserDefaults.standard.set(newValue, forKey: "asksInTheCar") }
+    }
+
+    func start() {
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        // They open the app: only then may the sound start, whatever played last.
+        center.setNotificationCategories([UNNotificationCategory(identifier: "car", actions: [
+            UNNotificationAction(identifier: Answer.goOn.rawValue, title: "Continue", options: .foreground, icon: .init(systemImageName: "play.fill")),
+            UNNotificationAction(identifier: Answer.again.rawValue, title: "Start again", options: .foreground, icon: .init(systemImageName: "backward.end.fill")),
+            UNNotificationAction(identifier: Answer.cancel.rawValue, title: "Not now", icon: .init(systemImageName: "xmark")),
+        ], intentIdentifiers: [])])
+        watcher = NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { news in
+            let reason = (news.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
+            let isCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
+            guard reason == .newDeviceAvailable, isCar else { return }
+            MainActor.assumeIsolated { InTheCar.shared.ask() }
+        }
+    }
+
