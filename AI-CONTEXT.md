@@ -12,3 +12,24 @@ WHAT THE APP DOES NOW
 - Optional YouTube sign-in: like, subscribe, save to playlists
 - Offline: plays my own music files, with a 10-band equalizer
 
+WHERE THINGS ARE
+- App/UTubeApp.swift: start of the app, connects the parts
+- App/Data: YouTube lists, account, history and followed channels
+- App/Player: the YouTube player and its state
+- App/Web: scripts for the player page
+- App/Offline: my music files, their player, the equalizer
+- App/Screens: all screens
+- Tests: automatic tests
+
+RULES
+- Explain your plan in simple words and wait for my OK before changing files.
+- Change as little as possible. Keep the code simple and in the style that is there.
+- Only one player may play at a time: YouTube or my own music.
+- Do not break playing with the phone locked, or Next on the lock screen.
+- Keep the look: native iOS, small controls, transparent top, no blurred bars.
+- Tests must never play sound out loud.
+- Never log or send my sign-in cookies anywhere.
+- After each change run: node --test Tests/*.mjs, and the UTube tests in Xcode. Tell me honestly what failed.
+
+WHAT I WANT
+[write your wish here]
