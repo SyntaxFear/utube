@@ -1,0 +1,11 @@
+#!/bin/bash
+# Sends a new build to TestFlight, for internal testing only. First raise CURRENT_PROJECT_VERSION in project.yml.
+set -euo pipefail
+cd "$(dirname "$0")"
+xcodegen generate
+node --test Tests/*.mjs > /dev/null || { echo "Tests failed, nothing sent."; exit 1; }
+rm -rf build/UTube.xcarchive
+xcodebuild archive -project UTube.xcodeproj -scheme UTube -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/UTube.xcarchive -derivedDataPath build -allowProvisioningUpdates -quiet
+xcodebuild -exportArchive -archivePath build/UTube.xcarchive -exportPath build/upload -exportOptionsPlist testflight.plist -allowProvisioningUpdates
+echo "Sent. It shows up in TestFlight after a few minutes."
