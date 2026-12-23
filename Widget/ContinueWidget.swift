@@ -136,9 +136,10 @@ struct ContinueView: View {
                     button(NextButton(), "forward.fill", "Next", size: 40)
                 }
             }
-            .padding(14)
+            .foregroundStyle(.white)
+            .padding(12)
             .containerBackground(for: .widget) {
-                ZStack { picture; LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom) }
+                ZStack { picture; LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom) }
             }
         }
     }
