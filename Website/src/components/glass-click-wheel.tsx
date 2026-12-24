@@ -68,10 +68,11 @@ export function useTurning(count: number, start = 0): [number, Turning] {
 }
 
 const Skip = ({ back = false }) => (
-  <svg viewBox="0 0 24 16" aria-hidden className={`h-4 ${back ? '-scale-x-100' : ''}`} fill="currentColor"><path d="M1 1.8v12.4c0 .8.8 1.2 1.4.8L11 9v5.2c0 .8.8 1.2 1.4.8L20 9.400V15h3V1h-3v5.600L12.400 1c-.6-.4-1.400 0-1.400.8V7L2.400 1C1.800.6 1 1 1 1.800Z" /></svg>
+  // (Turned round inside the drawing: the wave's picture of the page does not know mirrored elements.)
+  <svg viewBox="0 0 24 16" aria-hidden className="h-[calc(var(--wheel)*.055)]" fill="currentColor"><path transform={back ? 'matrix(-1 0 0 1 24 0)' : undefined} d="M1 1.8v12.4c0 .8.8 1.2 1.4.8L11 9v5.2c0 .8.8 1.2 1.4.8L20 9.4V15h3V1h-3v5.6L12.4 1c-.6-.4-1.4 0-1.4.8V7L2.4 1C1.8.6 1 1 1 1.8Z" /></svg>
 )
 const PlayPause = () => (
-  <svg viewBox="0 0 30 16" aria-hidden className="h-4" fill="currentColor"><path d="M1 1.800v12.400c0 .8.8 1.200 1.500.8l10.700-6.200c.7-.4.7-1.300 0-1.700L2.500 1C1.800.6 1 1 1 1.800ZM18 1h3.500v14H18zM25 1h3.500v14H25z" /></svg>
+  <svg viewBox="0 0 30 16" aria-hidden className="h-[calc(var(--wheel)*.055)]" fill="currentColor"><path d="M1 1.800v12.400c0 .8.8 1.200 1.500.8l10.700-6.200c.7-.4.7-1.300 0-1.700L2.500 1C1.800.6 1 1 1 1.800ZM18 1h3.500v14H18zM25 1h3.500v14H25z" /></svg>
 )
 
 export type GlassClickWheelProps = {
@@ -88,7 +89,7 @@ export type GlassClickWheelProps = {
 }
 
 export function GlassClickWheel({ turning, playing, onPlayPause, onCentre, centre, onMenu, menu, onSkip, className = '' }: GlassClickWheelProps) {
-  const drag = useRef<{ last: number; time: number; speed: number; sum: number; moved: boolean } | null>(null)
+  const drag = useRef<{ finger: number; last: number; time: number; speed: number; sum: number; moved: boolean } | null>(null)
   /** A turn that ends over a button is not a press of it. */
   const turned = useRef(false)
   const angle = (event: PointerEvent<HTMLDivElement>) => {
@@ -97,7 +98,7 @@ export function GlassClickWheel({ turning, playing, onPlayPause, onCentre, centr
   }
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const now = drag.current
-    if (!now) return
+    if (!now || event.pointerId !== now.finger) return
     const at = angle(event)
     // (The short way round: from 179 to -179 is two degrees.)
     const by = ((at - now.last + 540) % 360) - 180
@@ -116,15 +117,17 @@ export function GlassClickWheel({ turning, playing, onPlayPause, onCentre, centr
   }
   const end = (event: PointerEvent<HTMLDivElement>) => {
     const now = drag.current
+    // (A second finger comes and goes without a say.)
+    if (!now || event.pointerId !== now.finger) return
     drag.current = null
     // (Held still before it was let go: no throw.)
-    if (!now?.moved) return
+    if (!now.moved) return
     turning.letGo(event.timeStamp - now.time > 60 ? 0 : now.speed)
     // (The click of this very press, if there is one, comes at once; the next is a press of its own.)
     setTimeout(() => { turned.current = false }, 60)
   }
   const side = (label: string, place: string, act: () => void, what: ReactNode) => (
-    <button type="button" aria-label={label} onClick={act} className={`absolute flex h-14 w-16 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-85 active:duration-100 focus-visible:outline-2 focus-visible:outline-current ${place}`}>
+    <button type="button" aria-label={label} onClick={act} className={`absolute flex h-14 w-16 cursor-pointer items-center justify-center rounded-full text-[calc(var(--wheel)*.051)] font-bold transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-85 active:duration-100 focus-visible:outline-2 focus-visible:outline-current ${place}`}>
       {what}
     </button>
   )
@@ -139,16 +142,17 @@ export function GlassClickWheel({ turning, playing, onPlayPause, onCentre, centr
       aria-label="Click wheel"
       className={`touch-none rounded-full text-ink! select-none ${className}`}
       onPointerDown={(event) => {
+        if (drag.current?.moved) return
         turned.current = false
         const box = event.currentTarget.getBoundingClientRect()
         const out = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2)
         // (In the middle a small move is a large angle: that is the button's.)
-        if (event.button === 0 && out > box.width * 0.18) drag.current = { last: angle(event), time: event.timeStamp, speed: 0, sum: 0, moved: false }
+        if (event.button === 0 && out > box.width * 0.18) drag.current = { finger: event.pointerId, last: angle(event), time: event.timeStamp, speed: 0, sum: 0, moved: false }
       }}
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      onPointerLeave={() => { if (!drag.current?.moved) drag.current = null }}
+      onPointerLeave={(event) => { if (drag.current?.finger === event.pointerId && !drag.current.moved) drag.current = null }}
       onClickCapture={(event) => { if (turned.current) event.stopPropagation(); turned.current = false }}
     >
       {side(menu, 'inset-x-0 top-1.5 mx-auto', onMenu, 'MENU')}

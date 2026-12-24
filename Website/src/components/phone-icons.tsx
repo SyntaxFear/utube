@@ -3,12 +3,18 @@ import type { ReactNode } from 'react'
 
 type Icon = { className?: string }
 const fill = (box: string, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={className} fill="currentColor">{path}</svg>
+/** The same sign the other way round. (Inside the drawing: the wave's picture of the page does not know mirrored elements.) */
+const back = (width: number, height: number, path: ReactNode) => fill(`0 0 ${width} ${height}`, <g transform={`matrix(-1 0 0 1 ${width} 0)`}>{path}</g>)
 const line = (box: string, width: number, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">{path}</svg>
 
 export const Play = fill('0 0 24 26', <path d="M2 3.200v19.600c0 1.900 2 3 3.600 2l16.200-9.800c1.500-.9 1.500-3.100 0-4L5.600 1.200C4 .2 2 1.300 2 3.200Z" />)
 export const Pause = fill('0 0 24 32', <><rect x="0" width="9" height="32" rx="2" /><rect x="15" width="9" height="32" rx="2" /></>)
-export const Forward = fill('0 0 38 22', <path d="M0 2.300v17.400c0 1.600 1.700 2.500 3 1.700L18 12.700v7c0 1.600 1.700 2.500 3 1.700l15.700-9c1.300-.8 1.300-2.500 0-3.300L21 .6c-1.300-.8-3 .1-3 1.700v7L3 .6C1.700-.2 0 .7 0 2.300Z" />)
-export const End = fill('0 0 35 17', <path d="M0 1.800v13.400c0 1.300 1.300 2 2.400 1.300L14.500 9.700v5.500c0 1.300 1.300 2 2.400 1.300L29.500 9.300v6.200c0 .8.700 1.500 1.500 1.500h2.500c.8 0 1.500-.7 1.500-1.500v-14C35 .7 34.300 0 33.500 0H31c-.8 0-1.500.7-1.500 1.500v6.200L16.900.5C15.800-.2 14.500.5 14.500 1.800v5.500L2.400.5C1.300-.2 0 .5 0 1.800Z" />)
+const forward = <path d="M0 2.300v17.400c0 1.600 1.700 2.500 3 1.700L18 12.700v7c0 1.600 1.700 2.500 3 1.700l15.700-9c1.300-.8 1.300-2.500 0-3.300L21 .6c-1.300-.8-3 .1-3 1.700v7L3 .6C1.700-.2 0 .7 0 2.300Z" />
+export const Forward = fill('0 0 38 22', forward)
+export const Back = back(38, 22, forward)
+const end = <path d="M0 1.800v13.400c0 1.300 1.300 2 2.400 1.300L14.500 9.700v5.500c0 1.300 1.300 2 2.400 1.300L29.500 9.300v6.200c0 .8.700 1.500 1.500 1.500h2.500c.8 0 1.500-.7 1.500-1.500v-14C35 .7 34.300 0 33.500 0H31c-.8 0-1.500.7-1.500 1.500v6.200L16.900.5C15.800-.2 14.500.5 14.500 1.800v5.500L2.400.5C1.300-.2 0 .5 0 1.800Z" />
+export const End = fill('0 0 35 17', end)
+export const Start = back(35, 17, end)
 export const Down = line('0 0 18 10', 2, <path d="m1.500 1.500 7.500 7 7.500-7" />)
 export const Gauge = line('0 0 20 20', 1.7, <><circle cx="10" cy="10" r="9" /><path strokeWidth="2.200" d="m9.500 10.500 3.500-3.700" /><path strokeWidth="1.500" d="M10 4.200h0M4.200 10h0M15.800 10h0M5.900 5.900h0M5.900 14.100h0M14.100 14.100h0" /></>)
 export const Shuffle = line('0 0 24 18', 1.9, <><path d="M1 3.500h3.200c2 0 3.300.9 4.400 2.600l4 5.800c1.100 1.700 2.400 2.600 4.400 2.600h5M1 14.500h3.200c2 0 3.300-.9 4.400-2.600l.7-1M12 7l.6-.9c1.100-1.700 2.400-2.600 4.400-2.600h5" /><path fill="currentColor" stroke="none" d="m18.700.4 4.700 2.500c.5.300.5.900 0 1.200l-4.700 2.500c-.5.300-1-.1-1-.6V1c0-.5.500-.9 1-.6ZM18.700 11.400l4.700 2.500c.5.300.5.900 0 1.200l-4.700 2.500c-.5.300-1-.1-1-.6v-5c0-.5.500-.9 1-.6Z" /></>)

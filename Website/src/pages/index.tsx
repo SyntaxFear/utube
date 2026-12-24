@@ -7,7 +7,7 @@ import { Support } from './support'
 
 /** The whole site: one app, so that every way in and out can be a wave. `first` is the page that was asked for. */
 export function Site({ first }: { first: PageName }) {
-  const { page, listening } = usePlace(first)
+  const { page, listening, list } = usePlace(first)
   useEffect(watchHistory, [])
-  return page === 'privacy' ? <Privacy /> : page === 'support' ? <Support /> : listening ? <Listening /> : <Home />
+  return page === 'privacy' ? <Privacy /> : page === 'support' ? <Support /> : listening ? <Listening list={list} /> : <Home />
 }
