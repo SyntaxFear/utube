@@ -1,22 +1,36 @@
-// The music of the site: ten recordings, one player. Everything that shows or steers it (the wheel, the iPhone's
+// The music of the site: thirty seconds each of ten loved songs, one player. Everything that shows or steers it (the wheel, the iPhone's
 // widgets, its list and its equalizer) reads and calls this file, so all of them always agree.
 // `?quiet` in the address plays without sound, for testing.
 import { useSyncExternalStore } from 'react'
 
-export type Song = { id: string; title: string; artist: string; style: string; year: string; length: number; colors: readonly [string, string, string, string] }
+export type Song = {
+  title: string
+  artist: string
+  style: string
+  year: string
+  /** Seconds of the preview. */
+  length: number
+  colors: readonly [string, string, string, string]
+  /** Apple's own preview and cover, from Apple's servers, and the song on Apple Music. None of it is kept on this site. */
+  src: string
+  art: string
+  link: string
+}
 
 export const SONGS: readonly Song[] = [
-  { id: 'spring', title: 'Spring', artist: 'Vivaldi', style: 'Baroque', year: '1725', length: 213, colors: ['#8edb8a', '#2f9e6b', '#f6f3a3', '#5cc27c'] },
-  { id: 'entertainer', title: 'The Entertainer', artist: 'Scott Joplin', style: 'Ragtime', year: '1902', length: 189.5, colors: ['#ff5a45', '#ff9f2e', '#ffd166', '#d3202c'] },
-  { id: 'nocturne', title: 'Nocturne', artist: 'Chopin', style: 'Piano', year: '1832', length: 276.7, colors: ['#a9b8ff', '#5b6ee8', '#f3d9ff', '#7f8cf5'] },
-  { id: 'blues', title: 'St. Louis Blues', artist: 'Bessie Smith', style: 'Blues', year: '1925', length: 189.6, colors: ['#5fb4ff', '#1668d6', '#c4ecff', '#2f8cf0'] },
-  { id: 'king', title: 'Mountain King', artist: 'Grieg', style: 'Orchestra', year: '1875', length: 151.9, colors: ['#ffb14a', '#d9571d', '#ffe39a', '#f0812a'] },
-  { id: 'caruso', title: '’O sole mio', artist: 'Enrico Caruso', style: 'Italian song', year: '1916', length: 202, colors: ['#ffcf4d', '#ff8a3c', '#fff0b3', '#ffa62b'] },
-  { id: 'rhapsody', title: 'Rhapsody in Blue', artist: 'George Gershwin', style: 'Jazz', year: '1924', length: 261.1, colors: ['#5fd3e6', '#1b7fb0', '#d6f7f2', '#2fa6cf'] },
-  { id: 'choclo', title: 'El choclo', artist: 'Peerless Orchestra', style: 'Tango', year: '1914', length: 187.5, colors: ['#ff7f9f', '#cf2456', '#ffd0c2', '#f0476f'] },
-  { id: 'danube', title: 'Blue Danube', artist: 'Johann Strauss', style: 'Waltz', year: '1866', length: 263.3, colors: ['#b7a4ff', '#7449dc', '#ffd6ef', '#9470f0'] },
-  { id: 'stars', title: 'Stars and Stripes', artist: 'Sousa’s Band', style: 'March', year: '1908', length: 141.8, colors: ['#ff8a80', '#e0343c', '#ffe9e2', '#6f9df2'] },
+  { title: 'Billie Jean', artist: 'Michael Jackson', style: 'Pop', year: '1982', length: 30, colors: ['#ffd98f', '#eda843', '#fff3d6', '#86b8e6'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/dc/bc/8a/dcbc8a3e-4ce1-c00d-cc02-eda2212053c7/mzaf_8347559338388601510.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/32/4f/fd/324ffda2-9e51-8f6a-0c2d-c6fd2b41ac55/074643811224.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/billie-jean/269572838?i=269573364' },
+  { title: 'Lose Yourself', artist: 'Eminem', style: 'Rap', year: '2002', length: 30, colors: ['#ffb84f', '#d9741a', '#ffe5ad', '#93a9c0'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/13/5a/61/135a6154-8ca2-0523-1fa2-f4ac0ea9e1e7/mzaf_13242749689945681184.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/08/23/fc/0823fcd9-cb44-695b-32bf-b3bf51d9f800/00606949351229.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/lose-yourself/1440903339?i=1440903439' },
+  { title: 'Blinding Lights', artist: 'The Weeknd', style: 'Synth pop', year: '2019', length: 30, colors: ['#ff7466', '#c4161c', '#ffbd8a', '#ee4a40'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/19/d6/60/19d660ff-e3a9-8377-15a3-ce4b28e89cac/mzaf_18422426156481158187.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6f/bc/e6/6fbce6c4-c38c-72d8-4fd0-66cfff32f679/20UMGIM12176.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/blinding-lights/1499378108?i=1499378607' },
+  { title: 'California Love', artist: '2Pac, Dr. Dre', style: 'Hip-hop', year: '1995', length: 30, colors: ['#ffc978', '#dd7f33', '#fff0cf', '#d0603a'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/62/70/83/62708320-c29a-05c1-444e-f54a4dc11b78/mzaf_180909787822676774.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/72/00/89/720089d8-c063-a323-e0cc-de921e50b968/00602527051789.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/california-love-feat-roger-troutman-dr-dre/1440661662?i=1440662041' },
+  { title: 'Bohemian Rhapsody', artist: 'Queen', style: 'Rock', year: '1975', length: 30, colors: ['#ff9fb6', '#6a7be0', '#ffe29a', '#5cc6d0'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bb/4e/34/bb4e34c4-4ab4-3e20-f540-ab21d4ffaeec/mzaf_4435862130650849095.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/86/92/dd86925d-484d-8ee7-3985-ef3264214269/602527644264.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/bohemian-rhapsody/6781023399?i=6781023657' },
+  { title: 'Crazy in Love', artist: 'Beyoncé, JAY-Z', style: 'R&B', year: '2003', length: 30, colors: ['#a9c8e6', '#5a86b4', '#eef6fc', '#dcae98'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/7f/b3/7a7fb397-c707-f7a6-93be-1db3cd1c7fcb/mzaf_10719026518601275807.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music/03/c5/d4/mzi.ldvrmhxt.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/crazy-in-love-feat-ja%C3%BF-z/201274359?i=201274644' },
+  { title: 'Three Little Birds', artist: 'Bob Marley', style: 'Reggae', year: '1977', length: 30, colors: ['#8fd67a', '#eda63a', '#ffe57e', '#e05c3e'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/af/fc/90/affc9056-e658-fe90-0f07-a8790d1d7265/mzaf_9608562567489878696.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/3c/c2/0d/3cc20dcc-8f4e-f060-36dd-7de52a7ec8fe/12UMGIM14712.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/three-little-birds/1469575763?i=1469575900' },
+  { title: 'Smells Like Teen Spirit', artist: 'Nirvana', style: 'Grunge', year: '1991', length: 30, colors: ['#8fc0da', '#35719a', '#d8ebf2', '#5f9dbd'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2d/62/33/2d62330f-6c10-dc3a-3ac5-b995e40e111e/mzaf_14207912607352697560.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/7b/58/c2/7b58c21a-2b51-2bb2-e59a-9bb9b96ad8c3/00602567924166.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/smells-like-teen-spirit/1413920644?i=1413921155' },
+  { title: 'One More Time', artist: 'Daft Punk', style: 'Electronic', year: '2000', length: 30, colors: ['#b7a4ff', '#ff7ac0', '#8fe3ff', '#ffd08a'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5d/93/d8/5d93d83f-ad1e-da4d-1d79-9937bdff24ec/mzaf_14396932211949300852.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/one-more-time/697194953?i=697195462' },
+  { title: 'Für Elise', artist: 'Beethoven, Lang Lang', style: 'Classical', year: '1810', length: 30, colors: ['#efe6d2', '#cbb27c', '#ffffff', '#e07a68'], src: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b5/93/0e/b5930ecb-2a73-0569-a2af-a20de4933c07/mzaf_4088218122371130521.plus.aac.p.m4a', art: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/20/f3/18/20f318ef-89d6-73a7-7c66-d0cd8b4d003c/18UMGIM83169.rgb.jpg/600x600bb.jpg', link: 'https://music.apple.com/us/album/bagatelle-no-25-in-a-minor-woo-59-f%C3%BCr-elise/1448483849?i=1448484233' },
 ]
+/** Apple makes its covers in any size. */
+export const artOf = (song: number, size: number) => SONGS[song].art.replace('600x600', `${size}x${size}`)
 
 /** The middles of the ten bands, in Hz, and what the names stand for, in dB. */
 export const BANDS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
@@ -70,6 +84,8 @@ function player() {
   if (audio) return audio
   audio = new Audio()
   audio.preload = 'none'
+  // (Without it the equalizer would not be allowed to touch sound from another server.)
+  audio.crossOrigin = 'anonymous'
   audio.muted = quiet()
   audio.addEventListener('timeupdate', tick)
   audio.addEventListener('seeked', tick)
@@ -88,12 +104,11 @@ function player() {
 }
 const load = (at: number) => {
   const el = player()
-  const { id, title, artist } = SONGS[at]
-  const src = `/music/${id}.m4a`
-  if (!el.src.endsWith(src)) {
+  const { title, artist, src } = SONGS[at]
+  if (el.src !== src) {
     el.src = src
     el.defaultPlaybackRate = el.playbackRate = state.speed
-    if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: 'UTube', artwork: [{ src: '/icon.png', sizes: '256x256', type: 'image/png' }] })
+    if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: 'UTube', artwork: [{ src: artOf(at, 600), sizes: '600x600', type: 'image/jpeg' }] })
     second = 0
     tick()
   }

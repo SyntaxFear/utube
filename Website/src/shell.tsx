@@ -1,8 +1,11 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { GlassNavbar, GlassNavbarAction, GlassNavbarActions, GlassNavbarBrand, GlassNavbarLink, GlassNavbarLinks } from './components/liquid-glass/glass-navbar'
-import { CONTACT } from './contact'
-import { useMusic } from './music'
+import { music, useMusic } from './music'
 import { goTo, waveOf, type PageName } from './turn'
+
+/** The first song's colours, thinned out until words read on them. */
+export const PALE = ['#fff1ec', '#ffd9cc', '#ffe9c2', '#ffc9cb']
+export const H2 = 'text-[clamp(32px,4.4vw,calc(var(--k)*3.25rem))] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance'
 
 /** A link inside the site: the page turns behind the wave. With a key held down it is an ordinary link. */
 export function useTo(page: PageName) {
@@ -18,29 +21,34 @@ export function useTo(page: PageName) {
 
 /** The bar and the last line, the same on every page. */
 export function Shell({ page, children }: { page: PageName; children: ReactNode }) {
-  const support = useTo('index')
+  const { at } = useMusic()
+  const home = useTo('index')
+  const support = useTo('support')
   const privacy = useTo('privacy')
   return (
     <>
-      <GlassNavbar className="max-w-[70rem]">
-        <GlassNavbarBrand href="/" onClick={support}>
+      <GlassNavbar className="max-w-[calc(var(--k)*70rem)]">
+        <GlassNavbarBrand href="/" onClick={home}>
           <img src="/icon.png" alt="" width={28} height={28} />
           UTube
         </GlassNavbarBrand>
         <GlassNavbarLinks>
-          <GlassNavbarLink href="/" current={page === 'index'} onClick={support}>Support</GlassNavbarLink>
+          <GlassNavbarLink href="/support" current={page === 'support'} onClick={support}>Support</GlassNavbarLink>
           <GlassNavbarLink href="/privacy" current={page === 'privacy'} onClick={privacy}>Privacy</GlassNavbarLink>
         </GlassNavbarLinks>
         <GlassNavbarActions>
-          <GlassNavbarAction variant="solid" asChild className="bg-ink! hover:bg-[#2c2c30]!">
-            <a href={CONTACT}>Email us</a>
+          <GlassNavbarAction variant="solid" className="bg-ink! hover:bg-[#2c2c30]!" onClick={(event) => { void music.play(); goTo(event.currentTarget, { page: 'index', listening: true }, waveOf(at)) }}>
+            Listen
           </GlassNavbarAction>
         </GlassNavbarActions>
       </GlassNavbar>
       {children}
-      <footer className="mx-auto flex max-w-[70rem] flex-wrap justify-between gap-x-8 gap-y-2 px-5 py-12 text-sm text-soft">
-        <p>© 2026 UTube. An independent app, not made by or connected with YouTube or Google.</p>
-        {page === 'index' ? <a href="/privacy" onClick={privacy} className="underline underline-offset-3 hover:text-ink">Privacy</a> : <a href="/" onClick={support} className="underline underline-offset-3 hover:text-ink">Support</a>}
+      <footer className="mx-auto flex max-w-[calc(var(--k)*70rem)] flex-wrap items-center justify-between gap-x-8 gap-y-2 px-5 py-10 text-sm text-soft">
+        <p className="max-w-[60ch]">© 2026 UTube. An independent app, not made by or connected with YouTube or Google. Song previews and covers from Apple Music.</p>
+        <span className="flex gap-6">
+          <a href="/support" onClick={support} className="inline-flex min-h-11 items-center underline underline-offset-3 hover:text-ink">Support</a>
+          <a href="/privacy" onClick={privacy} className="inline-flex min-h-11 items-center underline underline-offset-3 hover:text-ink">Privacy</a>
+        </span>
       </footer>
     </>
   )

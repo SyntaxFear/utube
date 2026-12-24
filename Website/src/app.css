@@ -9,7 +9,14 @@
   --color-red: #e3131c;
 }
 :root { color-scheme: light; interpolate-size: allow-keywords; }
-html { scroll-padding-top: 88px; }
+/* A phone on its side, and a phone that is not tall: the player has to fit both without scrolling. */
+@custom-variant low (@media (orientation: landscape) and (max-height: 520px));
+@custom-variant short (@media (orientation: portrait) and (max-height: 700px));
+html { scroll-padding-top: 5.5rem; }
+/* On large screens what is ours grows by `--k`: words, pictures and the phone. The kit's buttons and bar have sizes of their own, and keep them. */
+:root { --k: 1; }
+@media (min-width: 1800px) and (min-height: 900px) { :root { --k: 1.2; } }
+@media (min-width: 2300px) and (min-height: 1200px) { :root { --k: 1.45; } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { background: #fff; color: var(--color-ink); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 
@@ -28,7 +35,7 @@ body { background: #fff; color: var(--color-ink); -webkit-font-smoothing: antial
 
 /* The iPhone is drawn in Apple's points: 440 by 956 of them on its screen. One point is `--pt`, and Tailwind's own
    step is set to it inside, so `w-50` there is 50 pt, `t-17` is 17 pt type and `r-62` a corner of 62 pt. */
-.iphone { --pt: min(.8px, calc((100vw - 26px) / 476)); --spacing: var(--pt); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, Onest, sans-serif; letter-spacing: -.012em; }
+.iphone { --pt: min(calc(.8px * var(--k)), calc((100vw - 26px) / 476)); --spacing: var(--pt); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, Onest, sans-serif; letter-spacing: -.012em; }
 @utility t-* { font-size: calc(--value(number) * var(--pt)); }
 @utility lh-* { line-height: calc(--value(number) * var(--pt)); }
 @utility r-* { border-radius: calc(--value(number) * var(--pt)); }

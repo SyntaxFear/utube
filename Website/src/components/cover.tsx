@@ -1,9 +1,14 @@
-import { SONGS } from '../music'
+import { SONGS, artOf } from '../music'
 
-/** A song's sleeve where it is small and still: the colours its ink has. */
-export function Cover({ song, className }: { song: number; className: string }) {
-  const [a, b, c, d] = SONGS[song].colors
-  return <span aria-hidden className={`block shrink-0 ${className}`} style={{ background: `radial-gradient(circle at 18% 95%, ${b}, transparent 62%), radial-gradient(circle at 92% 22%, ${c}, transparent 58%), radial-gradient(circle at 70% 90%, ${d}, transparent 50%), ${a}` }} />
+/** A song's cover. Until it is there, the colours it has. `size` is what is asked of Apple, in px. */
+export function Cover({ song, className, size = 200 }: { song: number; className: string; size?: number }) {
+  const [a, b, c] = SONGS[song].colors
+  return (
+    <span aria-hidden className={`block shrink-0 overflow-hidden ${className}`} style={{ background: `radial-gradient(circle at 18% 95%, ${b}, transparent 62%), radial-gradient(circle at 92% 22%, ${c}, transparent 58%), ${a}` }}>
+      {/* (`crossOrigin`: the glass may only picture what the other server lets it read.) */}
+      <img key={song} src={artOf(song, size)} crossOrigin="anonymous" alt="" draggable={false} decoding="async" className="size-full object-cover object-[50%_32%]" />
+    </span>
+  )
 }
 
 export const PlayIcon = ({ playing, className = 'size-5' }: { playing: boolean; className?: string }) => (

@@ -5,5 +5,5 @@ import { defineConfig } from 'vite'
 export default defineConfig(({ isSsrBuild }) => ({
   plugins: [tailwindcss(), react()],
   ssr: { noExternal: true },
-  build: isSsrBuild ? { copyPublicDir: false } : { rollupOptions: { input: ['index.html', 'privacy.html'] } },
+  build: isSsrBuild ? { copyPublicDir: false } : { rollupOptions: { input: ['index.html', 'support.html', 'privacy.html'] } },
 }))

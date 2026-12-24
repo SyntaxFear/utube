@@ -1,16 +1,14 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { useBrowse } from '../browse'
+import { Cover } from '../components/cover'
 import { GlassClickWheel } from '../components/glass-click-wheel'
-import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '../components/liquid-glass/glass-accordion'
-import { GlassActionButton } from '../components/liquid-glass/glass-action-button'
+import { IPhone, type PhoneView } from '../components/iphone'
 import { GlassSwap } from '../components/liquid-glass/glass-layer'
 import { GlassTabs } from '../components/liquid-glass/glass-tabs'
 import { LiquidInk } from '../components/liquid-ink'
-import { IPhone, type PhoneView } from '../components/iphone'
-import { CONTACT } from '../contact'
+import { StartButton } from '../components/start-button'
 import { SONGS, music, useMusic } from '../music'
-import { Shell } from '../shell'
-import { goTo, waveOf } from '../turn'
+import { H2, PALE, Shell } from '../shell'
 
 const IN_APP = { title: 'Everything in one place', text: 'Search, history, speed and sleep timer: tap around, it all works.' }
 const views: Record<string, { label: string; title: string; text: string }> = {
@@ -21,75 +19,30 @@ const views: Record<string, { label: string; title: string; text: string }> = {
 }
 const tabs: PhoneView[] = ['widget', 'classic', 'sound', 'offline']
 
-const questions = [
-  ['How do I add my own music?', 'Open the Offline tab, tap + and choose files from your iPhone. They play without internet.'],
-  ['How do I add the widget?', 'Hold an empty place on the Home Screen, tap Edit, then Add Widget, and search for UTube.'],
-  ['Does it play with the screen locked?', 'Yes. Start something, then lock the phone. Use the lock screen or the widget to pause or skip.'],
-  ['How do I stop the music at night?', 'Tap the moon in the player and choose a time.'],
-  ['Do I need an account?', 'No. Signing in to YouTube is optional and only brings in your own playlists and subscriptions.'],
-  ['The sound doesn’t start. What can I do?', 'Check the internet connection, then close UTube and open it again. If it still fails, write to us.'],
-]
-
-/** What the recordings are, and who made them free. */
-const credits = [
-  ['Spring, from The Four Seasons', 'John Harrison and the Wichita State University Chamber Players', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/'],
-  ['The Entertainer', 'Kevin MacLeod (incompetech.com)', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/'],
-  ['Nocturne Op. 9 No. 2', 'Musopen', 'public domain'],
-  ['In the Hall of the Mountain King', 'Musopen', 'public domain'],
-  ['St. Louis Blues', 'Bessie Smith with Louis Armstrong, 1925', 'public domain'],
-  ['’O sole mio', 'Enrico Caruso, 1916', 'public domain'],
-  ['Rhapsody in Blue, first part', 'Paul Whiteman’s orchestra with George Gershwin, 1924', 'public domain'],
-  ['El choclo', 'The Peerless Orchestra, 1914', 'public domain'],
-  ['The Blue Danube', 'The Philadelphia Orchestra with Leopold Stokowski, 1919', 'public domain'],
-  ['The Stars and Stripes Forever', 'Sousa’s Band, 1908', 'public domain'],
-]
-
-/** The first sleeve's colours, thinned out until words read on them. */
-const PALE = ['#fff1ec', '#ffd9cc', '#ffe9c2', '#ffc9cb']
-const H2 = 'text-[clamp(32px,4.4vw,52px)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance'
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /** The first screen: what it is, the button that starts the music, and the sleeve with its wheel. */
 function Hero() {
   const { at, playing } = useMusic()
   const [picked, turning] = useBrowse()
-  const start = useRef<HTMLDivElement>(null)
-  const [run, setRun] = useState(0)
   const song = SONGS[picked]
   const here = picked === at
   const press = () => (here ? music.toggle() : void music.play(picked))
-  const listen = () => goTo(start.current!.querySelector('button')!, { listening: true }, waveOf(picked))
   return (
-    <section className="mx-auto grid max-w-[70rem] items-center gap-10 px-5 pt-10 md:grid-cols-[1.05fr_1fr] md:pt-12">
+    <section className="mx-auto grid max-w-[calc(var(--k)*70rem)] items-center gap-10 px-5 pt-10 md:grid-cols-[1.05fr_1fr] md:pt-12">
       <div>
-        <h1 className="rise text-[clamp(50px,8vw,92px)] leading-[0.96] font-extrabold tracking-[-0.05em]">Listen without noise</h1>
-        <p style={{ '--d': '.12s' } as CSSProperties} className="rise mt-6 mb-9 max-w-[28ch] text-xl leading-snug text-soft">A calm music player for iPhone. Press play, lock the phone and listen.</p>
-        <div ref={start} className="flex flex-wrap items-center gap-x-7 gap-y-4">
-          <GlassActionButton
-            size="lg"
-            material="tinted"
-            className="bg-red font-semibold text-white"
-            pendingLabel="Tuning in"
-            successLabel="Enjoy"
-            resetKey={run}
-            // (The music is asked for in the press itself: later, a phone would not let it sound.)
-            onAction={async () => {
-              await Promise.all([Promise.race([music.play(picked), wait(5000)]), wait(800)])
-              // The check is seen first, then the page turns.
-              setTimeout(listen, 420)
-              setTimeout(() => setRun((n) => n + 1), 6000)
-            }}
-          >
-            Start listening
-          </GlassActionButton>
-          <a href="#help" className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">Get help</a>
+        <h1 className="rise md:max-w-[7ch] text-[clamp(50px,8vw,calc(var(--k)*5.75rem))] leading-[0.96] font-extrabold tracking-[-0.05em]">Listen without noise</h1>
+        <p style={{ '--d': '.12s' } as CSSProperties} className="rise mt-6 mb-9 max-w-[28ch] text-[calc(var(--k)*1.25rem)] leading-snug text-soft">A calm music player for iPhone. Press play, lock the phone and listen.</p>
+        <div className="flex flex-wrap items-center gap-x-7 gap-y-4">
+          <StartButton song={picked} />
+          <a href="#iphone" className="flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">See it on iPhone</a>
         </div>
       </div>
-      <div className="relative isolate flex h-[540px] flex-col items-center justify-between overflow-hidden rounded-[36px] p-7 [--wheel:264px] sm:h-[600px] sm:p-9 sm:[--wheel:300px]">
-        <LiquidInk colors={song.colors} turning={turning} middle={[0.5, 0.31]} calm={0.9} />
-        <div className="w-full" aria-live="polite">
-          <p className="text-[clamp(36px,4.200vw,50px)] leading-none font-extrabold tracking-[-0.045em]"><GlassSwap>{song.title}</GlassSwap></p>
-          <p className="mt-2.5 text-lg font-medium"><GlassSwap>{`${song.artist}, ${song.year}`}</GlassSwap></p>
+      <div className="relative isolate flex h-[calc(var(--k)*33.75rem)] flex-col items-center justify-between overflow-hidden rounded-[calc(var(--k)*2.25rem)] p-7 [--wheel:calc(var(--k)*16.5rem)] sm:h-[calc(var(--k)*37.5rem)] sm:p-9 sm:[--wheel:calc(var(--k)*18.75rem)]">
+        <LiquidInk legible colors={song.colors} turning={turning} middle={[0.5, 0.31]} calm={0.9} />
+        <Cover song={picked} size={300} className="absolute top-7 right-7 size-[calc(var(--k)*5.75rem)] rounded-[calc(var(--k)*1.25rem)] shadow-[0_10px_26px_rgb(0_0_0/0.2)] sm:top-9 sm:right-9 sm:size-[calc(var(--k)*6.75rem)]" />
+        <div className="w-full pr-[calc(var(--k)*6.75rem)] sm:pr-[calc(var(--k)*8.125rem)]" aria-live="polite">
+          <p className="text-[clamp(30px,3.6vw,calc(var(--k)*2.625rem))] leading-none text-balance font-extrabold tracking-[-0.045em]"><GlassSwap>{song.title}</GlassSwap></p>
+          <p className="mt-2.5 text-[calc(var(--k)*1.125rem)] font-medium"><GlassSwap>{`${song.artist}, ${song.year}`}</GlassSwap></p>
           <p className="font-medium text-ink/75"><GlassSwap>{song.style}</GlassSwap></p>
         </div>
         <GlassClickWheel
@@ -111,13 +64,23 @@ function Hero() {
 function Screens() {
   const [view, setView] = useState<PhoneView>('widget')
   return (
-    <section className="mx-auto mt-24 grid max-w-[70rem] items-center gap-10 px-5 md:mt-36 md:grid-cols-[1fr_1.1fr]">
-      <div className="max-md:text-center">
-        <h2 className={H2}>{(views[view] ?? IN_APP).title}</h2>
-        <p className="mt-5 mb-8 min-h-20 text-xl leading-snug text-soft max-md:mx-auto md:max-w-[26ch]">{(views[view] ?? IN_APP).text}</p>
-        <GlassTabs aria-label="What UTube can do" size="lg" value={view in views ? view : null} onValueChange={setView} options={tabs.map((value) => ({ value, label: views[value].label }))} />
+    <section id="iphone" className="mx-auto mt-24 grid max-w-[calc(var(--k)*70rem)] items-center gap-10 px-5 md:mt-36 lg:grid-cols-[1fr_1.1fr]">
+      <div className="max-lg:text-center">
+        {/* All the texts lie in one place, the longest of them giving it its height: the page does not move when one takes over from another. */}
+        <div className="mb-8 grid" aria-live="polite">
+          {[...Object.values(views), IN_APP].map((words) => {
+            const shown = words === (views[view] ?? IN_APP)
+            return (
+              <div key={words.title} aria-hidden={!shown} className={`[grid-area:1/1] flex flex-col justify-end transition-[opacity,translate] duration-300 ease-out max-lg:justify-start motion-reduce:transition-none ${shown ? '' : 'invisible translate-y-2 opacity-0'}`}>
+                <h2 className={H2}>{words.title}</h2>
+                <p className="mt-5 text-[calc(var(--k)*1.25rem)] leading-snug text-soft max-lg:mx-auto max-lg:max-w-[32ch] lg:max-w-[26ch]">{words.text}</p>
+              </div>
+            )
+          })}
+        </div>
+        <GlassTabs aria-label="What UTube can do" size="lg" className="max-[359px]:[&_button]:px-2.5!" value={view in views ? view : null} onValueChange={setView} options={tabs.map((value) => ({ value, label: views[value].label }))} />
       </div>
-      <div className="relative isolate flex justify-center overflow-hidden rounded-[36px] py-10 max-md:-mx-2.5 md:py-12">
+      <div className="relative isolate flex justify-center overflow-hidden rounded-[calc(var(--k)*2.25rem)] py-10 max-lg:-mx-2.5 md:py-12">
         <LiquidInk colors={PALE} seed={20} gloss={0.5} />
         <IPhone view={view} onView={setView} />
       </div>
@@ -125,49 +88,42 @@ function Screens() {
   )
 }
 
+const features = [
+  { title: 'Lock the phone. It plays on.', text: 'The next song too, from the lock screen or the widget.', song: 2 },
+  { title: 'Falls asleep with you', text: 'The sleep timer stops the music by itself.', song: 8 },
+  { title: 'Sounds the way you like', text: 'Ten bands to shape your own music.', song: 6 },
+  { title: 'No signal, no problem', text: 'Your own files play without internet.', song: 5 },
+]
+
 export function Home() {
+  const { at } = useMusic()
   return (
     <Shell page="index">
       <main id="main">
         <Hero />
         <Screens />
 
-        <section id="help" className="mx-auto mt-24 max-w-[72.500rem] px-2.5 md:mt-36">
-          <div className="relative isolate grid gap-10 overflow-hidden rounded-[40px] px-5 py-12 md:grid-cols-[0.8fr_1.2fr] md:p-16">
-            <LiquidInk colors={PALE} seed={47} gloss={0.5} flowing={false} />
-            <h2 className={H2}>Questions, answered</h2>
-            <GlassAccordion variant="tiles" defaultValue={['0']}>
-              {questions.map(([question, answer], i) => (
-                <GlassAccordionItem key={question} value={String(i)}>
-                  <GlassAccordionTrigger>{question}</GlassAccordionTrigger>
-                  <GlassAccordionContent>{answer}</GlassAccordionContent>
-                </GlassAccordionItem>
-              ))}
-            </GlassAccordion>
-          </div>
-        </section>
-
-        <section id="contact" className="mx-auto mt-5 max-w-[72.500rem] px-2.5">
-          <div className="relative isolate flex flex-col items-center overflow-hidden rounded-[40px] px-5 py-16 text-center md:py-24">
-            <LiquidInk colors={['#ff5a45', '#ff9f2e', '#ffd166', '#ff7a5e']} seed={8} />
-            <h2 className={H2}>Need a hand?</h2>
-            <p className="mt-5 mb-8 max-w-[44ch] text-lg leading-snug font-medium">Write to us. Testers can also open TestFlight, choose UTube and tap Send Beta Feedback.</p>
-            <GlassActionButton size="lg" material="tinted" className="bg-ink font-semibold text-white" pendingLabel="Copying" successLabel="Copied" errorLabel="Not copied, try again" resetAfter={2400} onAction={() => Promise.all([navigator.clipboard.writeText(CONTACT.slice(7).split('?')[0]), wait(500)])}>
-              Copy our email
-            </GlassActionButton>
-            <a href={CONTACT} className="mt-3 flex min-h-11 items-center font-semibold underline-offset-4 hover:underline">Open your mail app</a>
-          </div>
-        </section>
-
-        <details className="mx-auto mt-10 max-w-[70rem] px-5 text-sm text-soft">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-ink">About the music on this page</summary>
-          <ul className="mt-1 grid gap-x-10 gap-y-2 md:grid-cols-2">
-            {credits.map(([title, who, licence, link]) => (
-              <li key={title}>{title}: {who}. {link ? <a href={link} className="underline underline-offset-3">{licence}</a> : licence}</li>
+        <section className="mx-auto mt-24 max-w-[calc(var(--k)*72.5rem)] px-2.5 md:mt-36">
+          <h2 className={`${H2} mb-10 px-2.5 text-center`}>Made for listening</h2>
+          <div className="grid gap-5 md:grid-cols-2">
+            {features.map(({ title, text, song }, i) => (
+              <div key={title} className="relative isolate flex min-h-[calc(var(--k)*18.75rem)] flex-col justify-end overflow-hidden rounded-[calc(var(--k)*2.25rem)] p-7 md:min-h-[calc(var(--k)*22.5rem)] md:p-9">
+                <LiquidInk legible colors={SONGS[song].colors} seed={60 + i * 13} />
+                <h3 className="max-w-[15ch] text-[clamp(30px,3.6vw,calc(var(--k)*2.75rem))] text-balance leading-[1.02] font-extrabold tracking-[-0.035em]">{title}</h3>
+                <p className="mt-3 text-[calc(var(--k)*1.125rem)] leading-snug font-medium">{text}</p>
+              </div>
             ))}
-          </ul>
-          <p className="mt-3">The recordings were made equally loud, and some had silence cut from their ends.</p>
-        </details>
+          </div>
+        </section>
+
+        <section className="mx-auto mt-5 max-w-[calc(var(--k)*72.5rem)] px-2.5">
+          <div className="relative isolate flex flex-col items-center overflow-hidden rounded-[calc(var(--k)*2.5rem)] px-5 py-24 text-center md:py-32">
+            <LiquidInk legible colors={SONGS[at].colors} seed={8} />
+            <h2 className="text-[clamp(48px,9vw,calc(var(--k)*7rem))] leading-[0.96] font-extrabold tracking-[-0.055em]">Just press play</h2>
+            <p className="mt-6 mb-9 text-[calc(var(--k)*1.25rem)] leading-snug font-medium">UTube is in private testing on TestFlight.</p>
+            <StartButton className="bg-ink text-white" />
+          </div>
+        </section>
       </main>
     </Shell>
   )

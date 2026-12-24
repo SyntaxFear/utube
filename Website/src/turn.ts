@@ -25,23 +25,22 @@ export function turnPage(from: Element, change: () => void, colors: readonly str
   go()
 }
 
-export type PageName = 'index' | 'privacy'
+export type PageName = 'index' | 'support' | 'privacy'
+const TITLES: Record<PageName, string> = { index: 'UTube: listen without noise', support: 'UTube support', privacy: 'UTube privacy' }
 export type Place = { page: PageName; listening: boolean }
-const pageOf = (path: string): PageName => (/^\/privacy(\.html)?\/?$/.test(path) ? 'privacy' : 'index')
+const pageOf = (path: string): PageName => (/^\/(support|privacy)(\.html)?\/?$/.exec(path)?.[1] as PageName | undefined) ?? 'index'
 let place: Place | undefined
 const told = new Set<() => void>()
 const move = (to: Place) => {
   place = to
-  document.title = to.page === 'privacy' ? 'UTube privacy' : 'UTube support'
+  document.title = TITLES[to.page]
   told.forEach((tell) => tell())
 }
 const here = () => (place ??= { page: pageOf(location.pathname), listening: false })
 export const usePlace = (first: PageName) => {
-  const server = first === 'privacy' ? PRIVACY : INDEX
-  return useSyncExternalStore((tell) => { told.add(tell); return () => void told.delete(tell) }, here, () => server)
+  return useSyncExternalStore((tell) => { told.add(tell); return () => void told.delete(tell) }, here, () => FIRST[first])
 }
-const INDEX: Place = { page: 'index', listening: false }
-const PRIVACY: Place = { page: 'privacy', listening: false }
+const FIRST: Record<PageName, Place> = { index: { page: 'index', listening: false }, support: { page: 'support', listening: false }, privacy: { page: 'privacy', listening: false } }
 
 const top = () => scrollTo({ top: 0, behavior: 'instant' })
 
@@ -50,7 +49,7 @@ export function goTo(from: Element, to: Partial<Place>, colors: readonly string[
   const next = { page: to.page ?? here().page, listening: to.listening ?? false }
   const now = here()
   if (next.page === now.page && next.listening === now.listening) return
-  if (push) history.pushState({ listening: next.listening }, '', (next.page === 'privacy' ? '/privacy' : '/') + location.search)
+  if (push) history.pushState({ listening: next.listening }, '', (next.page === 'index' ? '/' : `/${next.page}`) + location.search)
   turnPage(from, () => { move(next); top() }, colors)
 }
 

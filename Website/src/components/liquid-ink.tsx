@@ -62,11 +62,38 @@ function pressOf(): Press | null {
   return (press = { canvas, gl, at })
 }
 
+/** How many of its pixels an ink draws. It goes down, for all of them, where frames come late: a slow phone gets a softer picture, not a slower page. */
+let detail = 1
+let late = 0
+let frames = 0
+const tellPace = (dt: number) => {
+  // (A page that comes back from the background has one long frame: that is not slowness.)
+  if (dt > 0.2 || detail <= 0.4) return
+  frames++
+  if (dt > 0.024) late++
+  if (frames < 90) return
+  if (late > 40) {
+    detail *= 0.7
+    fits.forEach((fit) => fit())
+  }
+  frames = late = 0
+}
+const fits = new Set<() => void>()
+
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+/** The colour, made lighter until the site's dark words read on it (4.5 to 1). */
+const legibleOf = (hex: string) => {
+  let c = rgb(hex)
+  const shine = () => c.reduce((sum, v, i) => sum + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i], 0)
+  while (shine() < 0.225) c = c.map((v) => v + (1 - v) * 0.06)
+  return '#' + c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')
+}
 
 export type LiquidInkProps = {
   /** Four colours (#rrggbb). The first is the ground. A change flows over. */
   colors: readonly string[]
+  /** Words stand on it: no colour of it is too dark for them. Default false. */
+  legible?: boolean
   /** Default true. */
   flowing?: boolean
   /** Where its middle is, as shares of the box from its left and its bottom. Default the middle. */
@@ -81,7 +108,8 @@ export type LiquidInkProps = {
   seed?: number
 }
 
-export function LiquidInk({ colors, flowing = true, middle = [0.5, 0.5], turning, calm = 0, gloss = 1, seed = 0 }: LiquidInkProps) {
+export function LiquidInk({ colors: given, legible = false, flowing = true, middle = [0.5, 0.5], turning, calm = 0, gloss = 1, seed = 0 }: LiquidInkProps) {
+  const colors = legible ? given.map(legibleOf) : given
   const canvas = useRef<HTMLCanvasElement>(null)
   const want = useRef({ colors: colors.flatMap(rgb), flowing, middle, calm, gloss })
   const wake = useRef(() => {})
@@ -124,6 +152,7 @@ export function LiquidInk({ colors, flowing = true, middle = [0.5, 0.5], turning
       ctx.drawImage(p.canvas, 0, p.canvas.height - h, w, h, 0, 0, w, h)
     }
     const step = (dt: number) => {
+      tellPace(dt)
       const t = Math.min(dt, 0.05)
       const { colors: to, flowing: flows } = want.current
       // Each goes the same share of what is left on every frame, whatever the screen's rate.
@@ -148,21 +177,26 @@ export function LiquidInk({ colors, flowing = true, middle = [0.5, 0.5], turning
       stop = engine.drive(step)
     }
     if (turning) turning.motion.wake = () => wake.current()
-    const fit = new ResizeObserver(() => {
+    const size = () => {
       const { clientWidth: w, clientHeight: h } = el
       // (It is soft all over: fewer pixels than the screen has look the same and leave the glass its time.)
-      const scale = Math.min(1, 820 / Math.max(w, h, 1))
-      el.width = Math.round(w * scale)
-      el.height = Math.round(h * scale)
+      const scale = Math.min(1, 820 / Math.max(w, h, 1)) * detail
+      const [width, height] = [Math.round(w * scale), Math.round(h * scale)]
+      if (el.width === width && el.height === height) return
+      el.width = width
+      el.height = height
       draw()
       wake.current()
-    })
+    }
+    const fit = new ResizeObserver(size)
     fit.observe(el)
+    fits.add(size)
     const eye = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake.current() }, { rootMargin: '80px' })
     eye.observe(el)
     return () => {
       stop?.()
       fit.disconnect()
+      fits.delete(size)
       eye.disconnect()
       wake.current = () => {}
     }
