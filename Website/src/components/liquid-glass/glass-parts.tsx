@@ -1,0 +1,242 @@
+'use client'
+
+// The plain parts the components share, so that a row, a label, a hairline or a mark is the same one
+// everywhere: classes, a few glyphs, hooks, and what a browser remembers. No glass and no engine: a table
+// or a chip brings none along. (A glass host that grows with its content is glass-grow.ts.)
+// Everything the visitor touches is glass (glass-button.tsx, glass-input.tsx, GlassCard…); what they
+// read lies on the page or on a surface in these words and colours. (Each constant is one literal:
+// Tailwind reads class names from the source as they are written.)
+// COPY VERBATIM. MIT — https://github.com/bilalgursen/liquid-glass
+
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+
+// ── Words ───────────────────────────────────────────────────────────────────
+
+/** Text on the page. (On glass it is the glass's own: `text-current`, by its tone.) */
+export const INK = 'text-neutral-900 dark:text-white'
+/** Text that steps back, on the page: a description, a unit, a date. 4.5:1 on a page and on a panel. */
+export const QUIET = 'text-neutral-600 dark:text-neutral-400'
+/** The same on glass, whose tone may not be the page's. */
+export const QUIET_ON_GLASS = 'opacity-70'
+/** The name over a field or a group of controls. */
+export const LABEL = 'text-sm font-medium text-neutral-900 dark:text-white'
+/** The quiet heading over a group of rows in a list that has opened. */
+export const GROUP_LABEL = 'px-3.5 pt-2 pb-1 text-xs font-medium opacity-55 select-none'
+
+// ── Focus ───────────────────────────────────────────────────────────────────
+
+/** The keyboard's ring, outside what it is on. */
+export const FOCUS = 'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-[#3291FF]'
+/** The same inside its edge, where the outside is cut off (a row in a list that scrolls, a table's cell). */
+export const FOCUS_INSIDE = 'outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-2 focus-visible:outline-[#3291FF]'
+
+// ── Lines and fills ─────────────────────────────────────────────────────────
+
+/** A hairline drawn as an element, on the page or on glass. */
+export const LINE = 'bg-current/15'
+/** The edge of a plain panel or a cell. */
+export const EDGE = 'border-black/10 dark:border-white/15'
+/** A plain panel: what a table, a code block or a list of rows lies on where the page has nothing of its own. (Its colour is solid: glass that stands on it reads its tone from it.) */
+export const PANEL = 'rounded-[20px] border border-black/10 bg-white dark:border-white/12 dark:bg-[#1c1d20]'
+/** The soft fill of a quiet control that lies on a surface. */
+export const SOFT = 'bg-current/10 hover:bg-current/15'
+/** What a soft control does under a press. */
+export const PRESS = 'transition-[background-color,scale] duration-150 active:scale-[0.97] motion-reduce:active:scale-100'
+
+// ── Rows of a list that has opened (Menu's, Select's) ───────────────────────
+
+/** One row: 40 px, corners inside the surface's. The state of the pointer or the arrow keys is UI SDK's `data-highlighted`. */
+export const ROW =
+  'relative flex h-10 cursor-pointer items-center gap-2.5 rounded-2xl px-3.5 font-medium whitespace-nowrap outline-none select-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-current/10 [&_svg]:size-4 [&_svg]:shrink-0'
+/** The surface those rows lie on: `<GlassCard {...SURFACE_CARD} className={LIST_SURFACE} />`, or a GlassPopupSurface. */
+export const LIST_SURFACE = 'min-w-44 rounded-3xl p-1.5 text-[15px] text-neutral-900 outline-none dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900'
+
+/** The words on a surface that has opened, dark or light by the tone of its glass, where it is not a list of those rows (a date picker's pane, a question). */
+export const SURFACE_INK = 'text-neutral-900 outline-none dark:text-white data-[glass-tone=dark]:text-white data-[glass-tone=light]:text-neutral-900'
+
+// ── Rows of a list that stays on the page (GlassListbox, GlassSortableList) ──
+
+/** 32, 40 or 48 px with `one` line, 44, 52 or 60 with `two`. */
+export const LIST_ROWS = {
+  sm: { row: 'gap-2 px-3 text-[13px] leading-[18px] [&_svg]:size-3.5', one: 'h-8', two: 'h-11', second: 'text-xs leading-4' },
+  md: { row: 'gap-2.5 px-3.5 text-[15px] leading-5 [&_svg]:size-4', one: 'h-10', two: 'h-13', second: 'text-[13px] leading-[18px]' },
+  lg: { row: 'gap-3 px-4 text-[17px] leading-6 [&_svg]:size-[18px]', one: 'h-12', two: 'h-15', second: 'text-sm leading-5' },
+}
+/** Their corners: the panel's less the room around the rows. */
+export const ROW_CORNERS = 'rounded-[14px]'
+
+// ── Motion ──────────────────────────────────────────────────────────────────
+
+/**
+ * How a small surface comes and goes beside its control (Tooltip's): up from 92% on Dialog's spring
+ * (omega 16, zeta 0.6), out of the control it belongs to, while it fades up; out to 97% and gone in
+ * 150 ms. It reads UI SDK's `data-starting-style`, `data-ending-style`, `data-instant` and `--transform-origin`.
+ */
+export const POP =
+  'origin-(--transform-origin) [transition:opacity_.2s_ease-out,scale_.6s_linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)] data-[starting-style]:scale-[0.92] data-[starting-style]:opacity-0 data-[ending-style]:scale-[0.97] data-[ending-style]:opacity-0 data-[ending-style]:[transition:opacity_.15s_cubic-bezier(0.23,1,0.32,1),scale_.15s_cubic-bezier(0.23,1,0.32,1)] data-[instant]:[transition:none]! motion-reduce:scale-100!'
+/** The same spring as a CSS timing function, for a move over 0.6 s of your own. */
+export const SPRING = 'linear(0,0.094,0.303,0.54,0.752,0.914,1.02,1.076,1.094,1.089,1.07,1.048,1.027,1.011,1,0.993,0.991,0.991,0.993,0.995,1)'
+/** A plain part that moves on the page: 250 ms, nothing under reduced motion. */
+export const EASE = 'duration-[250ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none'
+/** The same for `element.animate()`; ask `still()` first. */
+export const SLIDE = { duration: 250, easing: 'cubic-bezier(0.2,0.8,0.2,1)' }
+/** Whether the visitor asked for less motion. */
+export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+/**
+ * A glass host that goes to a new size or place from script: critically damped, within 2% of it by
+ * 250 ms (Search's quick opening). It never swings: it goes there many times a day, or a minute.
+ */
+export const SETTLE = { omega: Math.sqrt(545), zeta: 1 }
+
+// ── Colours ─────────────────────────────────────────────────────────────────
+
+export type GlassTone = 'neutral' | 'blue' | 'green' | 'orange' | 'red'
+/**
+ * Apple's system colours, as Dialog's buttons take them. `solid` is the fill of a dot or behind a
+ * mark: white on it is 3.5:1 on blue and red and 2.2:1 on green and orange, so words go on a `wash`
+ * and a mark is never the only sign. `text` is words in the colour (4.5:1), `wash` a quiet ground
+ * behind such words.
+ */
+export const TONE: Record<GlassTone, { solid: string; text: string; wash: string }> = {
+  neutral: { solid: 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900', text: 'text-neutral-900 dark:text-white', wash: 'bg-neutral-900/8 dark:bg-white/10' },
+  blue: { solid: 'bg-[#0088ff] text-white dark:bg-[#0091ff]', text: 'text-blue-700 dark:text-blue-400', wash: 'bg-[#0088ff]/12 dark:bg-[#0091ff]/18' },
+  green: { solid: 'bg-[#34c759] text-white dark:bg-[#30d158]', text: 'text-green-800 dark:text-green-400', wash: 'bg-[#34c759]/15 dark:bg-[#30d158]/18' },
+  orange: { solid: 'bg-[#ff8d28] text-white dark:bg-[#ff9230]', text: 'text-orange-800 dark:text-orange-400', wash: 'bg-[#ff8d28]/15 dark:bg-[#ff9230]/18' },
+  red: { solid: 'bg-[#ff383c] text-white dark:bg-[#ff4245]', text: 'text-red-700 dark:text-red-400', wash: 'bg-[#ff383c]/12 dark:bg-[#ff4245]/18' },
+}
+
+/** A small thing that is picked (a filter that is on, a day, a page), with white words of 13 px or so on it: this blue carries them at 4.5:1, which the system's own does not. */
+export const PICKED = 'bg-[#1e6ef4] text-white'
+
+// ── Glyphs ──────────────────────────────────────────────────────────────────
+
+const GLYPHS = {
+  check: 'm5 12.5 4.5 4.5L19 7.5',
+  close: 'M6 6l12 12M18 6 6 18',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  search: 'M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0m2 9-4-4',
+  'chevron-down': 'm6 9 6 6 6-6',
+  'chevron-up': 'm6 15 6-6 6 6',
+  'chevron-left': 'm15 6-6 6 6 6',
+  'chevron-right': 'm9 6 6 6-6 6',
+  'chevrons-up-down': 'm8 9.5 4-4 4 4M8 14.5l4 4 4-4',
+  'arrow-up': 'M12 19V5m-6 6 6-6 6 6',
+  'arrow-down': 'M12 5v14m-6-6 6 6 6-6',
+  'arrow-left': 'M19 12H5m6-6-6 6 6 6',
+  'arrow-right': 'M5 12h14m-6-6 6 6-6 6',
+  calendar: 'M8 3v3.5M16 3v3.5M4 10h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2',
+  clock: 'M12 7.5V12l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  pencil: 'M5 19l1-4L16.2 4.8a2 2 0 0 1 3 3L9 18zM14.5 6.5l3 3',
+  trash: 'M4.5 7h15M9.5 7V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8V7M6.5 7l.8 11.2a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7M10.2 11v5M13.8 11v5',
+  download: 'M12 4v11m-5-5 5 5 5-5M5 19.5h14',
+  upload: 'M12 16V5m-5 5 5-5 5 5M5 19.5h14',
+  file: 'M13.5 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-10zM13.5 3.5v5h5',
+  retry: 'M19.5 12a7.5 7.5 0 1 1-2.3-5.4M17.5 3v4h-4',
+  more: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
+  copy: 'M9 11a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2zM5.5 15A1.5 1.5 0 0 1 4 13.5V6a2 2 0 0 1 2-2h7.5A1.5 1.5 0 0 1 15 5.5',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  play: 'M8 5.5v13l10.5-6.5z',
+  pause: 'M9 5.5v13M15 5.5v13',
+  info: 'M12 11v5.5m0-9h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  success: 'm8 12.3 2.8 2.8L16 9.6M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+  warning: 'M12 9v4.2m0 3.3h.01M10.4 4.3 2.9 17.2A1.9 1.9 0 0 0 4.5 20h15a1.9 1.9 0 0 0 1.6-2.8L13.6 4.3a1.9 1.9 0 0 0-3.2 0',
+  error: 'M12 7.5v5.2m0 3.3h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+} as const
+
+export type GlyphName = keyof typeof GLYPHS
+
+/** The kit's few marks, drawn as Select's and Menu's are: one line, round ends, 16 px or a `size-*` of yours. Your own icons are yours to bring. */
+export function Glyph({ name, className = '', strokeWidth }: { name: GlyphName; className?: string; strokeWidth?: number }) {
+  // (Dots are strokes of no length: they take a heavier pen. A direction turns with the text's.)
+  const dots = name === 'more' || name === 'grip'
+  const turns = /-(left|right)$/.test(name) ? 'rtl:-scale-x-100' : ''
+  const size = /(^|\s)!?size-/.test(className) ? '' : 'size-4'
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill={name === 'play' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={strokeWidth ?? (dots ? 3 : name === 'check' ? 2.4 : 2)} strokeLinecap="round" strokeLinejoin="round" className={`${size} shrink-0 ${turns} ${className}`}>
+      <path d={GLYPHS[name]} />
+    </svg>
+  )
+}
+
+// ── What a browser remembers ────────────────────────────────────────────────
+
+/** Whether what is shown once (a banner, a tour) was closed in this browser, under this name. Where nothing is kept (a private window), it comes back. */
+export const isKept = (key?: string) => {
+  try {
+    return !!key && localStorage.getItem(key) === 'closed'
+  } catch {
+    return false
+  }
+}
+/** Remembers that it was. */
+export const keep = (key: string) => {
+  try {
+    localStorage.setItem(key, 'closed')
+  } catch {}
+}
+
+// ── Hooks ───────────────────────────────────────────────────────────────────
+
+/**
+ * A value that is yours (`value` given) or the component's own (`initial`, then what was chosen), as
+ * every control of the kit takes it. `undefined` says that it is not yours, so a control that can be
+ * empty takes `null` (or an empty string) for "none", and says so on its `value`.
+ */
+export function useValue<T>(value: T | undefined, initial: T, onChange?: (value: T) => void) {
+  const [own, setOwn] = useState(initial)
+  const controlled = value !== undefined
+  const latest = useRef(onChange)
+  latest.current = onChange
+  const set = useCallback(
+    (next: T) => {
+      if (!controlled) setOwn(next)
+      latest.current?.(next)
+    },
+    [controlled],
+  )
+  return [controlled ? value : own, set] as const
+}
+
+const never = () => () => {}
+/** The page's `body`, for what is to stand in it and not where it is written. `undefined` on the server and in the first render, so that both write the same. */
+export const usePageBody = () => useSyncExternalStore<HTMLElement | undefined>(never, () => document.body, () => undefined)
+/** True while React takes over what the server wrote, and false in a page that the browser made. */
+export const useWritten = () => useSyncExternalStore(never, () => false, () => true)
+
+/** A scroll shorter than this (px) says nothing about which way one is going. */
+const SCROLLED = 8
+/** Whether the page, or the box that `root` floats over, is on its way down. `onScroll` is told how far down that page is, each time it scrolls (GlassNavbar). */
+export function useScrolledDown(root: RefObject<HTMLElement | null>, on: boolean, onScroll?: (at: number) => void) {
+  const [down, setDown] = useState(false)
+  const told = useRef(onScroll)
+  told.current = onScroll
+  useEffect(() => {
+    if (!on) return
+    const last = new WeakMap<Element, number>()
+    const hear = (event: Event) => {
+      const el = root.current
+      const page = document.scrollingElement
+      const box = event.target instanceof Element ? event.target : page
+      if (!el || !box || el.contains(box)) return
+      if (box !== page) {
+        const a = box.getBoundingClientRect()
+        const b = el.getBoundingClientRect()
+        if (b.left < a.left || b.right > a.right || b.top < a.top || b.bottom > a.bottom) return
+      }
+      // (Pulled past its ends, a page on a phone comes back by itself.)
+      const at = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight))
+      told.current?.(at)
+      const from = last.get(box) ?? (last.set(box, at), at)
+      if (at > 0 && Math.abs(at - from) < SCROLLED) return
+      last.set(box, at)
+      setDown(at > from)
+    }
+    window.addEventListener('scroll', hear, { capture: true, passive: true })
+    return () => {
+      window.removeEventListener('scroll', hear, { capture: true })
+      setDown(false)
+    }
+  }, [root, on])
+  return down
+}
