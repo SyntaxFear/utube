@@ -1,13 +1,16 @@
-# QuietTube 2
+# UTube
 
 A real iPhone app for YouTube: its own Home, Following, Offline, You, Search and player screens. No ads, and it keeps
 playing with the phone locked or in another app. Works without an account; you can sign in to YouTube in the You tab. Private use only: not for the App Store.
-The first QuietTube (`../QuietTube`) shows YouTube's website instead; both can be installed together.
+Earlier versions are in `Older versions`.
 
 ## Install or update
 
 Unlock the iPhone, then run `./install.sh`.
 The current signing profile ends on 6 July 2027. Run it again around then to renew.
+
+TestFlight (app "UTube App", id 6851792565, internal group "Personal"): raise the build number in `project.yml`, then run `./testflight.sh`.
+Never press "Add for Review": the app is for private use. Store pictures are in `Design/store`.
 
 ## How it works
 
@@ -17,9 +20,10 @@ The current signing profile ends on 6 July 2027. Run it again around then to ren
 - The sleep timer (`App/SleepTimer.swift`) counts in the app and in YouTube's page, so it also works on a locked phone.
 - Ads read out inside videos are skipped with times from the open project SponsorBlock (`App/Data/Sponsors.swift`; data CC BY-NC-SA 4.0,
   sponsor.ajay.app). It only gets four letters of a scrambled video name. Switch it off under the gear in the player.
-- The widget (`Widget`) reads one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`).
+- The widgets (`Widget`: Music controls and Classic player) read one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`). Their buttons are in
+  `App/Shared/MusicButtons.swift` and `App/WidgetRemote.swift`. The question in the car is in `App/InTheCar.swift`.
 - Offline plays your own music files with the app's own player and a 10-band equalizer (`App/Offline`). The files are in the
-  app's folder in the Files app. It takes nothing from YouTube. The equalizer can't work for YouTube's player: iOS gives apps
+  app's folder in the Files app. YouTube sound saved with Download is separate (`App/Offline/YouTubeOffline.swift`). The equalizer can't work for YouTube's player: iOS gives apps
   no sound from streamed video.
 - Signed in, the app can like, subscribe and save to playlists (`App/Data/YouTubeAccount.swift`). The password only goes into
   Google's own page; the sign-in cookie stays in the phone's web storage (`App/Data/Account.swift`).
