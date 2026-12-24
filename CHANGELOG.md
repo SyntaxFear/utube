@@ -1,0 +1,37 @@
+# What changed
+
+## 3.9
+- A ready text for Siri that makes the car automation, with a Copy button
+- First version on TestFlight
+
+## 3.8
+- Widget buttons shrink when pressed
+- Soft taps and smoother buttons in the app
+
+## 3.7
+- New **Classic player** widget with a click wheel
+- More widget controls: 15 seconds back and ahead, sleep timer, speed, tappable Up next, progress bar
+- Widget buttons work more reliably after a pause
+
+## 3.6
+- A fourth, extra large widget size
+- Asks to continue when CarPlay connects
+
+## 3.5
+- Previous, Play/Pause and Next on the widget
+
+## 3.4
+- New name, **UTube**, and a new icon
+
+## 3.3 and 3.2
+- Download: keeps the sound of a video for offline
+- Sleep timer, sponsor skipper and the first widget (built as 3.1)
+
+## 3.0
+- Offline tab for your own music, with a 10-band equalizer
+
+## 2.x
+- The app was written again as a real iPhone app, with sign-in, playlists and likes
+
+## 1.x
+- First version, QuietTube, made from YouTube's website
