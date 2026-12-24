@@ -1,0 +1,16 @@
+name: Something doesn't work
+description: Tell what went wrong
+title: "Problem: "
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: {label: What happened?, description: "What did you do, and what did you see?"}
+    validations: {required: true}
+  - type: dropdown
+    id: where
+    attributes: {label: Where?, options: [Videos, Offline, Widgets, In the car, Account, Something else]}
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Version, placeholder: "3.9"}
