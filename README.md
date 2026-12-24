@@ -1,52 +1,138 @@
-# UTube
+<p align="center"><img src="docs/media/icon.png" width="120" alt="UTube icon"></p>
+<h1 align="center">UTube</h1>
+<p align="center"><b>A calm iPhone player for YouTube and your own music.</b><br>
+No ads, keeps playing with the phone locked, and can be controlled from your Home Screen.</p>
+<p align="center">
+<img src="https://img.shields.io/badge/iPhone-iOS%2026.1%2B-black?logo=apple" alt="iOS 26.1 or later">
+<img src="https://img.shields.io/badge/version-3.9-e0102c" alt="Version 3.9">
+<img src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white" alt="Made with SwiftUI">
+<img src="https://img.shields.io/badge/use-private-555" alt="Private use">
+</p>
 
-A real iPhone app for YouTube: its own Home, Following, Offline, You, Search and player screens. No ads, and it keeps
-playing with the phone locked or in another app. Works without an account; you can sign in to YouTube in the You tab. Private use only: not for the App Store.
-Earlier versions are in `Older versions`.
+<p align="center"><img src="docs/media/demo.gif" width="300" alt="Screen recording of UTube"></p>
+<p align="center"><sub>Playing a song, the equalizer, and both widgets. <a href="docs/media/demo.mp4">Watch it as a video</a>.</sub></p>
 
-## Install or update
+> [!IMPORTANT]
+> UTube is a personal project for its owner's own iPhone. It isn't in the App Store and isn't made by or connected to YouTube or Google.
 
-Unlock the iPhone, then run `./install.sh`.
-The current signing profile ends on 6 July 2027. Run it again around then to renew.
+**On this page:** [What is it?](#what-is-it) · [What it can do](#what-it-can-do) · [How to use it](#how-to-use-it) · [How it works](#how-it-works) · [Privacy](#your-privacy) · [Questions](#questions-and-answers) · [For developers](#for-developers)
 
-TestFlight (app "UTube App", id 6851792565, internal group "Personal"): raise the build number in `project.yml`, then run `./testflight.sh`.
-Never press "Add for Review": the app is for private use. Store pictures are in `Design/store`.
+## What is it?
+
+Think of a radio that plays exactly what you want and never interrupts you. You search for a video or song, press play, put the phone in your pocket, and it keeps going.
+
+| You want to… | With UTube |
+|---|---|
+| Listen with the screen off | Just lock the phone. The sound goes on, and so does the next song |
+| Watch without ads | Ads are removed, and spoken sponsor parts are skipped |
+| Change the song quickly | Press a button on the widget. No need to open the app |
+| Listen without internet | Add your own music files to the **Offline** tab |
+| Fall asleep to music | Set the sleep timer. It stops by itself |
+
+## What it can do
+
+### 🎵 Play videos and music
+- Plays with the phone **locked** or while you use other apps
+- **Up next** list that you can change, plus automatic next video
+- Speed, captions, picture quality and full screen
+- Skips **sponsor parts** inside videos, with an Undo button
+- Hold the picture to play at double speed, tap twice to jump 10 seconds
+
+### 🏠 Find things easily
+- **Home** with topics, **Following** for your channels, and **Search**
+- No Shorts anywhere
+- Sign in to YouTube if you like: playlists, likes, Watch later and subscriptions. It works without an account too
+
+### 📱 Widgets
+Two styles, each in four sizes. The buttons work without opening the app.
+
+<p align="center"><img src="docs/media/widget-controls.png" width="230" alt="Music controls widget"> <img src="docs/media/widget-classic.png" width="230" alt="Classic player widget, white"> <img src="docs/media/widget-classic-black.png" width="230" alt="Classic player widget, black"></p>
+
+- **Music controls:** play, pause, next, previous, 15 seconds back or ahead, sleep timer, speed and Up next
+- **Classic player:** a small screen and a click wheel, like music players from the 2000s. White in light mode, black in dark mode
+
+### 🎧 Offline
+<p align="center"><img src="docs/media/offline.png" width="230" alt="Offline tab"> <img src="docs/media/player.png" width="230" alt="The big player"> <img src="docs/media/equalizer.png" width="230" alt="Equalizer"></p>
+
+- Add your own **MP3, M4A, FLAC or WAV** files and play them anywhere
+- **Equalizer** with 10 sliders and ready-made sounds such as Bass boost, Voice and Rock
+- Shuffle, repeat, speed and sleep timer
+- **Download** under a video keeps its sound for offline. It is still experimental and may fail for some videos
+
+### 🚗 In the car
+<p align="center"><img src="docs/media/car.png" width="230" alt="In the car settings"></p>
+
+When the iPhone connects to CarPlay, UTube asks: **Continue**, **Start again** or **Not now**. Music that is already playing just goes on. This has not been tried in a real car yet.
+
+### 😴 Small things that help
+- **Sleep timer:** after some minutes, or when the song ends
+- **Soft taps:** you feel the main buttons under your finger
+- **Dark mode**, larger text and VoiceOver
+
+## How to use it
+
+1. **Get it:** open the TestFlight app on the iPhone, accept the invitation and tap **Install**.
+2. **Play something:** open **Search**, type a name and tap a video.
+3. **Lock the phone:** the sound goes on.
+4. **Add a widget:** hold the UTube icon and pick a size. For the Classic player, hold an empty spot, then **Edit → Add Widget → UTube** and swipe.
+5. **Add your own music:** open **Offline** and tap **+**.
+6. **Use it in the car:** open **You → ⋯ → In the car** and follow the steps there.
+
+> [!TIP]
+> The biggest widget needs an empty Home Screen page.
 
 ## How it works
 
-- Lists, search, comments and channels come straight from the service YouTube's own mobile site uses (`App/Data/YouTube.swift`).
-- Videos play in YouTube's own player, inside a hidden web page that shows only the picture (`App/Player`, `App/Web`).
-  The page loads once when the app opens, so each video after that starts in about a second.
-- The sleep timer (`App/SleepTimer.swift`) counts in the app and in YouTube's page, so it also works on a locked phone.
-- Ads read out inside videos are skipped with times from the open project SponsorBlock (`App/Data/Sponsors.swift`; data CC BY-NC-SA 4.0,
-  sponsor.ajay.app). It only gets four letters of a scrambled video name. Switch it off under the gear in the player.
-- The widgets (`Widget`: Music controls and Classic player) read one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`). Their buttons are in
-  `App/Shared/MusicButtons.swift` and `App/WidgetRemote.swift`. The question in the car is in `App/InTheCar.swift`.
-- Offline plays your own music files with the app's own player and a 10-band equalizer (`App/Offline`). The files are in the
-  app's folder in the Files app. YouTube sound saved with Download is separate (`App/Offline/YouTubeOffline.swift`). The equalizer can't work for YouTube's player: iOS gives apps
-  no sound from streamed video.
-- Signed in, the app can like, subscribe and save to playlists (`App/Data/YouTubeAccount.swift`). The password only goes into
-  Google's own page; the sign-in cookie stays in the phone's web storage (`App/Data/Account.swift`).
-- Followed channels, history and searches are kept only on the phone (`library.json`). Home recommendations come from
-  YouTube, based on what this app has played (an anonymous visitor name, no account).
+No technical words needed:
 
-## If something stops working
+1. You choose a video. UTube asks YouTube for it, like the YouTube website does.
+2. YouTube's own player plays it, but UTube shows only the picture with its own buttons.
+3. Ads are taken out before they start.
+4. When a video ends, UTube starts the next one, even with the phone locked.
+5. UTube writes a small note about what is playing. The widgets read that note, so they always show the right song.
 
-| What you see | Look at |
+```mermaid
+flowchart LR
+  You([You press Play]) --> App[UTube]
+  App --> YT[(YouTube)]
+  App --> Files[(Your music files)]
+  App --> Sound([Sound, also when locked])
+  App --> Widget[Widgets]
+  Widget -->|Next, Pause…| App
+```
+
+## Your privacy
+
+- UTube has **no server of its own**, no tracking and no ads.
+- Your history, searches and music stay **on the iPhone**.
+- You type your password only on **Google's own page**. UTube never sees or stores it.
+- YouTube knows which videos are played, as on its website.
+- To skip sponsor parts, UTube asks the open project SponsorBlock. It sends only a small scrambled piece of the video's name.
+
+## Questions and answers
+
+<details><summary><b>Do I need a YouTube account?</b></summary><br>No. You only need one for your playlists, likes and subscriptions.</details>
+<details><summary><b>Why does the equalizer not work for YouTube videos?</b></summary><br>Apple doesn't give apps the sound of streamed video, so it can only change your own music and downloaded sound.</details>
+<details><summary><b>Why don't the widget buttons vibrate?</b></summary><br>Apple doesn't allow it. The buttons shrink under your finger instead.</details>
+<details><summary><b>A widget button did nothing. Why?</b></summary><br>Right after you return to the Home Screen, a widget needs about two seconds to wake up. Tap again.</details>
+<details><summary><b>Will it stop working one day?</b></summary><br>It can. If YouTube changes something, a list or the player may need an update. A TestFlight version also ends after 90 days, and then a new one is needed.</details>
+
+## For developers
+
+| Page | What it is about |
 |---|---|
-| A list or screen is empty | Run `Tests/check.sh`. It names the broken list; fix it in `App/Data/Reader.swift` |
-| Ads are back, or videos start after 10 seconds | `App/Web/adblock.js` (same file as in the first QuietTube), `App/Web/ad-rules.json` |
-| Videos don't start at all, or controls do nothing | `App/Web/player.js` |
-| Sound stops when you lock or leave | `App/Player/GaplessBackground.swift`, `App/Web/background.js` |
+| [How it is built](docs/TECHNICAL.md) | Structure, building, tests, and what to do when something breaks |
+| [What changed](CHANGELOG.md) | Every version |
+| [Security](SECURITY.md) | How sign-in is protected |
 
-Ad rules to compare with: `quick-fixes.txt` in github.com/uBlockOrigin/uAssets.
+```sh
+xcodegen generate   # make the Xcode project
+./install.sh        # put it on your iPhone
+./testflight.sh     # send it to TestFlight
+```
 
-## Tests
+## Thanks and rights
 
-- `node --test Tests/*.mjs`: ad removal, background playing, player page
-- `Tests/Player` (in Xcode: Product > Test): what plays next, internet drops, history, playlists
-- `Tests/phone-timings.sh`: how fast videos started on the real iPhone (numbers only)
-- `Tests/check.sh`: asks the real YouTube for every list and checks it can be read
+Sponsor times come from [SponsorBlock](https://sponsor.ajay.app) (data under CC BY-NC-SA 4.0). YouTube is a trademark of Google LLC. iPhone and CarPlay are trademarks of Apple Inc.
 
-In the simulator the app is always muted. The test switches are in `App/TestSupport.swift`.
-The icon is the picture `Design/icon/chosen.png`; `swift Design/make-icon.swift` makes its dark and launch versions. The project file comes from `project.yml` with `xcodegen generate`.
+© 2026 Levan Parastashvili. All rights reserved. See [LICENSE](LICENSE).
