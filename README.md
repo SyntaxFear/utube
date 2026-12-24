@@ -92,13 +92,12 @@ No technical words needed:
 5. UTube writes a small note about what is playing. The widgets read that note, so they always show the right song.
 
 ```mermaid
-flowchart LR
+flowchart TB
   You([You press Play]) --> App[UTube]
   App --> YT[(YouTube)]
   App --> Files[(Your music files)]
-  App --> Sound([Sound, also when locked])
-  App --> Widget[Widgets]
-  Widget -->|Next, Pause…| App
+  App --> Sound([Sound])
+  App <-->|"song and buttons"| Widget[Widgets]
 ```
 
 ## Your privacy

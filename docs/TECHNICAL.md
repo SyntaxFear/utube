@@ -5,7 +5,7 @@ For developers. The [README](../README.md) explains the app in simple words.
 ## The big picture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph iPhone
     Screens["Screens<br/>(SwiftUI)"] --> Player["Video player<br/>(hidden web page)"]
     Screens --> Songs["Offline player<br/>+ equalizer"]
