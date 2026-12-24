@@ -4,10 +4,15 @@ import { SONGS, click, music, useMusic } from './music'
 
 /** The wheel over the list of songs: which one it is at, its motion, and a tick for each it passes. It goes along when the song changes, and comes back to it when left alone. */
 export function useBrowse(rest = 7000): [number, Turning] {
-  const { at, playing } = useMusic()
-  const [picked, turning] = useTurning(SONGS.length, at)
+  const { at, playing, picked: left } = useMusic()
+  // (It begins where the last wheel was left, on whatever page that was.)
+  const [picked, turning] = useTurning(SONGS.length, left)
   const before = useRef(picked)
-  useEffect(() => turning.to(at), [at, turning])
+  const on = useRef(at)
+  useEffect(() => {
+    if (on.current !== at) turning.to(at)
+    on.current = at
+  }, [at, turning])
   useEffect(() => {
     if (before.current !== picked && turning.motion.held) click()
     before.current = picked

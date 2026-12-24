@@ -15,7 +15,7 @@ const IN_APP = { title: 'Everything in one place', text: 'Search, history, speed
 const views: Record<string, { label: string; title: string; text: string }> = {
   widget: { label: 'Widget', title: 'Music on your Home Screen', text: 'Pause, skip or set the sleep timer without opening the app. Try it: this iPhone works.' },
   classic: { label: 'Classic', title: 'The click wheel is back', text: 'A second widget that looks and works like an old music player.' },
-  sound: { label: 'Sound', title: 'Shape your sound', text: 'A ten band equalizer for your own music. Move a slider and listen.' },
+  sound: { label: 'Sound', title: 'Shape your sound', text: 'A ten-band equalizer for your own music. Move a slider and listen.' },
   offline: { label: 'Offline', title: 'No internet needed', text: 'Add your own files and they play anywhere.' },
 }
 const tabs: PhoneView[] = ['widget', 'classic', 'sound', 'offline']
@@ -39,11 +39,11 @@ function Hero() {
           <a href="#iphone" className={LINK}>See it on iPhone</a>
         </div>
       </div>
-      <div ref={card} className="relative isolate flex h-[calc(var(--k)*33.75rem)] flex-col items-center justify-between overflow-hidden rounded-[calc(var(--k)*2.25rem)] p-7 [--wheel:calc(var(--k)*16.5rem)] max-md:-mx-2.5 sm:h-[calc(var(--k)*37.5rem)] sm:p-9 sm:[--wheel:calc(var(--k)*18.75rem)] low:h-[max(15.5rem,calc(100svh-6rem))]! low:flex-row! low:p-6! low:[--wheel:min(56svh,15rem)]!">
+      <div ref={card} className="relative isolate flex h-[calc(var(--k)*33.75rem)] flex-col items-center justify-between overflow-hidden rounded-[calc(var(--k)*2.25rem)] p-7 [--wheel:calc(var(--k)*16.5rem)] max-md:-mx-2.5 sm:h-[calc(var(--k)*37.5rem)] sm:p-9 sm:[--wheel:calc(var(--k)*18.75rem)] low:h-[max(15.5rem,calc(100svh-6rem))]! low:flex-row! low:p-6! low:[--wheel:min(50svh,14rem)]!">
         <LiquidInk legible colors={song.colors} turning={turning} middle={[0.5, 0.31]} calm={0.9} />
         <Cover song={picked} size={300} className="absolute top-7 right-7 size-[calc(var(--k)*5.75rem)] rounded-[calc(var(--k)*1.25rem)] shadow-[0_10px_26px_rgb(0_0_0/0.2)] sm:top-9 sm:right-9 sm:size-[calc(var(--k)*6.75rem)] low:top-auto! low:right-auto! low:bottom-6 low:left-6 low:size-14! low:rounded-xl!" />
         <div className="w-full pr-[calc(var(--k)*6.75rem)] sm:pr-[calc(var(--k)*8.125rem)] low:self-start low:pr-3!" aria-live="polite">
-          <p className="text-[clamp(30px,3.6vw,calc(var(--k)*2.625rem))] leading-none font-extrabold tracking-[-0.045em] text-balance low:text-[1.5rem]!"><GlassSwap>{song.title}</GlassSwap></p>
+          <p className="text-[clamp(30px,3.6vw,calc(var(--k)*2.625rem))] leading-none font-extrabold tracking-[-0.045em] text-balance low:text-[1.375rem]!"><GlassSwap>{song.title}</GlassSwap></p>
           <p className="mt-2.5 text-[calc(var(--k)*1.125rem)] leading-snug font-medium low:text-base!"><GlassSwap>{song.artist}</GlassSwap></p>
           <p className="flex items-center gap-2 text-[calc(var(--k)*1rem)] font-medium text-ink/75">
             <span><GlassSwap>{`${song.style}, ${song.year}`}</GlassSwap></span>

@@ -2,10 +2,10 @@
 import type { ReactNode } from 'react'
 
 type Icon = { className?: string }
-const fill = (box: string, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={className} fill="currentColor">{path}</svg>
+const fill = (box: string, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={`overflow-visible ${className}`} fill="currentColor">{path}</svg>
 /** The same sign the other way round. (Inside the drawing: the wave's picture of the page does not know mirrored elements.) */
 const back = (width: number, height: number, path: ReactNode) => fill(`0 0 ${width} ${height}`, <g transform={`matrix(-1 0 0 1 ${width} 0)`}>{path}</g>)
-const line = (box: string, width: number, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">{path}</svg>
+const line = (box: string, width: number, path: ReactNode) => ({ className = '' }: Icon) => <svg viewBox={box} aria-hidden className={`overflow-visible ${className}`} fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" strokeLinejoin="round">{path}</svg>
 
 export const Play = fill('0 0 24 26', <path d="M2 3.200v19.600c0 1.900 2 3 3.600 2l16.200-9.800c1.500-.9 1.500-3.100 0-4L5.600 1.200C4 .2 2 1.300 2 3.200Z" />)
 export const Pause = fill('0 0 24 32', <><rect x="0" width="9" height="32" rx="2" /><rect x="15" width="9" height="32" rx="2" /></>)
@@ -36,7 +36,7 @@ export const Choose = line('0 0 10 14', 1.700, <path d="m1.500 5 3.500-3.500L8.5
 export const Signal = fill('0 0 23 15', <><rect y="9.500" width="4.200" height="5.500" rx="1.300" /><rect x="6.200" y="6.600" width="4.200" height="8.400" rx="1.300" /><rect x="12.400" y="3.400" width="4.200" height="11.600" rx="1.300" /><rect x="18.600" width="4.200" height="15" rx="1.300" /></>)
 export const Wifi = line('0 0 21 15', 2.500, <><path strokeLinecap="butt" d="M1.200 5.500a13.300 13.300 0 0 1 18.600 0M4.700 9a8.300 8.300 0 0 1 11.600 0" /><path fill="currentColor" stroke="none" d="M7.300 11.700a4.700 4.700 0 0 1 6.400 0c.2.200.2.500 0 .7l-2.700 2.400a.8.800 0 0 1-1 0l-2.700-2.400a.5.500 0 0 1 0-.7Z" /></>)
 export const Fifteen = ({ back = false, className = '' }: Icon & { back?: boolean }) => (
-  <svg viewBox="0 0 24 26" aria-hidden className={className} fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round">
+  <svg viewBox="0 0 24 26" aria-hidden className={`overflow-visible ${className}`} fill="none" stroke="currentColor" strokeWidth="1.700" strokeLinecap="round">
     <g transform={back ? 'matrix(-1 0 0 1 24 0)' : undefined}><path d="M16.500 5.200A10.200 10.200 0 1 1 9 4.900" /><path fill="currentColor" stroke="none" d="M10.500 1.300v5.900c0 .6.600.900 1.100.600l5-3c.4-.3.4-.8 0-1.100l-5-3c-.5-.3-1.100 0-1.100.600Z" /></g>
     <text x="12" y="18.400" textAnchor="middle" fontSize="9.500" fontWeight="600" fill="currentColor" stroke="none">15</text>
   </svg>

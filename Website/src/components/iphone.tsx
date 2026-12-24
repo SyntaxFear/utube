@@ -24,6 +24,8 @@ const TABS: { value: Tab; label: string; icon: ReactNode }[] = [
 const isTab = (view: PhoneView): view is Tab => TABS.some(({ value }) => value === view)
 const RED = '#ff383c'
 const GREY = 'text-[#85858a]'
+/** Around what is steered through an unseen control. */
+const AROUND = 'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2788f5]'
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2788f5]'
 /** What gives under a finger, and springs back. */
 const PRESS = `cursor-pointer transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-88 active:duration-100 ${FOCUS}`
@@ -64,7 +66,7 @@ function Status({ light }: { light: boolean }) {
 // ── The Home Screen ────────────────────────────────────────────────────────────
 
 const Bar = ({ seconds, length, color, className = '', style }: { seconds: number; length: number; color: string; className?: string; style?: CSSProperties }) => (
-  <span className={`relative block ${className}`} style={style}>
+  <span className={`relative block rounded-full ${AROUND} ${className}`} style={style}>
     <span aria-hidden className="absolute inset-0 overflow-hidden rounded-full bg-black/8"><span className="block h-full origin-left transition-transform duration-250 ease-linear" style={{ background: color, transform: `scaleX(${Math.min(1, seconds / length)})` }} /></span>
     <input type="range" aria-label="Place in the song" min={0} max={Math.floor(length)} value={Math.min(Math.floor(seconds), Math.floor(length))} onChange={(event) => music.seek(Number(event.target.value))} className="absolute inset-x-0 top-1/2 m-0 h-26 w-full -translate-y-1/2 cursor-pointer opacity-0" />
   </span>
@@ -112,7 +114,7 @@ function Classic({ onMenu }: { onMenu: () => void }) {
         <div style={box(213, 101, 124)}><p className="t-19 lh-21 font-bold">{song.title}</p><p className="t-15 lh-18 mt-4 text-[#48484a]">{song.artist}</p><p className="t-13 lh-16 mt-7 text-[#7a7a7c]">Next: {SONGS[upNext(now)[0]].title}</p></div>
         <span style={box(6, 245, 40)} className="t-11 tabular-nums">{clock(seconds)}</span>
         <Bar seconds={seconds} length={song.length} color="#3f7fd9" style={box(52, 249.5, 238, 4.5)} />
-        <span style={box(294, 245, 42)} className="t-11 text-right tabular-nums">-{clock(Math.max(0, song.length - seconds))}</span>
+        <span style={box(294, 245, 42)} className="t-11 text-right tabular-nums">-{clock(song.length - Math.min(song.length, Math.floor(seconds)))}</span>
       </div>
       <div style={box(60.5, 325, 257, 257)} className="rounded-full border-[length:calc(1*var(--pt))] border-[#b0b0b2] bg-linear-to-b from-[#dedede] to-[#c9c9c9]">
         <button type="button" aria-label="Open the list" onClick={onMenu} style={box(83, 14, 90, 46)} className={`t-21 font-bold ${sign}`}>MENU</button>
@@ -128,8 +130,10 @@ function Classic({ onMenu }: { onMenu: () => void }) {
 function HomeScreen({ page, away, onView }: { page: 'widget' | 'classic'; away: boolean; onView: (view: PhoneView) => void }) {
   const { at, playing } = useMusic()
   return (
-    <div inert={away} className={`absolute inset-0 isolate overflow-hidden bg-black transition-[scale,filter] duration-500 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${away ? 'scale-92 blur-[8px]' : ''}`}>
+    <div inert={away} className="absolute inset-0 isolate overflow-hidden bg-black">
       <LiquidInk colors={SONGS[at].night} flowing={playing && !away} seed={3} />
+      {/* (The wallpaper stays where it is, only what lies on it steps back: a blurred edge would let the black under it through.) */}
+      <div className={`absolute inset-0 transition-[scale,filter] duration-500 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${away ? 'scale-92 blur-[6px]' : ''}`}>
       <div className="absolute inset-0 flex w-880 touch-pan-y transition-transform duration-500 ease-[cubic-bezier(.32,.72,0,1)]" style={{ transform: `translateX(${page === 'classic' ? -50 : 0}%)` }}>
         {(['widget', 'classic'] as const).map((name) => (
           <div key={name} inert={page !== name} className="relative h-full w-440 shrink-0">
@@ -144,6 +148,7 @@ function HomeScreen({ page, away, onView }: { page: 'widget' | 'classic'; away: 
       <GlassCard live={!away} surface="clear" adaptive={false} style={{ ...box(17.5, 822, 405.5, 116.5), ...FAINT }} className="r-40 text-white!">
         <button type="button" aria-label="UTube" onClick={() => onView('offline')} style={box(168.75, 24.5, 68, 68)} className={PRESS}><img src="/icon.png" alt="" draggable={false} className="size-full" /></button>
       </GlassCard>
+      </div>
     </div>
   )
 }
@@ -224,10 +229,16 @@ function HomeTab({ onOpen }: { onOpen: () => void }) {
 
 function You({ onOpen }: { onOpen: () => void }) {
   const { played } = useMusic()
+  const [menu, setMenu] = useState(false)
   return (
     <>
       <Title>You</Title>
-      {played.length > 0 && <button type="button" onClick={music.forget} style={{ ...box(290, 66, 134, 36), color: RED }} className={`t-15 text-right ${PRESS}`}>Clear history</button>}
+      <Round x={406} y={84} label="History" onPress={() => setMenu(!menu)}><I.Dots className="h-4 w-18" /></Round>
+      {menu && (
+        <GlassCard surface="frosted" tintAmount="tinted" style={box(204, 112, 220)} className="r-28 z-10 rounded-3xl p-6 text-black!">
+          <button type="button" disabled={!played.length} onClick={() => { music.forget(); setMenu(false) }} style={{ color: RED }} className={`t-17 r-22 flex h-44 w-full cursor-pointer items-center px-14 active:bg-black/6 disabled:opacity-40 ${FOCUS}`}>Clear history</button>
+        </GlassCard>
+      )}
       {played.length > 0 ? <p style={box(16, 122, 300)} className={`t-15 lh-20 font-semibold ${GREY}`}>Played today</p> : <p style={box(60, 420, 320)} className={`t-17 lh-22 text-center ${GREY}`}>Songs you play show up here.</p>}
       {played.map((song, i) => <Row key={song} song={song} y={146 + i * 62} onOpen={onOpen} />)}
     </>
@@ -277,24 +288,24 @@ function App({ tab, onView }: { tab: Tab; onView: (view: PhoneView) => void }) {
   )
 }
 
-function Sheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function Sheet({ open, still, onClose }: { open: boolean; still: boolean; onClose: () => void }) {
   const { eq, bands } = useMusic()
   const name = Object.keys(SOUNDS).find((key) => SOUNDS[key].every((v, i) => v === bands[i])) ?? 'Custom'
   return (
     <>
-      <div onClick={onClose} className={`absolute inset-0 bg-black transition-opacity duration-400 ${open ? 'opacity-20' : 'pointer-events-none opacity-0'}`} />
-      <div inert={!open} role="dialog" aria-label="Equalizer" className={`smooth r-46 absolute top-318.5 left-8 h-629.5 w-424 bg-white transition-[translate,visibility] duration-450 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${open ? '' : 'invisible translate-y-[110%]'}`}>
+      <div onClick={onClose} className={`absolute inset-0 bg-black ${still ? 'transition-none!' : ''} transition-opacity duration-400 ${open ? 'opacity-20' : 'pointer-events-none opacity-0'}`} />
+      <div inert={!open} role="dialog" aria-label="Equalizer" className={`${still ? 'transition-none!' : ''} smooth r-46 absolute top-318.5 left-8 h-629.5 w-424 bg-white transition-[translate,visibility] duration-450 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${open ? '' : 'invisible translate-y-[110%]'}`}>
         <span aria-hidden className="absolute top-5.5 left-183 h-4 w-58 rounded-full bg-[#c4c4c6]" />
         <p style={box(100, 29.500, 224)} className="t-17 lh-22 text-center font-semibold">Equalizer</p>
         <GlassCard surface="hybrid" style={box(333, 19, 72, 43)} className="rounded-full"><button type="button" onClick={onClose} style={{ color: RED }} className={`t-17 size-full rounded-full font-semibold ${PRESS}`}>Done</button></GlassCard>
         <p style={box(19.5, 81.5, 200)} className="t-17 lh-22 font-semibold">Equalizer</p>
         <div style={box(330, 77, 76, 31)} ref={(el) => el?.querySelector('[role=switch]')?.setAttribute('aria-label', 'Equalizer')} className="flex items-center justify-end"><Switch size="sm" theme="light" label="" checked={eq} color={RED} onChange={(on) => music.equalize({ eq: on })} /></div>
         <p style={box(19.5, 133.5, 200)} className="t-17 lh-22">Sound</p>
-        <label style={{ ...box(190, 122, 215, 45), color: RED }} className="flex items-center justify-end gap-6"><span className="t-17">{name}</span><I.Choose className="h-13 w-9" />
+        <label style={{ ...box(190, 122, 215, 45), color: RED }} className={`r-10 flex items-center justify-end gap-6 ${AROUND}`}><span className="t-17">{name}</span><I.Choose className="h-13 w-9" />
           <select aria-label="Sound" value={name} onChange={(event) => music.equalize({ eq: true, bands: SOUNDS[event.target.value] })} className="absolute inset-0 size-full cursor-pointer text-[16px] text-black opacity-0">{name === 'Custom' && <option disabled>Custom</option>}{Object.keys(SOUNDS).map((key) => <option key={key}>{key}</option>)}</select>
         </label>
         {BANDS.map((hz, i) => (
-          <label key={hz} style={box(19.2 + i * 38.55, 182, 38.5, 226)} className={`t-11 text-center tabular-nums transition-opacity ${GREY} ${eq ? '' : 'opacity-55'}`}>
+          <label key={hz} style={box(19.2 + i * 38.55, 182, 38.5, 226)} className={`t-11 r-10 text-center tabular-nums transition-opacity ${AROUND} ${GREY} ${eq ? '' : 'opacity-55'}`}>
             <span className="lh-15 absolute inset-x-0 top-0">{bands[i] > 0 ? `+${bands[i]}` : bands[i]}</span>
             <span className="absolute top-19.5 left-1/2 h-184 w-5 -translate-x-1/2 rounded-full bg-[#e5e5e7]" />
             <span className="absolute top-111 left-1/2 h-1 w-13 -translate-x-1/2 bg-[#b4b4b8]" />
@@ -323,7 +334,7 @@ function Scrubber({ seconds, length }: { seconds: number; length: number }) {
   }
   return (
     <>
-    <span className="relative block h-36 w-full">
+    <span className={`relative block h-36 w-full rounded-full ${AROUND}`}>
       <span aria-hidden className="absolute inset-x-0 top-15.5 h-5 rounded-full bg-[#e5e5e7]" />
       <span aria-hidden className="absolute top-15.5 left-0 h-5 rounded-full" style={{ background: RED, width: `calc(${at} * (100% - 37 * var(--pt)) + ${18 * at + 9} * var(--pt))` }} />
       <span aria-hidden className={`absolute top-6 h-24 w-37 transition-transform duration-300 ease-[cubic-bezier(.2,1.500,.4,1)] ${held === null ? '' : 'scale-140'}`} style={{ left: `calc(${at} * (100% - 37 * var(--pt)))` }}>
@@ -332,19 +343,19 @@ function Scrubber({ seconds, length }: { seconds: number; length: number }) {
       <input type="range" aria-label="Place in the song" aria-valuetext={`${clock(held ?? seconds)} of ${clock(length)}`} min={0} max={length} step={0.5} value={held ?? seconds} onPointerDown={() => setHeld(seconds)} onChange={(event) => (held === null ? music.seek(Number(event.target.value)) : setHeld(Number(event.target.value)))} onPointerUp={let_} onPointerCancel={let_} className="absolute inset-0 m-0 size-full cursor-pointer touch-none opacity-0" />
     </span>
     <span className={`t-12 lh-16 absolute top-33 left-0.5 tabular-nums ${GREY}`}>{clock(now)}</span>
-    <span className={`t-12 lh-16 absolute top-33 right-0.5 tabular-nums ${GREY}`}>-{clock(Math.max(0, length - now))}</span>
+    <span className={`t-12 lh-16 absolute top-33 right-0.5 tabular-nums ${GREY}`}>-{clock(length - Math.min(length, Math.floor(now)))}</span>
     </>
   )
 }
 
-function Player({ open, sheet, onView, back }: { open: boolean; sheet: boolean; onView: (view: PhoneView) => void; back: Tab }) {
+function Player({ open, sheet, still, onView, back }: { open: boolean; sheet: boolean; still: boolean; onView: (view: PhoneView) => void; back: Tab }) {
   const { at, playing, speed, sleep, eq, shuffle, repeat } = useMusic()
   const seconds = useSeconds()
   const song = SONGS[at]
   const down = useRef(0)
   const foot = (x: number, label: string, on: boolean, act: () => void, icon: ReactNode) => <button type="button" aria-label={label} aria-pressed={on} onClick={act} style={{ ...box(x - 24, 866, 48, 48), color: on ? RED : undefined }} className={`grid place-items-center ${PRESS}`}>{icon}</button>
   return (
-    <div inert={!open} className={`absolute inset-0 isolate overflow-hidden bg-white transition-[translate,visibility] duration-500 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${open ? '' : 'invisible translate-y-full'}`}>
+    <div inert={!open} className={`absolute inset-0 isolate overflow-hidden bg-white ${still ? 'transition-none!' : ''} transition-[translate,visibility] duration-500 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${open ? '' : 'invisible translate-y-full'}`}>
       <div inert={sheet} className="absolute inset-0" onPointerDown={(event) => { down.current = (event.target as Element).closest('button,input,[role=slider]') ? NaN : event.clientY }} onPointerUp={(event) => { if (event.clientY - down.current > 70) onView(back) }}>
         {/* From here it is pulled down with a finger. (Elsewhere a finger scrolls the page.) */}
         <span aria-hidden className="absolute inset-x-0 top-0 h-178 touch-none" />
@@ -364,7 +375,7 @@ function Player({ open, sheet, onView, back }: { open: boolean; sheet: boolean; 
         {foot(307, 'Equalizer', eq, () => onView('sound'), <I.Sliders className="size-18" />)}
         {foot(394, 'Speakers', false, music.speakers, <I.AirPlay className="size-19" />)}
       </div>
-      <Sheet open={open && sheet} onClose={() => onView('player')} />
+      <Sheet open={open && sheet} still={still} onClose={() => onView('player')} />
     </div>
   )
 }
@@ -378,6 +389,9 @@ export function IPhone({ view, onView }: { view: PhoneView; onView: (view: Phone
   if (home) page.current = view
   if (isTab(view)) tab.current = view
   const screen = useRef<HTMLDivElement>(null)
+  /** What the app shows. On the way home it goes on showing it: it is put away as it was. */
+  const inApp = useRef<PhoneView>('offline')
+  if (!home) inApp.current = view
   // The app is there from the first time it is opened. (Its glass costs nothing until then.)
   const [opened, setOpened] = useState(false)
   useEffect(() => {
@@ -394,9 +408,12 @@ export function IPhone({ view, onView }: { view: PhoneView; onView: (view: Phone
   // The keyboard goes along: what had the focus is put away with its screen, and what takes over gets it.
   const inside = useRef(false)
   const was = useRef(view)
+  /** Straight from the Home Screen: the player is there as the app opens, and does not come up after it. */
+  const wasHome = useRef(home)
   useEffect(() => {
     const before = was.current
     was.current = view
+    wasHome.current = home
     const lost = () => { const el = document.activeElement; return !el || el === document.body || !!el.closest('[inert]') }
     if (before === view || !inside.current || !lost()) return
     const name = view === 'sound' ? 'Done' : view === 'player' ? (before === 'sound' ? 'Equalizer' : 'Close the player') : isTab(view) ? (before === 'player' || before === 'sound' ? 'Open the player' : '') : before === 'widget' || before === 'classic' ? 'Play' : 'UTube'
@@ -408,7 +425,7 @@ export function IPhone({ view, onView }: { view: PhoneView; onView: (view: Phone
       next?.focus({ preventScroll: true })
     }, 80)
     return () => clearTimeout(id)
-  }, [view])
+  }, [view, home])
   useEffect(() => {
     const at = (event: FocusEvent) => { inside.current = !!screen.current?.contains(event.target as Node) }
     addEventListener('focusin', at)
@@ -446,12 +463,12 @@ export function IPhone({ view, onView }: { view: PhoneView; onView: (view: Phone
       >
         <HomeScreen page={page.current} away={!home} onView={onView} />
         {/* The app opens out of its icon in the dock, and goes back into it. */}
-        <div inert={home} onTransitionEnd={() => { if (screen.current) followGlass(screen.current) }} className={`absolute inset-0 origin-[50%_92%] overflow-hidden bg-white transition-[scale,opacity,border-radius,visibility] duration-450 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${home ? 'r-200 invisible scale-15 opacity-0' : 'r-62'}`}>
-          {(opened || !home) && <div inert={!isTab(view)}><App tab={tab.current} onView={onView} /></div>}
-          {(opened || !home) && <Player open={view === 'player' || view === 'sound'} sheet={view === 'sound'} onView={onView} back={tab.current} />}
+        <div inert={home} onTransitionEnd={() => { if (screen.current) followGlass(screen.current) }} className={`absolute inset-0 origin-[50%_92%] overflow-hidden bg-white ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${home ? 'r-200 invisible scale-15 opacity-0 [transition:scale_.45s,border-radius_.45s,opacity_.12s_.3s,visibility_.45s]' : 'r-62 [transition:scale_.45s,border-radius_.45s,opacity_.1s,visibility_.45s]'}`}>
+          {(opened || !home) && <div inert={!isTab(inApp.current)}><App tab={tab.current} onView={onView} /></div>}
+          {(opened || !home) && <Player open={!isTab(inApp.current)} sheet={inApp.current === 'sound'} still={wasHome.current} onView={onView} back={tab.current} />}
         </div>
         <Status light={home} />
-        <button type="button" aria-label="Go to the Home Screen" tabIndex={home ? -1 : 0} onClick={() => onView(page.current)} className={`absolute bottom-0 left-1/2 z-30 grid h-30 w-300 touch-none -translate-x-1/2 cursor-pointer place-items-end justify-center pb-8 ${FOCUS}`}><span className={`h-5 w-148 rounded-full transition-colors ${home ? 'bg-white' : 'bg-black'}`} /></button>
+        <button type="button" aria-label="Go to the Home Screen" tabIndex={home ? -1 : 0} onClick={() => onView(page.current)} className={`absolute bottom-0 left-1/2 z-30 grid h-30 w-300 touch-none -translate-x-1/2 cursor-pointer place-items-end justify-center pb-8 ${FOCUS}`}><span className={`h-5 w-148 rounded-full bg-black transition-opacity ${home ? 'opacity-0' : ''}`} /></button>
       </div>
       {/* The black frame again, over the screen's edge: from below it alone, Chrome sometimes leaves a corner of it out. */}
       <div aria-hidden className="r-74 pointer-events-none absolute inset-4.5 border-[length:calc(10.75*var(--pt))] border-black" />

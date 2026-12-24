@@ -72,7 +72,7 @@ export function Listening({ list: opens = false }: { list?: boolean }) {
             <ul ref={rows} className="transition-transform duration-200 ease-out" style={{ transform: `translateY(calc(var(--k) * ${-first * 41}px))` }}>
               {SONGS.map(({ title, artist, style }, i) => (
                 <li key={title}>
-                  <button type="button" tabIndex={i < first || i >= first + ROWS ? -1 : 0} aria-current={i === at || undefined} onClick={() => play(i)} className={`flex h-[calc(var(--k)*41px)] w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 text-left ${i === picked ? 'bg-ink text-white' : ''}`}>
+                  <button type="button" tabIndex={i < first || i >= first + ROWS ? -1 : 0} aria-current={i === at || undefined} onFocus={() => turning.to(i)} onClick={() => play(i)} className={`flex h-[calc(var(--k)*41px)] w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 text-left ${i === picked ? 'bg-ink text-white' : ''}`}>
                     <Cover song={i} className="size-[calc(var(--k)*28px)] rounded-lg" />
                     <span className="min-w-0 flex-1 truncate text-[calc(var(--k)*16px)] font-semibold">{title}</span>
                     <span className={`shrink-0 text-[calc(var(--k)*13px)] ${i === picked ? 'text-white/75' : 'text-ink/65'}`}>{i === at && playing ? 'Playing' : style}<span className="sr-only">, {artist}</span></span>
@@ -83,7 +83,7 @@ export function Listening({ list: opens = false }: { list?: boolean }) {
           </div>
         ) : (
           <div className={`flex flex-col justify-between ${small ? 'h-[calc(var(--k)*171px)] pt-3' : 'h-[calc(var(--k)*212px)] pt-4'}`}>
-            <div className="flex items-center gap-4">
+            <div className="flex items-start gap-4">
               <Cover song={at} size={400} className={`${small ? 'size-[calc(var(--k)*92px)]' : 'size-[calc(var(--k)*116px)]'} rounded-[calc(var(--k)*20px)] shadow-[0_8px_22px_rgb(0_0_0/0.16)]`} />
               <div className="min-w-0" aria-live="polite">
                 <p className={`${small ? 'text-[calc(var(--k)*20px)]' : 'text-[calc(var(--k)*24px)]'} leading-[1.05] font-extrabold tracking-[-0.03em] text-balance`}>{song.title}</p>
@@ -94,7 +94,7 @@ export function Listening({ list: opens = false }: { list?: boolean }) {
             </div>
             <div>
               <Progress seconds={seconds} length={song.length} onSeek={music.seek} />
-              <div className="flex justify-between text-[calc(var(--k)*13px)] font-medium tabular-nums"><span>{clock(seconds)}</span><span>-{clock(Math.max(0, song.length - seconds))}</span></div>
+              <div className="flex justify-between text-[calc(var(--k)*13px)] font-medium tabular-nums"><span>{clock(seconds)}</span><span>-{clock(song.length - Math.min(song.length, Math.floor(seconds)))}</span></div>
             </div>
           </div>
         )}

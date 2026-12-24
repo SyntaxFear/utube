@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SONGS, artOf } from '../music'
 
 /** A song's cover. Until it is there, the colours it has. `size` is what is asked of Apple, in px. */
@@ -6,6 +6,8 @@ export function Cover({ song, className, size = 200 }: { song: number; className
   const [a, b, c] = SONGS[song].colors
   const src = artOf(song, size)
   const [missing, setMissing] = useState('')
+  // (Another time it may come.)
+  useEffect(() => setMissing(''), [src])
   return (
     <span aria-hidden className={`block shrink-0 overflow-hidden ${className}`} style={{ background: `radial-gradient(circle at 18% 95%, ${b}, transparent 62%), radial-gradient(circle at 92% 22%, ${c}, transparent 58%), ${a}` }}>
       {/* (`crossOrigin`: the glass may only picture what the other server lets it read.) */}
@@ -22,7 +24,7 @@ export const PlayIcon = ({ playing, className = 'size-5' }: { playing: boolean; 
 /** How far the song is; press or drag it to go to another place in it. */
 export function Progress({ seconds, length, onSeek, className = '' }: { seconds: number; length: number; onSeek: (to: number) => void; className?: string }) {
   return (
-    <span className={`relative flex h-6 items-center ${className}`}>
+    <span className={`relative flex h-6 items-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2788f5] ${className}`}>
       <span aria-hidden className="absolute inset-x-0 h-1.5 overflow-hidden rounded-full bg-current/18">
         <span className="block h-full origin-left bg-current transition-transform duration-250 ease-linear" style={{ transform: `scaleX(${Math.min(1, seconds / length)})` }} />
       </span>

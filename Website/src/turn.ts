@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { getGlassEngine } from './components/liquid-glass/engine'
 import { sweepFrom, sweepPage } from './components/liquid-glass/glass-sweep'
-import { SONGS } from './music'
+import { SONGS, music } from './music'
 
 /** The kit's ring goes on glowing for two seconds after the page has turned, and plays no other wave until it is out. Here it is out as the page is there. */
 const WAVE = { rimFade: 1.75, hairlineFade: 1.1, particleLife: 1.75, particleCount: 0 }
@@ -49,6 +49,7 @@ const told = new Set<() => void>()
 const move = (to: Place) => {
   place = to
   document.title = TITLES[to.page]
+  document.documentElement.dataset.entered = ''
   told.forEach((tell) => tell())
 }
 const here = () => (place ??= { page: pageOf(location.pathname), listening: false })
@@ -61,6 +62,9 @@ const FIRST: Record<PageName, Place> = { index: { page: 'index', listening: fals
 const top = () => scrollTo({ top: 0, behavior: 'instant' })
 /** Where the site is going while a wave is on its way: the last that was asked for. One turn takes it there, however many were asked. */
 let heading: Place | undefined
+
+/** Whether a page is on its way already. */
+export const isTurning = () => !!heading
 
 /** To another page of the site. `colors` are the wave's. */
 export function goTo(from: Element, to: Partial<Place>, colors: readonly string[], push = true) {
@@ -77,7 +81,11 @@ export function goTo(from: Element, to: Partial<Place>, colors: readonly string[
   const change = () => {
     const to = heading!
     heading = undefined
-    if (same(to, here())) return
+    if (same(to, here())) {
+      // (There and back before the page turned: what was started for the player ends with it.)
+      if (to.page !== 'index') music.pause()
+      return
+    }
     move(to)
     top()
   }

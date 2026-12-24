@@ -25,10 +25,10 @@ export function Support() {
       <main id="main">
         <PageHead title="Support" text="Short answers, and a person when you need one." seed={12} />
         <section id="help" className={`mt-5 ${WIDE}`}>
-          <div className="relative isolate grid gap-10 overflow-hidden rounded-[calc(var(--k)*2.5rem)] px-5 py-12 md:grid-cols-[0.8fr_1.2fr] md:p-14">
-            <LiquidInk colors={PALE} seed={47} gloss={0.5} flowing={false} />
+          <div className="relative isolate grid gap-10 overflow-hidden rounded-[calc(var(--k)*2.5rem)] px-7 py-12 md:grid-cols-[0.8fr_1.2fr] md:p-14">
+            <LiquidInk colors={PALE} seed={47} gloss={0.5} pace={0.45} tells />
             <h2 className={H2}>Questions, answered</h2>
-            <GlassAccordion variant="tiles" defaultValue={['0']}>
+            <GlassAccordion variant="tiles" defaultValue={['0']} className="max-md:-mx-2 max-md:w-auto">
               {questions.map(([question, answer], i) => (
                 <GlassAccordionItem key={question} value={String(i)}>
                   <GlassAccordionTrigger>{question}</GlassAccordionTrigger>

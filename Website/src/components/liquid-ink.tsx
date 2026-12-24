@@ -104,11 +104,15 @@ export type LiquidInkProps = {
   calm?: number
   /** How wet it looks (0–1). Default 1. */
   gloss?: number
+  /** How fast it flows. Default 1. */
+  pace?: number
+  /** Glass that takes its picture of the page only when told lies on it: it is told, five times a second. */
+  tells?: boolean
   /** Where in its flow it begins: two inks on a page should not be the same picture. */
   seed?: number
 }
 
-export function LiquidInk({ colors: given, legible = false, flowing = true, middle = [0.5, 0.5], turning, calm = 0, gloss = 1, seed = 0 }: LiquidInkProps) {
+export function LiquidInk({ colors: given, legible = false, flowing = true, middle = [0.5, 0.5], turning, calm = 0, gloss = 1, pace = 1, tells = false, seed = 0 }: LiquidInkProps) {
   const colors = legible ? given.map(legibleOf) : given
   const canvas = useRef<HTMLCanvasElement>(null)
   const want = useRef({ colors: colors.flatMap(rgb), flowing, middle, calm, gloss })
@@ -121,12 +125,15 @@ export function LiquidInk({ colors: given, legible = false, flowing = true, midd
 
   useEffect(() => {
     const el = canvas.current!
-    const ctx = el.getContext('2d', { alpha: false })
     const engine = getGlassEngine()
-    if (!ctx || !engine || !pressOf()) return
+    if (!engine || !pressOf()) return
+    // (Only now: a canvas without alpha is black, and would hide the plain gradient where there is no WebGL2.)
+    const ctx = el.getContext('2d', { alpha: false })
+    if (!ctx) return
     const still = matchMedia('(prefers-reduced-motion: reduce)')
     const now = { colors: [...want.current.colors], time: seed, pace: want.current.flowing ? 1 : 0, swirl: 0 }
     let seen = false
+    let told = 0
     let stop: (() => void) | null = null
 
     const draw = () => {
@@ -162,8 +169,12 @@ export function LiquidInk({ colors: given, legible = false, flowing = true, midd
       now.pace += ((flows ? 1 : 0) - now.pace) * near(3)
       const speed = turning?.motion.stop ? turning.motion.spring.v : 0
       now.swirl += (Math.max(-1.5, Math.min(1.5, speed / 210)) - now.swirl) * near(6)
-      now.time += t * (now.pace + Math.min(2.5, Math.abs(now.swirl) * 2))
+      now.time += t * (now.pace * pace + Math.min(2.5, Math.abs(now.swirl) * 2))
       draw()
+      if (tells && (told += t) > 0.2) {
+        told = 0
+        el.closest('section')?.querySelectorAll('[data-glass-host]').forEach((host) => host.dispatchEvent(new Event('glass-measure')))
+      }
       const moves = seen && (flows || now.pace > 0.01 || far > 0.002 || Math.abs(now.swirl) > 0.002 || !!turning?.motion.stop)
       if (!moves) stop = null
       return moves
@@ -180,7 +191,7 @@ export function LiquidInk({ colors: given, legible = false, flowing = true, midd
     const size = () => {
       const { clientWidth: w, clientHeight: h } = el
       // (It is soft all over: fewer pixels than the screen has look the same and leave the glass its time.)
-      const scale = Math.min(1, 820 / Math.max(w, h, 1)) * detail
+      const scale = Math.min(1, 1200 / Math.max(w, h, 1)) * detail
       const [width, height] = [Math.round(w * scale), Math.round(h * scale)]
       if (el.width === width && el.height === height) return
       el.width = width
@@ -200,7 +211,7 @@ export function LiquidInk({ colors: given, legible = false, flowing = true, midd
       eye.disconnect()
       wake.current = () => {}
     }
-  }, [turning, seed])
+  }, [turning, seed, pace, tells])
 
   return (
     <div aria-hidden className="absolute inset-0 -z-10" style={{ background: `radial-gradient(circle at 20% 90%, ${colors[1]}, transparent 55%), radial-gradient(circle at 90% 60%, ${colors[2]}, transparent 50%), ${colors[0]}` }}>

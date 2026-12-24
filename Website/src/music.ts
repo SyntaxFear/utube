@@ -100,6 +100,8 @@ function player() {
   // (Only what the browser itself stops: a call, another app. Changing the song pauses too, for a moment.)
   audio.addEventListener('pause', () => { if (!audio!.ended && audio!.readyState > 2) set({ playing: false }) })
   audio.addEventListener('play', () => set({ playing: true }))
+  // (Also in the middle of a song, when the connection goes.)
+  audio.addEventListener('error', () => { if (audio!.error) set({ playing: false, failed: true }) })
   audio.addEventListener('ended', () => void music.play(state.repeat ? state.at : upNext(state)[0]))
   const session = navigator.mediaSession
   if (session) {
@@ -116,6 +118,8 @@ const load = (at: number) => {
   // (An element whose song did not come plays nothing any more until it is given one again.)
   if (el.src !== src || el.error) {
     el.src = src
+    // (A place that was asked for before the last song was there would be this one's.)
+    el.currentTime = 0
     el.defaultPlaybackRate = el.playbackRate = state.speed
     if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title, artist, album: 'UTube', artwork: [{ src: artOf(at, 600), sizes: '600x600', type: 'image/jpeg' }] })
     second = 0
@@ -164,10 +168,10 @@ const tune = () => {
 
 export const music = {
   /** Plays a song, or goes on with the one that is on. Tells whether it sounds; call it from a press. */
-  async play(at = state.at) {
+  async play(at = state.at, back = false) {
     const to = round(at)
     const el = load(to)
-    if (state.shuffle && to !== state.at && past.at(-1) !== state.at) past.push(state.at)
+    if (state.shuffle && !back && to !== state.at) past.push(state.at)
     set({ at: to, picked: to, playing: true, failed: false, queue: state.shuffle ? drawn(state.queue, to) : [], played: [to, ...state.played.filter((song) => song !== to)] })
     void sound?.context.resume()
     try {
@@ -188,14 +192,11 @@ export const music = {
   /** To another song: it plays if one was playing. Back goes to the beginning of the song first, once it is three seconds in. */
   skip(by: number) {
     if (by < 0 && audio && audio.currentTime > 3) return music.seek(0)
-    const back = by < 0 && state.shuffle ? past.pop() : undefined
-    const to = round(by > 0 ? upNext(state)[0] : (back ?? state.at + by))
-    if (state.playing) {
-      void music.play(to)
-      if (back !== undefined) past.pop()
-      return
-    }
-    set({ at: to, picked: to, queue: state.shuffle ? drawn(state.queue, to) : [] })
+    const before = by < 0 && state.shuffle ? past.pop() : undefined
+    const to = round(by > 0 ? upNext(state)[0] : (before ?? state.at + by))
+    if (state.playing) return void music.play(to, by < 0)
+    if (state.shuffle && by > 0) past.push(state.at)
+    set({ at: to, picked: to, failed: false, queue: state.shuffle ? drawn(state.queue, to) : [] })
     if (audio) load(to)
   },
   seek(to: number) {
@@ -217,7 +218,10 @@ export const music = {
     if (sleep) sleeping = window.setTimeout(() => { music.pause(); set({ sleep: 0 }) }, sleep * 60_000)
     set({ sleep })
   },
-  shuffle: () => set({ shuffle: !state.shuffle, queue: state.shuffle ? [] : drawn([], state.at) }),
+  shuffle() {
+    past.length = 0
+    set({ shuffle: !state.shuffle, queue: state.shuffle ? [] : drawn([], state.at) })
+  },
   /** All of them, mixed, beginning with another one. */
   mix() {
     if (!state.shuffle) music.shuffle()
