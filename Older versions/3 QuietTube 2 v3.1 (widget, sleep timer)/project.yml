@@ -1,0 +1,100 @@
+name: QuietTube2
+options:
+  bundleIdPrefix: com.parastashvili
+  deploymentTarget:
+    iOS: "26.1"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: CNH4KYRW44
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "3.1"
+    CURRENT_PROJECT_VERSION: "13"
+targets:
+  QuietTube2:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.parastashvili.quiettube2
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+    dependencies:
+      - target: QuietTube2Widget
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        # Shared with the widget.
+        keychain-access-groups: [$(AppIdentifierPrefix)com.parastashvili.quiettube2]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: QuietTube 2
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIBackgroundModes: [audio]
+        # Shows the app's music folder in the Files app and in Finder.
+        UIFileSharingEnabled: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.parastashvili.quiettube2
+            CFBundleURLSchemes: [quiettube2]
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Audio
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.audio]
+        CADisableMinimumFrameDurationOnPhone: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+  QuietTube2Widget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - App/Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.parastashvili.quiettube2.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+    entitlements:
+      path: Widget/Widget.entitlements
+      properties:
+        keychain-access-groups: [$(AppIdentifierPrefix)com.parastashvili.quiettube2]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: QuietTube 2
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  QuietTube2Tests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests/Player
+    dependencies:
+      - target: QuietTube2
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.parastashvili.quiettube2.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  QuietTube2:
+    build:
+      targets:
+        QuietTube2: all
+        QuietTube2Tests: [test]
+    test:
+      targets:
+        - QuietTube2Tests
