@@ -1,48 +1,109 @@
-// GlassClickWheel — our own part, built on the kit's GlassCard: the wheel of a classic music player, in clear glass.
-// Turn it with a finger or the mouse and it steps through the songs, one every 30 degrees; press its four sides or its middle.
-// The turning is an extra: everything it does can be done with its buttons, which have names and take the keyboard.
-import { useRef, type PointerEvent, type ReactNode } from 'react'
+// GlassClickWheel — our own part, built on the kit's GlassCard: the wheel of a classic music player, in light glass.
+// What lies under it turns with the finger, on the kit's own springs and clock; let go with speed and it runs on,
+// then settles on a song. A song is 30 degrees. Its four sides and its middle are buttons, so nothing needs the turning.
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { SPRINGS, getGlassEngine, stepSpring, type Spring } from './liquid-glass/engine'
 import { GlassCard } from './liquid-glass/glass-card'
 
 const STEP = 30
+/** Let go or pressed: it runs to its place and goes a hair past it. */
+const SETTLE = { omega: 9, zeta: 0.74 }
+/** How long (ms) a turn goes on at the speed it was let go with, and how far at most. */
+const THROW = { ms: 170, most: STEP * 4 }
 /** Light glass, over dark colours too, whose rim bends more than a card's: a wheel is thick. */
 const GLASS = { bendDepth: 0.95, bendCurve: 6, borderColor: '#ffffff', borderAlpha: 0.75, dark: { tintColor: '#ffffff', tint: 0.42, borderColor: '#ffffff', borderAlpha: 0.75, outlineAlpha: 0 } }
-const Skip = ({ back = false }) => (
-  <svg viewBox="0 0 24 16" aria-hidden className={`h-4 ${back ? '-scale-x-100' : ''}`} fill="currentColor"><path d="M1 1.8v12.4c0 .8.8 1.2 1.4.8L11 9v5.2c0 .8.8 1.2 1.4.8L20 9.4V15h3V1h-3v5.6L12.4 1c-.6-.4-1.4 0-1.4.8V7L2.4 1C1.8.6 1 1 1 1.8Z" /></svg>
-)
-const PlayPause = () => (
-  <svg viewBox="0 0 30 16" aria-hidden className="h-4" fill="currentColor"><path d="M1 1.8v12.4c0 .8.8 1.2 1.5.8l10.7-6.2c.7-.4.7-1.300 0-1.700L2.500 1C1.800.6 1 1 1 1.800ZM18 1h3.500v14H18zM25 1h3.500v14H25z" /></svg>
-)
 
-export type GlassClickWheelProps = {
-  /** Turned or skipped: +1 for the next song, -1 for the one before. */
-  onStep: (by: 1 | -1) => void
-  onPlayPause: () => void
-  onMenu: () => void
-  playing: boolean
+type Motion = { spring: Spring; target: number; held: boolean; stop: (() => void) | null; wake: () => void }
+export type Turning = { motion: Motion; hold: () => void; turn: (degrees: number) => void; letGo: (speed: number) => void; step: (by: number) => void; home: () => void }
+
+/** Which of `count` songs the wheel is at, and its motion, which the ink under it reads. */
+export function useTurning(count: number, start = 0): [number, Turning] {
+  const [at, setAt] = useState(start)
+  const motion = useRef<Motion>({ spring: { x: start * STEP, v: 0 }, target: start * STEP, held: false, stop: null, wake: () => {} })
+
+  const run = useCallback(() => {
+    const m = motion.current
+    const show = () => {
+      const n = Math.round(m.spring.x / STEP)
+      setAt(((n % count) + count) % count)
+    }
+    const engine = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : getGlassEngine()
+    if (!engine) {
+      m.spring.x = m.target
+      show()
+      return m.wake()
+    }
+    m.stop ??= engine.drive((dt) => {
+      stepSpring(m.spring, m.target, m.held ? SPRINGS.drag : SETTLE, dt)
+      const rests = !m.held && Math.abs(m.spring.x - m.target) < 0.05 && Math.abs(m.spring.v) < 0.5
+      if (rests) {
+        m.spring = { x: m.target, v: 0 }
+        m.stop = null
+      }
+      show()
+      return !rests
+    })
+    m.wake()
+  }, [count])
+  useEffect(() => () => { motion.current.stop?.(); motion.current.stop = null }, [])
+
+  const [turning] = useState<Turning>(() => {
+    const m = motion.current
+    const settle = (to: number) => { m.held = false; m.target = Math.round(to / STEP) * STEP; run() }
+    return {
+      motion: m,
+      hold: () => { m.held = true; m.target = m.spring.x },
+      turn: (degrees) => { m.target += degrees; run() },
+      letGo: (speed) => settle(m.target + Math.max(-THROW.most, Math.min(THROW.most, speed * THROW.ms))),
+      step: (by) => settle(Math.round(m.target / STEP) * STEP + by * STEP),
+      home: () => settle(Math.round(m.target / STEP / count) * count * STEP),
+    }
+  })
+  return [at, turning]
 }
 
-export function GlassClickWheel({ onStep, onPlayPause, onMenu, playing }: GlassClickWheelProps) {
-  const turn = useRef<{ last: number; sum: number; moved: boolean } | null>(null)
+const Skip = ({ back = false }) => (
+  <svg viewBox="0 0 24 16" aria-hidden className={`h-4 ${back ? '-scale-x-100' : ''}`} fill="currentColor"><path d="M1 1.8v12.4c0 .8.8 1.2 1.4.8L11 9v5.2c0 .8.8 1.2 1.4.8L20 9.400V15h3V1h-3v5.600L12.400 1c-.6-.4-1.400 0-1.400.8V7L2.400 1C1.800.6 1 1 1 1.800Z" /></svg>
+)
+const PlayPause = () => (
+  <svg viewBox="0 0 30 16" aria-hidden className="h-4" fill="currentColor"><path d="M1 1.800v12.400c0 .8.8 1.200 1.500.8l10.700-6.200c.7-.4.7-1.300 0-1.700L2.500 1C1.800.6 1 1 1 1.800ZM18 1h3.500v14H18zM25 1h3.500v14H25z" /></svg>
+)
+
+export function GlassClickWheel({ turning, playing, onPlayPause, className = '' }: { turning: Turning; playing: boolean; onPlayPause: () => void; className?: string }) {
+  const drag = useRef<{ last: number; time: number; speed: number; sum: number; moved: boolean } | null>(null)
+  /** A turn that ends over a button is not a press of it. */
+  const turned = useRef(false)
   const angle = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect()
     return (Math.atan2(event.clientY - box.top - box.height / 2, event.clientX - box.left - box.width / 2) * 180) / Math.PI
   }
   const move = (event: PointerEvent<HTMLDivElement>) => {
-    const now = turn.current
+    const now = drag.current
     if (!now) return
     const at = angle(event)
     // (The short way round: from 179 to -179 is two degrees.)
-    now.sum += ((at - now.last + 540) % 360) - 180
+    const by = ((at - now.last + 540) % 360) - 180
+    const ms = Math.max(1, event.timeStamp - now.time)
+    now.speed += (by / ms - now.speed) * Math.min(1, ms / 40)
     now.last = at
-    if (Math.abs(now.sum) < STEP) return
-    if (!now.moved) event.currentTarget.setPointerCapture(event.pointerId)
-    now.moved = true
-    onStep(now.sum > 0 ? 1 : -1)
-    now.sum -= Math.sign(now.sum) * STEP
+    now.time = event.timeStamp
+    now.sum += by
+    if (!now.moved) {
+      if (Math.abs(now.sum) < 4) return
+      now.moved = turned.current = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      turning.hold()
+      turning.turn(now.sum)
+    } else turning.turn(by)
+  }
+  const end = (event: PointerEvent<HTMLDivElement>) => {
+    const now = drag.current
+    drag.current = null
+    // (Held still before it was let go: no throw.)
+    if (now?.moved) turning.letGo(event.timeStamp - now.time > 60 ? 0 : now.speed)
   }
   const side = (label: string, place: string, act: () => void, what: ReactNode) => (
-    <button type="button" aria-label={label} onClick={act} className={`absolute flex h-14 w-16 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-150 active:scale-90 focus-visible:outline-2 focus-visible:outline-current ${place}`}>
+    <button type="button" aria-label={label} onClick={act} className={`absolute flex h-14 w-16 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-85 active:duration-100 focus-visible:outline-2 focus-visible:outline-current ${place}`}>
       {what}
     </button>
   )
@@ -55,18 +116,25 @@ export function GlassClickWheel({ onStep, onPlayPause, onMenu, playing }: GlassC
       optics={GLASS}
       role="group"
       aria-label="Click wheel"
-      className="size-[264px] text-ink! touch-none rounded-full select-none sm:size-[300px]"
-      onPointerDown={(event) => { if (event.button === 0) turn.current = { last: angle(event), sum: 0, moved: false } }}
+      className={`touch-none rounded-full text-ink! select-none ${className}`}
+      onPointerDown={(event) => {
+        turned.current = false
+        const box = event.currentTarget.getBoundingClientRect()
+        const out = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2)
+        // (In the middle a small move is a large angle: that is the button's.)
+        if (event.button === 0 && out > box.width * 0.18) drag.current = { last: angle(event), time: event.timeStamp, speed: 0, sum: 0, moved: false }
+      }}
       onPointerMove={move}
-      onPointerUp={() => { turn.current = null }}
-      onPointerCancel={() => { turn.current = null }}
-      onPointerLeave={() => { if (!turn.current?.moved) turn.current = null }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onPointerLeave={() => { if (!drag.current?.moved) drag.current = null }}
+      onClickCapture={(event) => { if (turned.current) event.stopPropagation(); turned.current = false }}
     >
-      {side('Back to the first song', 'inset-x-0 top-1.5 mx-auto', onMenu, 'MENU')}
-      {side('Previous song', 'inset-y-0 left-1.5 my-auto', () => onStep(-1), <Skip back />)}
-      {side('Next song', 'inset-y-0 right-1.5 my-auto', () => onStep(1), <Skip />)}
+      {side('Back to the first song', 'inset-x-0 top-1.5 mx-auto', turning.home, 'MENU')}
+      {side('Previous song', 'inset-y-0 left-1.5 my-auto', () => turning.step(-1), <Skip back />)}
+      {side('Next song', 'inset-y-0 right-1.5 my-auto', () => turning.step(1), <Skip />)}
       {side(playing ? 'Pause' : 'Play', 'inset-x-0 bottom-1.5 mx-auto', onPlayPause, <PlayPause />)}
-      <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={onPlayPause} className="absolute inset-0 m-auto size-[96px] cursor-pointer rounded-full bg-white shadow-[inset_0_-6px_14px_rgb(0_0_0/0.06),0_1px_3px_rgb(0_0_0/0.14)] transition-transform duration-150 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current sm:size-[110px]" />
+      <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={onPlayPause} className="absolute inset-0 m-auto size-[36.5%] cursor-pointer rounded-full bg-white shadow-[inset_0_-6px_14px_rgb(0_0_0/0.06),0_1px_3px_rgb(0_0_0/0.14)] transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-94 active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" />
     </GlassCard>
   )
 }

@@ -13,18 +13,15 @@ html { scroll-padding-top: 88px; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 body { background: #fff; color: var(--color-ink); -webkit-font-smoothing: antialiased; overflow-x: clip; }
 
-/* The sleeve behind the wheel: three discs that drift while a song plays. */
-.disc { position: absolute; border-radius: 50%; transition: background-color .7s; }
-@media (prefers-reduced-motion: no-preference) {
-  .disc { animation: drift 9s ease-in-out infinite alternate; animation-play-state: paused; }
-  [data-playing] .disc { animation-play-state: running; }
-}
-.disc:nth-child(2) { animation-duration: 12s; animation-direction: alternate-reverse; }
-.disc:nth-child(3) { animation-duration: 7s; }
-@keyframes drift { from { transform: translate(-7%, -5%); } to { transform: translate(8%, 7%); } }
 
 .words h2 { margin: 44px 0 12px; font-size: 25px; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
 .words p { margin-bottom: 12px; }
 .words ul { margin-bottom: 12px; padding-left: 20px; list-style: disc; }
 .words li { margin-bottom: 10px; }
 .words a { color: var(--color-red); text-decoration: underline; text-underline-offset: 3px; }
+
+/* The first screen comes up out of a blur, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .rise { animation: rise .9s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: var(--d, 0s); }
+}
+@keyframes rise { from { opacity: 0; filter: blur(12px); transform: translateY(18px); } }
