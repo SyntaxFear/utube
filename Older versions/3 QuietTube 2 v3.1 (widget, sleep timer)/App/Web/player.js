@@ -1,0 +1,259 @@
+// Turns YouTube's video page into a bare player that the app controls.
+// The page loads once and waits silently; every video after that starts inside the same player,
+// which takes under a second instead of loading a whole page.
+(() => {
+  'use strict';
+  if (window !== window.top || window.quietPlayer) return;
+
+  const tell = (message) => window.webkit?.messageHandlers?.player?.postMessage(message);
+  const youTube = () => document.querySelector('#movie_player');
+  const video = () => youTube()?.querySelector('video');
+
+  let wanted = null; // The video the app asked for. Until there is one, nothing may play.
+  let before = null; // { id, start }: the video to go back to, and where it goes on.
+  let after = []; // What plays next, in order, written the same way.
+  let mayMoveOn = false; // Next always works; moving on by itself is up to the user.
+  let skipped = 0; // How many in a row. YouTube refusing everything must not go on forever.
+  let skipsFailures = false; // Moving on by itself passes over videos that can't be played.
+  let failedId = null;
+  let sleepAt = null; // The time to stop by itself.
+  let sleepAtEnd = false;
+  let sponsors = { id: null, parts: [] }; // { from, until, length, done } in seconds.
+
+  const { play } = HTMLMediaElement.prototype;
+  HTMLMediaElement.prototype.play = function () {
+    if (!wanted) return Promise.reject(new DOMException('Nothing chosen yet', 'NotAllowedError'));
+    const started = play.call(this);
+    // For the app's own notes: only the kind of refusal, never what was playing.
+    started?.catch?.((error) => { if (error?.name !== 'AbortError') tell({ refused: `${this.tagName} ${error?.name}` }); });
+    return started;
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    html, body { background: #000 !important; overflow: hidden !important; }
+    body * { visibility: hidden !important; }
+    #movie_player video, .caption-window, .caption-window * { visibility: visible !important; }
+    #player-container-id {
+      position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+      max-width: none !important; margin: 0 !important; padding: 0 !important; z-index: 100000 !important;
+    }
+    #player, #movie_player { width: 100% !important; height: 100% !important; padding: 0 !important; }
+    #movie_player video {
+      left: 0 !important; top: 0 !important; width: 100vw !important; height: 100vh !important;
+      object-fit: contain !important;
+    }
+    /* While the app's own buttons are there, captions move above them, or hide where there is no room. */
+    .caption-window { transition: translate .18s ease-out, opacity .18s ease-out; }
+    [data-raise] .caption-window { translate: 0 -58px; }
+    @media (max-height: 300px) { [data-raise] .caption-window { translate: none; opacity: 0; } }
+    [data-fill] #movie_player video { object-fit: cover !important; }`;
+  document.documentElement.append(style);
+
+  // Between two videos there is a moment without sound. On a locked iPhone, iOS takes that for the end
+  // of the music and lets nothing start after it. A silent sound of our own fills that moment.
+  const filler = window.Audio ? new window.Audio() : null;
+  let fillerEnds;
+  function fillGap() {
+    if (!filler) return;
+    if (!filler.src) {
+      const wav = new Uint8Array(44 + 16000); // One second of nothing: 8000 samples of two bytes.
+      const view = new DataView(wav.buffer);
+      const text = (at, letters) => [...letters].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF'); view.setUint32(4, 16036, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, 8000, true);
+      view.setUint32(28, 16000, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+      text(36, 'data'); view.setUint32(40, 16000, true);
+      filler.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      filler.loop = true;
+    }
+    filler.play()?.catch(() => {});
+    clearTimeout(fillerEnds);
+    fillerEnds = setTimeout(endFiller, 45000); // Nothing came: don't keep the phone awake for nothing.
+  }
+  function endFiller() {
+    clearTimeout(fillerEnds);
+    filler?.pause();
+  }
+
+  function load(id, start) {
+    wanted = id;
+    fillGap();
+    failedId = null;
+    skipsFailures = false;
+    const player = youTube();
+    player.unMute?.();
+    player.loadVideoById({ videoId: id, startSeconds: start || 0 });
+  }
+  const seek = (seconds) => youTube()?.seekTo(seconds, true);
+  const resume = () => {
+    if (video()?.ended) seek(0);
+    youTube()?.playVideo();
+  };
+
+  // Moving on happens here and not in the app, because iOS may have put the app to sleep.
+  function goNext() {
+    const next = after.shift();
+    if (!next) return false;
+    const { id, start } = next;
+    const wasRefused = failedId === wanted;
+    const v = video();
+    if (!wasRefused) before = { id: wanted, start: v && !v.ended && v.duration > 420 ? v.currentTime : 0 };
+    load(id, start);
+    skipsFailures = true;
+    tell({ moved: id, skipped: wasRefused });
+    return true;
+  }
+  function goBack() {
+    // Five seconds in, Previous means "from the start". A live stream has no start to go to.
+    const isLive = !!youTube()?.getVideoData?.().isLive;
+    if (isLive ? !before : !before || video()?.currentTime > 5) return isLive ? undefined : seek(0);
+    const { id, start } = before;
+    before = null;
+    load(id, start);
+    tell({ moved: id, back: true });
+  }
+
+  // The page must not hear that a video ended, or it opens its own next one.
+  window.addEventListener('ended', (event) => {
+    // If an ad ever gets through, its end is not the end of the video.
+    if (!wanted || event.target !== video() || youTube().classList?.contains('ad-showing')) return;
+    event.stopImmediatePropagation();
+    if (sleepAtEnd) { sleepAtEnd = false; return tell({ ended: true, slept: true }); }
+    if (!mayMoveOn || !goNext()) tell({ ended: true });
+  }, true);
+
+  document.addEventListener('playing', (event) => {
+    if (event.target === video()) endFiller();
+    if (wanted && youTube()?.isMuted?.()) youTube().unMute();
+  }, true);
+
+  const captions = () => {
+    const player = youTube();
+    // Read from the video's own data: YouTube's captions part only knows them once captions are on.
+    const all = player?.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    // One for each language: written by a person if there is one, else the automatic one.
+    const list = all.filter((t, i) => i === all.findIndex((o) => o.languageCode === t.languageCode && o.kind !== 'asr')
+      || (t.kind === 'asr' && !all.some((o) => o.languageCode === t.languageCode && o.kind !== 'asr')));
+    const current = player?.getOption?.('captions', 'track')?.languageCode ?? '';
+    return { list: list.map((t) => ({ code: t.languageCode, name: t.name?.simpleText ?? t.name?.runs?.map((r) => r.text).join('') ?? t.languageCode })), current };
+  };
+
+  window.quietPlayer = {
+    load, seek, resume, goNext, goBack,
+    pause: () => { youTube()?.pauseVideo(); endFiller(); },
+    // Closed by the user: from here nothing may start by itself again.
+    stop: () => { youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
+    around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
+    sleep: (at, atEnd) => { sleepAt = at; sleepAtEnd = atEnd; },
+    sponsors: (id, parts) => { sponsors = { id, parts }; },
+    // Real time and video time together, to see how much sound was lost while leaving or returning.
+    clock: () => {
+      const v = video();
+      return v && !v.paused && v.playbackRate === 1 ? [performance.now(), v.currentTime * 1000] : null;
+    },
+    goLive: () => {
+      const player = youTube();
+      if (player?.seekToLiveHead) player.seekToLiveHead(); else seek(player?.getDuration?.() ?? 0);
+      resume();
+    },
+    raise: (on) => document.documentElement.toggleAttribute('data-raise', on),
+    fill: (on) => document.documentElement.toggleAttribute('data-fill', on),
+    speed: (rate) => youTube()?.setPlaybackRate(rate),
+    quality: (name) => youTube()?.setPlaybackQualityRange(name, name),
+    captions: (code) => {
+      const player = youTube();
+      player?.loadModule?.('captions');
+      player?.setOption?.('captions', 'track', code ? { languageCode: code } : {});
+    },
+    options: () => {
+      const player = youTube();
+      return { captions: captions(), speed: player?.getPlaybackRate?.() ?? 1,
+        qualities: player?.getAvailableQualityLevels?.() ?? [], quality: player?.getPlaybackQuality?.() ?? '' };
+    },
+  };
+
+  // Lock-screen and headphone buttons.
+  if (window.MediaSession && navigator.mediaSession) {
+    const buttons = {
+      // The app hears about these at once, also while a video is still loading.
+      play: () => { resume(); tell({ pressed: 'play' }); },
+      pause: () => { youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); },
+      nexttrack: goNext, previoustrack: goBack,
+      seekto: ({ seekTime }) => seek(seekTime),
+    };
+    const setHandler = MediaSession.prototype.setActionHandler;
+    MediaSession.prototype.setActionHandler = function () {};
+    const install = () => {
+      for (const name in buttons) setHandler.call(navigator.mediaSession, name, buttons[name]);
+    };
+    install();
+    document.addEventListener('playing', install, true);
+  }
+
+  // Jumps over ads that are read out inside the video, once each: going back to one plays it.
+  function skipSponsor() {
+    const v = video();
+    if (sponsors.id !== wanted || !v || v.paused || v.readyState < 3 || youTube().getVideoData().video_id !== wanted) return;
+    const part = sponsors.parts.find((p) => !p.done && v.currentTime >= p.from && v.currentTime < p.until - 1);
+    if (!part) return;
+    part.done = true;
+    // A different length means that the video was cut again, and the times are no longer right.
+    if (part.length && Math.abs(part.length - v.duration) > 2) return;
+    seek(Math.min(part.until, v.duration));
+    tell({ sponsor: part.from, until: part.until });
+  }
+
+  // Tells the app what is going on, a few times a second, but only when something changed.
+  let ready = false;
+  let last = '';
+  function report() {
+    const player = youTube();
+    if (!ready && player?.loadVideoById && player.getVideoData && window.ytcfg?.get('INNERTUBE_CONTEXT')) {
+      ready = true;
+      const { visitorData, clientVersion } = window.ytcfg.get('INNERTUBE_CONTEXT').client;
+      tell({ ready, visitor: visitorData ?? '', version: clientVersion ?? '' });
+    }
+    if (!ready || !wanted) return;
+    // YouTube stops by itself after hours without a touch. This says someone is still here.
+    window._lact = Date.now();
+    if (sleepAt && Date.now() >= sleepAt) {
+      sleepAt = null;
+      player.pauseVideo();
+      endFiller();
+      tell({ slept: true });
+    }
+    skipSponsor();
+    const v = video();
+    const answer = player.getPlayerResponse?.();
+    const status = answer?.playabilityStatus;
+    if (answer?.videoDetails?.videoId !== wanted && player.getVideoData().video_id !== wanted) return;
+    if (status && status.status !== 'OK' && failedId !== wanted) {
+      failedId = wanted;
+      if (skipsFailures && skipped < 5) {
+        skipped++;
+        if (goNext()) return;
+      }
+      skipped = 0;
+      const extra = status.errorScreen?.playerErrorMessageRenderer?.subreason;
+      const detail = extra?.simpleText ?? extra?.runs?.map((run) => run.text).join('') ?? '';
+      tell({ failed: wanted, reason: status.reason ?? '', detail });
+      return;
+    }
+    if (!v) return;
+    if (!v.paused && v.currentTime > 0 && v.readyState > 2) skipped = 0;
+    const buffered = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+    const state = {
+      id: wanted, time: v.currentTime, length: Number.isFinite(v.duration) ? v.duration : 0, buffered,
+      paused: v.paused, waiting: !v.paused && v.readyState < 3, wide: v.videoWidth, high: v.videoHeight,
+      live: !!player.getVideoData().isLive, behind: player.isAtLiveHead?.() === false,
+    };
+    const text = JSON.stringify(state);
+    if (text === last) return;
+    last = text;
+    tell({ state });
+  }
+  setInterval(report, 200);
+  for (const type of ['play', 'playing', 'pause', 'seeked', 'waiting', 'loadedmetadata'])
+    document.addEventListener(type, report, true);
+})();
