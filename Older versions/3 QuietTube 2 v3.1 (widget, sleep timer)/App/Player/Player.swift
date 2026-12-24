@@ -1,0 +1,783 @@
+import AVFoundation
+import Network
+import Observation
+import SwiftUI
+import UIKit
+
+extension Notification.Name { static let internetIsBack = Notification.Name("internetIsBack") }
+
+/// What is playing now, what comes next, and the buttons for it.
+@MainActor @Observable
+final class Player {
+    struct Problem: Equatable {
+        var title: String
+        var detail: String
+        /// Goes away by itself, so the app keeps trying.
+        var isOffline = false
+        /// YouTube said no to this video (private, removed, age limit). Trying again won't help.
+        var isRefused = false
+    }
+
+    private(set) var video: Video?
+    private(set) var info: WatchInfo?
+    /// Asking for it failed a few times. The app keeps asking, but says so.
+    private(set) var infoFailed = false
+    private(set) var time = 0.0
+    private(set) var length = 0.0
+    private(set) var buffered = 0.0
+    private(set) var isPaused = false { didSet { keepScreenOn() } }
+    private(set) var isWaiting = false { didSet { if isWaiting && !oldValue { watchStall() } } }
+    /// False until this video's own picture is there. Its thumbnail is shown until then.
+    private(set) var hasStarted = false
+    private(set) var isFinished = false
+    private(set) var isUpright = false
+    private(set) var isLive = false
+    /// A live video that was paused and now runs behind.
+    private(set) var isBehind = false
+    private(set) var problem: Problem? { didSet { keepScreenOn() } }
+    private(set) var queue: [Video] = []
+    /// What plays next, in order: your list first, then YouTube's suggestions.
+    private(set) var upcoming: [Video] = []
+    private(set) var hasEarlier = false
+    /// Your speed stays for the next videos too, as in YouTube's own app.
+    @ObservationIgnored private var speed = 1.0
+
+    /// The big player is open. When it is not, the small one above the tabs shows the picture.
+    var isOpen = false { didSet { if isOpen != oldValue { ScreenTurning.allow(isOpen); keepScreenOn() } } }
+    var autoplay = UserDefaults.standard.object(forKey: "autoplay") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(autoplay, forKey: "autoplay"); prepareNeighbours() }
+    }
+
+    @ObservationIgnored let page: PlayerPage
+    @ObservationIgnored private let askYouTube: (String) async throws -> WatchInfo
+    @ObservationIgnored private let library: Library
+    @ObservationIgnored private var earlier: [Video] = []
+    /// Suggestions of the video before. They are used until the new ones arrive, so a weak connection
+    /// or a video that can't be played never stops the sound on a locked phone.
+    @ObservationIgnored private var fallback: [Video] = []
+    /// The playlist the queue came from, so its later parts can still be added.
+    @ObservationIgnored private var listID: UUID?
+    @ObservationIgnored private var listed: Set<String> = []
+    @ObservationIgnored private var chosenIDs: Set<String> = []
+    @ObservationIgnored private var lastIDs: Set<String> = []
+    @ObservationIgnored private var infoTask: Task<Void, Never>?
+    @ObservationIgnored private var stallTask: Task<Void, Never>?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var retries = 0
+    @ObservationIgnored private var offlineSince = Date()
+    @ObservationIgnored private let network = NWPathMonitor()
+    @ObservationIgnored private var lastNoted = 0.0
+    @ObservationIgnored private var awayCheck: (id: String, clock: [Double])?
+    @ObservationIgnored private var askedAt = Date()
+    @ObservationIgnored private var attempt = 0
+    @ObservationIgnored private var startCheck = 0
+    @ObservationIgnored private var refusals = 0
+    /// Loaded before you signed in or out.
+    @ObservationIgnored private var pageIsOld = false
+    /// The page was unloaded while paused, so Play has to load the video again.
+    @ObservationIgnored private var mustReload = false
+    /// A page that is loaded again forgets speed, quality and captions, so yours are set again.
+    @ObservationIgnored private var mustRestore = false
+    /// The list the page had before the newest one, in case it moved on just before that arrived.
+    @ObservationIgnored private var sentBefore: [Video] = []
+    @ObservationIgnored private var stayAwake = UIBackgroundTaskIdentifier.invalid
+
+    // Only used to have a player ready the very first time; it does not play. YouTube bases its first
+    // recommendations on it, so it is a popular song and not something odd.
+    private static let placeholder = "kJQP7kiw5Fk"
+
+    init(library: Library, page: PlayerPage? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch,
+         askSponsors: @escaping (String) async -> [Sponsors.Part] = Sponsors.parts) {
+        self.askSponsors = askSponsors
+        self.library = library
+        self.page = page ?? PlayerPage()
+        self.askYouTube = askYouTube
+        let page = self.page
+        page.received = { [weak self] in self?.received($0) }
+        page.warmUp(with: library.watched.first?.id ?? Self.placeholder)
+        let events: [(Notification.Name, String)] = [
+            (UIScene.willDeactivateNotification, "setLeaving(true)"),
+            (UIScene.didEnterBackgroundNotification, "left()"),
+            (UIScene.didActivateNotification, "setLeaving(false)"),
+        ]
+        measureLeaving()
+        // Headphones taken off: always silent, never on through the speaker.
+        NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] change in
+            let reason = change.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
+            guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
+            MainActor.assumeIsolated { if self?.video != nil { self?.pause() } }
+        }
+        network.pathUpdateHandler = { [weak self] path in
+            guard path.status == .satisfied else { return }
+            Task { @MainActor in
+                self?.internetIsBack()
+                NotificationCenter.default.post(name: .internetIsBack, object: nil)
+            }
+        }
+        network.start(queue: .main)
+        for (name, call) in events {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.page.tellPage("window.__quietTubeBackground?.\(call)") }
+            }
+        }
+    }
+
+    /// Notes how much sound was lost each time the app is left and opened again.
+    private func measureLeaving() {
+        func clock() async -> [Double]? {
+            try? await page.webView.evaluateJavaScript("window.quietPlayer?.clock()") as? [Double]
+        }
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let id = self.video?.id else { return }
+                self.awayCheck = nil
+                Task {
+                    guard let left = await clock() else { return }
+                    try? await Task.sleep(for: .seconds(3))
+                    guard let away = await clock(), self.video?.id == id else { return }
+                    self.awayCheck = (id, away)
+                    Timings.note("left: \(Int(away[0] - left[0] - (away[1] - left[1]))) ms lost in the first 3 s away")
+                }
+            }
+        }
+        center.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let check = self.awayCheck, check.id == self.video?.id else { return }
+                self.awayCheck = nil
+                Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    guard let now = await clock(), self.video?.id == check.id else { return }
+                    Timings.note("returned: \(Int(now[0] - check.clock[0] - (now[1] - check.clock[1]))) ms lost, after \(Int((now[0] - check.clock[0]) / 1000)) s")
+                }
+            }
+        }
+    }
+
+    // MARK: Buttons
+
+    /// `before` are the ones above it in a playlist, so Previous goes there.
+    func play(_ new: Video, before: [Video] = [], queue: [Video] = [], from list: UUID? = nil, at place: Double? = nil, open: Bool = true) {
+        if video == nil { takesOver() }
+        if open { isOpen = true }
+        // What you put in line yourself with "Play next" stays in line.
+        let mine = self.queue.filter { $0.id != new.id }
+        self.queue = mine.filter { chosenIDs.contains($0.id) }
+            + queue.filter { !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) }
+            + mine.filter { lastIDs.contains($0.id) }
+        listID = list
+        listed = Set((before + [new] + queue).map(\.id))
+        if new.id == video?.id && problem == nil {
+            if let place { seek(to: place) }
+            if isPaused { resume() }
+            prepareNeighbours()
+            return
+        }
+        if let video, video.id != new.id, problem?.isRefused != true { earlier.append(video) }
+        earlier += before
+        fallback = []
+        isUpright = false
+        show(new)
+        load(from: place ?? library.resumePoint(for: new.id))
+    }
+
+    /// Adds later parts of a long playlist to the queue, if that playlist is still the one playing.
+    func extendQueue(with videos: [Video], from list: UUID, shuffled: Bool) {
+        guard listID == list, video != nil else { return }
+        let new = videos.filter { listed.insert($0.id).inserted && !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) }
+        // Yours stay where you put them: "Play next" at the front, "Play last" at the back.
+        func end() -> Int { queue.count - queue.reversed().prefix { lastIDs.contains($0.id) }.count }
+        if shuffled {
+            // Mixed in between the others, but never before what you put in line yourself.
+            for video in new.shuffled() {
+                let first = queue.prefix { chosenIDs.contains($0.id) }.count
+                queue.insert(video, at: Int.random(in: first...max(first, end())))
+            }
+        } else { queue.insert(contentsOf: new, at: end()) }
+        prepareNeighbours()
+    }
+
+    func playNext(_ new: Video) {
+        if video == nil { return play(new) }
+        queue.removeAll { $0.id == new.id }
+        queue.insert(new, at: 0)
+        chosenIDs.insert(new.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        prepareNeighbours()
+    }
+
+    func playLast(_ new: Video) {
+        if video == nil { return play(new) }
+        queue.removeAll { $0.id == new.id }
+        chosenIDs.remove(new.id)
+        queue.append(new)
+        lastIDs.insert(new.id)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        prepareNeighbours()
+    }
+
+    /// Plays a video from the queue and leaves out the ones before it.
+    func jump(to index: Int) {
+        guard queue.indices.contains(index) else { return }
+        let new = queue[index]
+        queue.removeFirst(index)
+        prepareNeighbours()
+        advance(to: new, skipped: problem?.isRefused == true)
+        load(from: library.resumePoint(for: new.id))
+    }
+    func moveInQueue(from: IndexSet, to: Int) { queue.move(fromOffsets: from, toOffset: to); prepareNeighbours() }
+    func removeFromQueue(_ id: String) { queue.removeAll { $0.id == id }; chosenIDs.remove(id); lastIDs.remove(id); prepareNeighbours() }
+
+    func togglePlay() { problem != nil ? tryAgain() : isPaused || isFinished ? resume() : pause() }
+    func resume() {
+        let start = isFinished ? 0 : time
+        isPaused = false
+        isFinished = false
+        if mustReload { return reload(from: start, because: "Play after the page was unloaded") }
+        page.run("quietPlayer.resume()")
+        watchResume()
+        if !hasStarted { attempt = 0; askedAt = Date(); watchStart(from: start) }
+    }
+    /// Called when a video really starts.
+    @ObservationIgnored var playsNow: (Video) -> Void = { _ in }
+    func pause() { isPaused = true; page.run("quietPlayer.pause()"); note(); endAskedTime() }
+    var hasNext: Bool { !upcoming.isEmpty }
+
+    func next() {
+        if page.isReady { return page.run("quietPlayer.goNext()") }
+        guard let new = upcoming.first else { return }
+        advance(to: new, skipped: problem?.isRefused == true)
+        load(from: library.resumePoint(for: new.id))
+    }
+    func previous() {
+        if page.isReady { return page.run("quietPlayer.goBack()") }
+        guard let old = earlier.last else { return }
+        goBack(to: old)
+        load(from: library.resumePoint(for: old.id))
+    }
+
+    func raiseCaptions(_ on: Bool) { page.run("quietPlayer.raise(\(on))") }
+    func goLive() { page.run("quietPlayer.goLive()") }
+    func seek(to seconds: Double) {
+        time = max(0, length > 0 ? min(seconds, length) : seconds)
+        isFinished = false
+        page.run("quietPlayer.seek(\(time))")
+    }
+
+    /// For Timings: is the app open, away, or is the phone locked?
+    private var whereabouts: String {
+        let app = UIApplication.shared
+        return app.applicationState != .background ? "open" : app.isProtectedDataAvailable ? "away" : "locked"
+    }
+
+    /// The button. From here the app also keeps trying by itself again.
+    func tryAgain() {
+        retries = 0
+        startAgain()
+    }
+
+    private func startAgain() {
+        retryTask?.cancel()
+        problem = nil
+        attempt = 0
+        isPaused = false
+        if info == nil { loadInfo() }
+        reload(from: time, because: "trying again")
+    }
+
+    /// Called when a video starts while nothing of YouTube's was playing.
+    @ObservationIgnored var takesOver: () -> Void = {}
+
+    /// Your own music plays now. The page is let go completely, or it would keep the lock screen's buttons.
+    func standAside() {
+        close()
+        page.letGo()
+    }
+    /// Ready again for the next video.
+    func comeBack() { if video == nil && page.hasFailed { page.open(library.watched.first?.id ?? Self.placeholder) } }
+
+    /// Signed in or out: the page has to be loaded again to know. A video that plays goes on first.
+    func accountChanged() {
+        if video == nil { page.open(library.watched.first?.id ?? Self.placeholder) } else {
+            pageIsOld = true
+            loadInfo() // Your like and subscription are part of it.
+        }
+    }
+
+    func close() {
+        defer { if pageIsOld { pageIsOld = false; accountChanged() } }
+        note()
+        page.dropWaiting()
+        page.run("quietPlayer.stop()")
+        endAskedTime()
+        infoTask?.cancel()
+        stallTask?.cancel()
+        retryTask?.cancel()
+        isOpen = false
+        video = nil
+        isPaused = true
+        info = nil
+        queue = []
+        earlier = []
+        upcoming = []
+        fallback = []
+        listID = nil
+        isUpright = false
+        chosenIDs = []
+        lastIDs = []
+        problem = nil
+    }
+
+    // MARK: Settings of the current video
+
+    struct Options {
+        var speed = 1.0
+        var captions: [(code: String, name: String)] = []
+        var caption = ""
+        var qualities: [String] = []
+        var quality = "auto"
+    }
+    private(set) var options = Options()
+
+    func loadOptions() async {
+        guard page.isReady, let answer = try? await page.webView.evaluateJavaScript("quietPlayer.options()") else { return }
+        let json = JSON(answer)
+        options.captions = json["captions"]["list"].array.compactMap {
+            guard let code = $0["code"].string else { return nil }
+            return (code, $0["name"].string ?? code)
+        }
+        options.caption = json["captions"]["current"].string ?? ""
+        options.qualities = json["qualities"].array.compactMap(\.string)
+    }
+    func setSpeed(_ rate: Double) { speed = rate; options.speed = rate; page.run("quietPlayer.speed(\(rate))") }
+    func setCaption(_ code: String) { options.caption = code; page.run("quietPlayer.captions(\(Self.quoted(code)))") }
+    /// The picture fills the whole screen, and its edges are cut off.
+    var fills = false { didSet { if fills != oldValue { page.run("quietPlayer.fill(\(fills))") } } }
+    func hurry(_ on: Bool) { page.run("quietPlayer.speed(\(on ? 2 : options.speed))") }
+    func setQuality(_ name: String) { options.quality = name; page.run("quietPlayer.quality(\(Self.quoted(name)))") }
+
+    #if DEBUG
+    /// Puts these in line, also the one that is playing. For testing the way from one video to the next.
+    func lineUp(_ videos: [Video]) { queue = videos; prepareNeighbours() }
+    #endif
+
+    // MARK: Sleep timer and sponsors
+
+    /// Called when the page stopped by itself, because the sleep timer said so.
+    @ObservationIgnored var slept: () -> Void = {}
+    @ObservationIgnored private var sleepCode = "quietPlayer.sleep(null, false)"
+    func sleep(at end: Date?, atEnd: Bool) {
+        sleepCode = "quietPlayer.sleep(\(end.map { String(Int($0.timeIntervalSince1970 * 1000)) } ?? "null"), \(atEnd))"
+        // A page that isn't there yet hears it as soon as it is ready.
+        if page.isReady { page.run(sleepCode) }
+    }
+
+    var skipsSponsors = UserDefaults.standard.object(forKey: "skipsSponsors") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(skipsSponsors, forKey: "skipsSponsors"); findSponsors() }
+    }
+    /// The part that was just jumped over, for a few seconds, so that you can go back to it.
+    private(set) var skippedPart: Sponsors.Part?
+    @ObservationIgnored private var sponsors: (id: String, parts: [Sponsors.Part]) = ("", [])
+    @ObservationIgnored private var sponsorTask: Task<Void, Never>?
+    @ObservationIgnored private let askSponsors: (String) async -> [Sponsors.Part]
+
+    private func findSponsors() {
+        sponsorTask?.cancel()
+        sponsors = ("", [])
+        guard let id = video?.id else { return }
+        guard skipsSponsors else { return sendSponsors() }
+        sponsorTask = Task {
+            let parts = await askSponsors(id)
+            guard !Task.isCancelled, video?.id == id, !parts.isEmpty else { return }
+            sponsors = (id, parts)
+            sendSponsors()
+        }
+    }
+    private func sendSponsors() {
+        let parts = sponsors.parts.map { "{from:\($0.from),until:\($0.until),length:\($0.length)}" }.joined(separator: ",")
+        page.run("quietPlayer.sponsors(\(Self.quoted(sponsors.id)), [\(parts)])")
+    }
+    private func skipped(_ part: Sponsors.Part) {
+        Timings.note("skipped a sponsor of \(Int(part.until - part.from)) s")
+        skippedPart = part
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            if skippedPart == part { skippedPart = nil }
+        }
+    }
+    func playSkippedPart() {
+        guard let part = skippedPart else { return }
+        skippedPart = nil
+        seek(to: part.from)
+    }
+
+    // MARK: Inside
+
+    private static func quoted(_ text: String?) -> String {
+        guard let text, let data = try? JSONEncoder().encode(text) else { return "null" }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Switches everything on screen to this video.
+    private func show(_ new: Video, goingBack: Bool = false) {
+        note()
+        video = new
+        info = nil
+        time = 0
+        length = 0
+        buffered = 0
+        lastNoted = 0
+        isPaused = false
+        isWaiting = true
+        hasStarted = false
+        askedAt = Date()
+        isFinished = false
+        isLive = false
+        isBehind = false
+        problem = nil
+        retryTask?.cancel()
+        retries = 0
+        attempt = 0
+        mustReload = false
+        mustRestore = false
+        options = Options(speed: speed)
+        if !goingBack, let place = queue.firstIndex(where: { $0.id == new.id }) { queue.removeFirst(place + 1) }
+        chosenIDs.formIntersection(queue.map(\.id))
+        lastIDs.formIntersection(queue.map(\.id))
+        askForTime()
+        library.remember(new)
+        prepareNeighbours()
+        loadInfo()
+        skippedPart = nil
+        findSponsors()
+    }
+
+    private func advance(to new: Video, skipped: Bool) {
+        if let place = upcoming.firstIndex(where: { $0.id == new.id }) { fallback = Array(upcoming.dropFirst(place + 1)) }
+        if let video { if skipped { library.forgetUnplayed(video.id) } else { earlier.append(video) } }
+        show(new)
+    }
+    private func goBack(to old: Video) {
+        if let video { queue.insert(video, at: 0) }
+        earlier.removeLast()
+        show(old, goingBack: true)
+    }
+
+    private func load(from start: Double) {
+        guard let id = video?.id else { return }
+        page.dropWaiting()
+        time = start
+        mustReload = false
+        // Away from the app the page stays: opening a new one there is what most often fails.
+        if page.hasFailed || (pageIsOld && UIApplication.shared.applicationState == .active) {
+            pageIsOld = false
+            page.open(id)
+        }
+        page.run("quietPlayer.load(\(Self.quoted(id)), \(start))")
+        prepareNeighbours()
+        watchStart(from: start)
+    }
+
+    /// The page is gone while paused. Its thumbnail is shown until Play loads it again.
+    private func waitToReload() {
+        note()
+        mustReload = true
+        hasStarted = false
+        isWaiting = false
+    }
+
+    /// Loads the page again, and the video in it.
+    private func reload(from start: Double, because reason: String) {
+        guard let id = video?.id else { return }
+        Timings.note("loading again (\(whereabouts)): \(reason)")
+        hasStarted = false
+        isWaiting = true
+        askedAt = Date()
+        askForTime()
+        mustRestore = true
+        page.dropWaiting()
+        pageIsOld = false
+        page.open(id)
+        load(from: start)
+    }
+
+    private func watchStart(from start: Double) {
+        guard let id = video?.id else { return }
+        attempt += 1
+        startCheck += 1 // Never starts over, so an old check can't be mistaken for this one.
+        let (mine, check) = (attempt, startCheck)
+        // Away from the app, nobody can press "Try again", so it looks sooner, and asks the same page a few
+        // times: each time also renews the silence that keeps iOS from ending the sound, and on a locked
+        // phone a new page is the hardest thing to start. The waits grow, for slow internet.
+        let isAway = UIApplication.shared.applicationState == .background
+        Task {
+            // Normally a video starts within a second or two.
+            try? await Task.sleep(for: .seconds(isAway ? [8, 15, 25][min(mine, 3) - 1] : 14))
+            guard video?.id == id, !hasStarted, !isPaused, problem == nil, check == startCheck else { return }
+            if mine <= 3 && isAway && page.isReady {
+                Timings.note("asking the same page again (\(whereabouts))")
+                page.run("quietPlayer.load(\(Self.quoted(id)), \(start))")
+                watchStart(from: start)
+            } else if mine <= (isAway ? 4 : 1) { reload(from: start, because: "slow start") } else {
+                // Without the video's info the internet is the likely cause; with it, YouTube's player is.
+                // A page that never became ready says the same as missing info.
+                info == nil || !page.isReady
+                    ? stop(with: Problem(title: "This is taking too long", detail: "The internet connection seems slow. Trying again by itself.", isOffline: true))
+                    : fail(Problem(title: "This is taking too long", detail: "YouTube's player isn't answering. Try again, or choose another video."))
+            }
+        }
+    }
+
+    /// A video that got stuck in the middle is loaded again from the same second.
+    private func watchStall() {
+        stallTask?.cancel()
+        if hasStarted { askForTime() }
+        stallTask = Task {
+            try? await Task.sleep(for: .seconds(15))
+            guard !Task.isCancelled, isWaiting, hasStarted, !isPaused, problem == nil else { return }
+            attempt = 0
+            reload(from: time, because: "stuck in the middle")
+        }
+    }
+
+    /// Play was pressed. If the picture still stands still after a while, the page did not listen.
+    private func watchResume() {
+        let (id, start) = (video?.id, time)
+        Task {
+            try? await Task.sleep(for: .seconds(6))
+            guard video?.id == id, hasStarted, !isPaused, !isWaiting, problem == nil, time == start else { return }
+            attempt = 0
+            reload(from: time, because: "Play was ignored")
+        }
+    }
+
+    /// Asks for the title, channel and suggestions, and keeps asking while this video is on.
+    func loadInfo() {
+        infoTask?.cancel()
+        infoFailed = false
+        guard let video else { return }
+        infoTask = Task { await askForInfo(about: video) }
+    }
+
+    private func askForInfo(about video: Video) async {
+        var wait = 0.0
+        while !Task.isCancelled && self.video?.id == video.id {
+            let info: WatchInfo
+            do { info = try await askYouTube(video.id) } catch {
+                guard !Task.isCancelled, self.video?.id == video.id else { return }
+                // Said only after a second try, because the video itself often still starts.
+                if wait > 0 && (error as? URLError)?.code == .notConnectedToInternet && !hasStarted && problem == nil {
+                    stop(with: Problem(title: "No internet connection", detail: "It starts by itself when you are back online.", isOffline: true))
+                }
+                wait = min(30, wait == 0 ? 1.5 : wait * 2)
+                if wait > 5 { infoFailed = true }
+                try? await Task.sleep(for: .seconds(wait))
+                continue
+            }
+            guard !Task.isCancelled, self.video?.id == video.id else { return }
+            self.info = info
+            infoFailed = false
+            internetIsBack()
+            // On a locked phone: the chosen video was refused before it was known what comes next.
+            defer { if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { next() } }
+            // Videos opened from a channel's own page come without its name.
+            if video.channel.isEmpty, let channel = info.channel {
+                self.video?.channel = channel.name
+                self.video?.channelID = channel.id
+                self.video?.avatar = channel.avatar
+            }
+            // And ones opened from a link in a description come without anything.
+            if video.title.isEmpty { self.video?.title = info.title }
+            if let full = self.video, full != video { library.remember(full) }
+            prepareNeighbours()
+            return
+        }
+    }
+
+    /// Tells the page what comes before and after, so it can move on by itself on the lock screen.
+    private func prepareNeighbours() {
+        guard video != nil else { return }
+        var heard = Set(earlier.suffix(20).map(\.id) + queue.map(\.id) + [video!.id])
+        // Live and coming videos never end or can't start yet, so they are never chosen automatically.
+        let offered = info.map { $0.mix + $0.related.videos } ?? []
+        let suggested = (offered.isEmpty ? fallback : offered)
+            .filter { !$0.isLive && !$0.length.isEmpty && heard.insert($0.id).inserted }
+        hasEarlier = !earlier.isEmpty
+        sentBefore = upcoming
+        upcoming = Array((queue + suggested).prefix(12))
+        // A video you went back from waits in the queue too, but only a real list plays on by itself.
+        let hasOwnList = !queue.isEmpty && (listID != nil || !chosenIDs.isEmpty || !lastIDs.isEmpty)
+        let next = upcoming.map(place).joined(separator: ",")
+        page.run("quietPlayer.around(\(earlier.last.map(place) ?? "null"), [\(next)], \(autoplay || hasOwnList))")
+    }
+
+    /// A video and the second where it goes on, for the page.
+    private func place(_ video: Video) -> String {
+        "{id:\(Self.quoted(video.id)),start:\(library.resumePoint(for: video.id))}"
+    }
+
+    /// Until a video plays there is no sound, and iOS puts silent apps to sleep on a locked phone.
+    /// This asks it to wait until then.
+    private func askForTime() {
+        endAskedTime()
+        stayAwake = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endAskedTime() }
+    }
+    private func endAskedTime() {
+        guard stayAwake != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(stayAwake)
+        stayAwake = .invalid
+    }
+
+    /// The screen stays on while you watch, and may go dark while you only listen.
+    private func keepScreenOn() { UIApplication.shared.isIdleTimerDisabled = isOpen && !isPaused && video != nil && problem == nil }
+
+    private func note() {
+        guard let video, hasStarted, !video.isLive, !isLive else { return }
+        library.note(video.id, seconds: isFinished ? length : time, length: length)
+    }
+
+    private func received(_ message: [String: Any]) {
+        TestSupport.heard(message)
+        if message["ready"] != nil {
+            if let visitor = message["visitor"] as? String, !visitor.isEmpty { YouTube.visitor = visitor }
+            if let version = message["version"] as? String, !version.isEmpty { YouTube.siteVersion = version }
+            if fills { page.run("quietPlayer.fill(true)") }
+            page.run(sleepCode)
+            if !sponsors.parts.isEmpty { sendSponsors() }
+            Timings.note("player ready \(Timings.sinceOpening) ms after opening")
+        } else if let state = message["state"] as? [String: Any] {
+            update(state)
+        } else if let id = message["moved"] as? String {
+            moved(to: id, skipped: message["skipped"] as? Bool ?? false, back: message["back"] as? Bool ?? false)
+        } else if let refusal = message["refused"] as? String {
+            Timings.note("iOS did not let it play (\(whereabouts)): \(refusal)")
+        } else if let button = message["pressed"] as? String {
+            pressed(button)
+        } else if let from = message["sponsor"] as? Double, let until = message["until"] as? Double {
+            skipped(Sponsors.Part(from: from, until: until, length: 0))
+        } else if message["slept"] != nil && message["ended"] == nil {
+            isPaused = true
+            note()
+            endAskedTime()
+            slept()
+        } else if message["ended"] != nil {
+            if message["slept"] != nil { slept() }
+            Timings.note("ended, nothing next (\(whereabouts))")
+            isFinished = true
+            isPaused = true
+            note()
+        } else if message["failed"] as? String == video?.id, video != nil {
+            let reason = message["reason"] as? String ?? ""
+            fail(Problem(title: reason.isEmpty ? "This video can't be played" : reason, detail: message["detail"] as? String ?? "", isRefused: true))
+        } else if message["crashed"] != nil {
+            Timings.note("the page was unloaded")
+            attempt = 0
+            if video == nil { page.open(Self.placeholder) } else if isPaused { waitToReload() } else { reload(from: time, because: "the page crashed") }
+        } else if let reason = message["offline"] as? String, video != nil {
+            stop(with: Problem(title: "No connection to YouTube", detail: reason, isOffline: true))
+        }
+    }
+
+    private func update(_ state: [String: Any]) {
+        guard state["id"] as? String == video?.id else { return }
+        let now = state["time"] as? Double ?? 0
+        let paused = state["paused"] as? Bool ?? false
+        let wide = state["wide"] as? Double ?? 0
+        length = state["length"] as? Double ?? 0
+        buffered = state["buffered"] as? Double ?? 0
+        isWaiting = state["waiting"] as? Bool ?? false
+        isLive = state["live"] as? Bool ?? false
+        isBehind = state["behind"] as? Bool ?? false
+        if !hasStarted && !paused && !isWaiting && now > 0 { started() }
+        guard hasStarted else { return }
+        if !isWaiting && !paused { endAskedTime() }
+        time = now
+        if wide > 0 { isUpright = (state["high"] as? Double ?? 0) > wide }
+        if paused && !isPaused { Timings.note("paused by iOS or YouTube (\(whereabouts))"); isPaused = true; note() } else if !paused { isPaused = false; isFinished = false }
+        if abs(now - lastNoted) > 5 { lastNoted = now; note() }
+    }
+
+    private func started() {
+        hasStarted = true
+        problem = nil
+        retries = 0
+        refusals = 0
+        endAskedTime()
+        setSpeed(speed)
+        if mustRestore {
+            mustRestore = false
+            if options.quality != "auto" { setQuality(options.quality) }
+            if !options.caption.isEmpty { setCaption(options.caption) }
+        }
+        if let video { playsNow(video) }
+        Timings.note("video started after \(Timings.milliseconds(since: askedAt)) ms, try \(attempt), \(whereabouts)")
+    }
+
+    /// Lock screen, headphones or Control Center. The page has already done it.
+    private func pressed(_ button: String) {
+        guard video != nil else { return }
+        Timings.note("\(button) pressed outside the app (\(whereabouts))")
+        if button == "pause" {
+            isPaused = true
+            note()
+            endAskedTime()
+        } else if problem != nil || mustReload {
+            togglePlay()
+        } else {
+            isPaused = false
+            isFinished = false
+            if !hasStarted { attempt = 0; watchStart(from: time) }
+        }
+    }
+
+    private func moved(to id: String, skipped: Bool, back: Bool) {
+        Timings.note("moving to the \(back ? "previous" : "next") one (\(whereabouts))")
+        if back, let old = earlier.last, old.id == id {
+            goBack(to: old)
+        } else if let new = (upcoming + sentBefore).first(where: { $0.id == id }) {
+            if length > 0 && time > length - 3 { isFinished = true } // Remembered as watched to its end.
+            advance(to: new, skipped: skipped)
+        } else {
+            // Page and app must never show different videos. The app follows, so the sound goes on;
+            // the title comes with the video's info.
+            advance(to: Video(id: id, title: ""), skipped: skipped)
+        }
+        time = library.resumePoint(for: id)
+        watchStart(from: time)
+    }
+
+    private func stop(with new: Problem) {
+        problem = new
+        Timings.note("problem (\(whereabouts)): \(new.isOffline ? "internet" : new.isRefused ? "refused" : "player")")
+        guard new.isOffline else { return endAskedTime() }
+        // Keeps trying, less and less often, and at once when the phone finds a network again.
+        retries += 1
+        if retries == 1 { offlineSince = Date() }
+        let wait = min(30, 3 * retries)
+        retryTask?.cancel()
+        retryTask = Task {
+            try? await Task.sleep(for: .seconds(wait))
+            if !Task.isCancelled { internetIsBack() }
+        }
+    }
+
+    /// After a long break nobody expects sound to start by itself any more; then "Try again" is there.
+    private func internetIsBack() {
+        guard problem?.isOffline == true, Date().timeIntervalSince(offlineSince) < 900 else { return }
+        if isPaused {
+            // Paused meanwhile: it is ready to go on, but stays quiet.
+            problem = nil
+            waitToReload()
+        } else { startAgain() }
+    }
+
+    private func fail(_ new: Problem) {
+        stop(with: new)
+        if new.isRefused, let video { library.forgetUnplayed(video.id) }
+        // Nobody is looking at the message on a locked phone, so go on with the next video.
+        // Without internet (no info either) every next one would fail as well.
+        // Nor does it help to go on forever when YouTube refuses everything.
+        if new.isRefused { refusals += 1 }
+        if UIApplication.shared.applicationState != .active && hasNext && info != nil && refusals < 5 { next() }
+    }
+}
