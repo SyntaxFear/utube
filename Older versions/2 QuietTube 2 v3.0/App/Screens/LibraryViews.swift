@@ -1,0 +1,181 @@
+import SwiftUI
+
+/// Followed channels and their newest videos. Following is kept on the phone, no account needed.
+struct FollowingView: View {
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    @Environment(Router.self) private var router
+    @Environment(\.dynamicTypeSize) private var size
+    @State private var feed = Feed()
+    @State private var loaded: Set<String>?
+    @State private var place = ScrollPosition(edge: .top)
+
+    /// Channels followed on this phone only, so not among your subscriptions.
+    private var onlyHere: [Channel] { library.following.filter { !account.channels.contains($0) } }
+    private var channels: [Channel] { account.channels + onlyHere }
+
+    var body: some View {
+        ScrollView {
+            if channels.isEmpty && !account.isSignedIn {
+                ContentUnavailableView("No channels yet", systemImage: "person.2",
+                                       description: Text("Tap Follow on a channel or under a video. Its new videos appear here."))
+                    .padding(.top, 120)
+            } else {
+                ScrollView(.horizontal) {
+                    LazyHStack(alignment: .top, spacing: 16) {
+                        ForEach(channels) { channel in
+                            Button { router.open(.channel(channel)) } label: {
+                                VStack(spacing: 6) {
+                                    Avatar(url: channel.avatar, size: 60)
+                                    Text(channel.name).font(.caption).lineLimit(size.isAccessibilitySize ? 2 : 1)
+                                }
+                                .frame(width: size.isAccessibilitySize ? 130 : 70)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if onlyHere.contains(channel) { Button("Stop following", systemImage: "person.badge.minus") { library.toggleFollow(channel) }.tint(.primary) }
+                            }
+                        }
+                    }
+                    .padding(.horizontal).padding(.vertical, 8)
+                }
+                .scrollIndicators(.hidden)
+                FeedList(feed: feed, emptyText: "No new videos") { Task { await load() } }
+            }
+        }
+        .scrollPosition($place)
+        .floatingTop()
+        .refreshable { await account.refresh(); await load(keepOld: true) }
+        .keepsAlive(feed, renews: true) { place.scrollTo(edge: .top); await load(keepOld: true) }
+        .task(id: channels.map(\.id)) { if loaded != Set(channels.map(\.id)) { await load(keepOld: true) } }
+    }
+
+    private func load(keepOld: Bool = false) async {
+        loaded = Set(channels.map(\.id))
+        if account.isSignedIn { return await loadSubscriptions(keepOld: keepOld) }
+        let channels = library.following
+        guard !channels.isEmpty else { return }
+        await feed.start(keepOld: keepOld) {
+            var seen = Set<String>()
+            let (videos, missing) = try await YouTube.latest(from: channels) { early in
+                var seen = Set<String>()
+                feed.showEarly(early.filter { seen.insert($0.id).inserted }.map(FeedItem.video))
+            }
+            var page = Page(items: videos.filter { seen.insert($0.id).inserted }.map(FeedItem.video))
+            if missing > 0 { page.notice = missing == 1 ? "One channel couldn't be loaded." : "\(missing) channels couldn't be loaded." }
+            return page
+        } more: { _ in Page() }
+    }
+
+    /// YouTube already puts your subscriptions together. Channels followed only here are added in between.
+    private func loadSubscriptions(keepOld: Bool) async {
+        let others = onlyHere
+        await feed.start(keepOld: keepOld) {
+            async let extra = others.isEmpty ? [] : (try? await YouTube.latest(from: others))?.videos ?? []
+            var page = try await YouTube.newFromMyChannels()
+            // This list comes without the channels' pictures, but your channels have them.
+            page.items = withPictures(page.items)
+            if others.isEmpty { return page }
+            feed.showEarly(page.items)
+            return YouTube.mix(await extra, into: page)
+        } more: {
+            var page = try await YouTube.moreBrowse($0)
+            page.items = withPictures(page.items)
+            return page
+        }
+    }
+
+    private func withPictures(_ items: [FeedItem]) -> [FeedItem] {
+        items.map { item in
+            guard var video = item.video, video.avatar == nil,
+                  let channel = channels.first(where: { $0.id == video.channelID }) ?? channels.first(where: { $0.name == video.channel }) else { return item }
+            video.avatar = channel.avatar
+            video.channelID = channel.id
+            return .video(video)
+        }
+    }
+}
+
+/// Your account, your playlists, and what you watched on this phone.
+struct YouView: View {
+    /// Watched videos are already newest first, so equal days sit together.
+    private var days: [(title: String, items: [Library.Watched])] {
+        var days: [(title: String, items: [Library.Watched])] = []
+        for item in library.watched {
+            let title = Self.title(of: item.day)
+            if days.last?.title == title { days[days.count - 1].items.append(item) } else { days.append((title, [item])) }
+        }
+        return days
+    }
+    private static func title(of day: Date?) -> String {
+        guard let day else { return "Watched earlier" }
+        if Calendar.current.isDateInToday(day) { return "Watched today" }
+        if Calendar.current.isDateInYesterday(day) { return "Watched yesterday" }
+        return day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    @State private var asksToClear = false
+    @State private var opensAccount = false
+
+    var body: some View {
+        List {
+            title.listRowSeparator(.hidden).listRowInsets(.init(top: 2, leading: 16, bottom: 6, trailing: 16))
+            if !account.isSignedIn {
+                Button { opensAccount = true } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Sign in to YouTube").font(.headline).foregroundStyle(Color.primary)
+                            Text("For your playlists, likes and subscriptions").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "person.crop.circle").foregroundStyle(.red) }
+                }
+                .padding(.vertical, 6).listRowSeparator(.hidden)
+            } else {
+                MyPlaylists().listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 0, bottom: 10, trailing: 0))
+                if let problem = account.listsProblem {
+                    Button { Task { await account.refresh() } } label: {
+                        Label("Your playlists couldn't be loaded. \(problem) Tap to try again.", systemImage: "exclamationmark.triangle")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    .listRowSeparator(.hidden)
+                }
+            }
+            ForEach(days, id: \.title) { day in
+                // A plain row: real section headers leave a wide empty band at the top.
+                Text(day.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .listRowSeparator(.hidden).listRowInsets(.init(top: 6, leading: 16, bottom: 2, trailing: 16))
+                ForEach(day.items) { item in
+                    VideoRow(video: item.plain)
+                        .listRowSeparator(.hidden).listRowInsets(.init(top: 7, leading: 16, bottom: 7, trailing: 16))
+                        .swipeActions { Button("Remove", role: .destructive) { library.forget(item.id) } }
+                }
+            }
+        }
+        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
+        .refreshable { await account.refresh() }
+        .floatingTop()
+        .sheet(isPresented: $opensAccount) { AccountView() }
+    }
+
+    /// Part of the list, so it scrolls away with it.
+    private var title: some View {
+        HStack {
+            Text("You").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Menu {
+                Group {
+                    Button(account.isSignedIn ? "YouTube account" : "Sign in to YouTube", systemImage: "person.crop.circle") { opensAccount = true }
+                    if !library.watched.isEmpty { Button("Clear history", systemImage: "trash", role: .destructive) { asksToClear = true } }
+                }
+                .tint(.primary)
+            } label: { Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 22, height: 26) }
+                .buttonStyle(.glass).buttonBorderShape(.circle).tint(.primary).accessibilityLabel("Account and history")
+                .confirmationDialog("Clear the history on this iPhone?", isPresented: $asksToClear, titleVisibility: .visible) {
+                    Button("Clear history", role: .destructive) { library.forgetAllWatched() }
+                }
+        }
+    }
+}
