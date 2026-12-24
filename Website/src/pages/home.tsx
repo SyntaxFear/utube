@@ -6,18 +6,18 @@ import { GlassActionButton } from '../components/liquid-glass/glass-action-butto
 import { GlassSwap } from '../components/liquid-glass/glass-layer'
 import { GlassTabs } from '../components/liquid-glass/glass-tabs'
 import { LiquidInk } from '../components/liquid-ink'
-import { Phone, type PhoneView } from '../components/phone'
+import { IPhone, type PhoneView } from '../components/iphone'
 import { CONTACT } from '../contact'
 import { SONGS, music, useMusic } from '../music'
 import { Shell } from '../shell'
 import { goTo, waveOf } from '../turn'
 
-const views: Record<PhoneView, { label: string; title: string; text: string }> = {
+const IN_APP = { title: 'Everything in one place', text: 'Search, history, speed and sleep timer: tap around, it all works.' }
+const views: Record<string, { label: string; title: string; text: string }> = {
   widget: { label: 'Widget', title: 'Music on your Home Screen', text: 'Pause, skip or set the sleep timer without opening the app. Try it: this iPhone works.' },
   classic: { label: 'Classic', title: 'The click wheel is back', text: 'A second widget that looks and works like an old music player.' },
   sound: { label: 'Sound', title: 'Shape your sound', text: 'A ten band equalizer for your own music. Move a slider and listen.' },
   offline: { label: 'Offline', title: 'No internet needed', text: 'Add your own files and they play anywhere.' },
-  player: { label: 'Player', title: 'Everything in one place', text: 'Speed, sleep timer and sound, right under the song.' },
 }
 const tabs: PhoneView[] = ['widget', 'classic', 'sound', 'offline']
 
@@ -111,15 +111,15 @@ function Hero() {
 function Screens() {
   const [view, setView] = useState<PhoneView>('widget')
   return (
-    <section className="mx-auto mt-24 grid max-w-[70rem] items-center gap-10 px-5 md:mt-36 md:grid-cols-[1.05fr_1fr]">
+    <section className="mx-auto mt-24 grid max-w-[70rem] items-center gap-10 px-5 md:mt-36 md:grid-cols-[1fr_1.1fr]">
       <div className="max-md:text-center">
-        <h2 className={H2}>{views[view].title}</h2>
-        <p className="mt-5 mb-8 min-h-20 text-xl leading-snug text-soft max-md:mx-auto md:max-w-[26ch]">{views[view].text}</p>
-        <GlassTabs aria-label="What UTube can do" size="lg" value={view === 'player' ? null : view} onValueChange={setView} options={tabs.map((value) => ({ value, label: views[value].label }))} />
+        <h2 className={H2}>{(views[view] ?? IN_APP).title}</h2>
+        <p className="mt-5 mb-8 min-h-20 text-xl leading-snug text-soft max-md:mx-auto md:max-w-[26ch]">{(views[view] ?? IN_APP).text}</p>
+        <GlassTabs aria-label="What UTube can do" size="lg" value={view in views ? view : null} onValueChange={setView} options={tabs.map((value) => ({ value, label: views[value].label }))} />
       </div>
-      <div className="relative isolate flex justify-center overflow-hidden rounded-[36px] py-12">
+      <div className="relative isolate flex justify-center overflow-hidden rounded-[36px] py-10 max-md:-mx-2.5 md:py-12">
         <LiquidInk colors={PALE} seed={20} gloss={0.5} />
-        <Phone view={view} onView={setView} />
+        <IPhone view={view} onView={setView} />
       </div>
     </section>
   )

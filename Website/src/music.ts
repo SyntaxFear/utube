@@ -30,8 +30,8 @@ export const SPEEDS = [1, 1.25, 1.5, 0.75]
 /** Minutes. 0 is off. */
 export const SLEEPS = [0, 15, 30, 60]
 
-export type Music = { at: number; playing: boolean; speed: number; sleep: number; eq: boolean; bands: readonly number[] }
-let state: Music = { at: 0, playing: false, speed: 1, sleep: 0, eq: false, bands: SOUNDS['Bass boost'] }
+export type Music = { at: number; playing: boolean; speed: number; sleep: number; eq: boolean; bands: readonly number[]; shuffle: boolean; repeat: boolean; played: readonly number[] }
+let state: Music = { at: 0, playing: false, speed: 1, sleep: 0, eq: false, bands: SOUNDS['Bass boost'], shuffle: false, repeat: false, played: [] }
 const atFirst = state
 const heard = new Set<() => void>()
 const set = (next: Partial<Music>) => {
@@ -76,7 +76,7 @@ function player() {
   // (Only what the browser itself stops: a call, another app. Changing the song pauses too, for a moment.)
   audio.addEventListener('pause', () => { if (!audio!.ended && audio!.readyState > 2) set({ playing: false }) })
   audio.addEventListener('play', () => set({ playing: true }))
-  audio.addEventListener('ended', () => void music.play(state.at + 1))
+  audio.addEventListener('ended', () => void music.play(state.repeat ? state.at : following()))
   const session = navigator.mediaSession
   if (session) {
     session.setActionHandler('play', () => void music.play())
@@ -100,6 +100,9 @@ const load = (at: number) => {
   return el
 }
 const round = (at: number) => ((at % SONGS.length) + SONGS.length) % SONGS.length
+
+/** What comes after this song: the next, or with shuffle any other. */
+const following = () => (state.shuffle ? state.at + 1 + Math.floor(Math.random() * (SONGS.length - 1)) : state.at + 1)
 
 /** The equalizer is put in the way of the sound the first time it is asked for: without it the browser plays the file itself, which goes on behind a locked screen. */
 function wire() {
@@ -128,7 +131,7 @@ export const music = {
   async play(at = state.at) {
     const to = round(at)
     const el = load(to)
-    set({ at: to, playing: true })
+    set({ at: to, playing: true, played: [to, ...state.played.filter((song) => song !== to)] })
     void sound?.context.resume()
     try {
       await el.play()
@@ -145,8 +148,9 @@ export const music = {
   /** To another song: it plays if one was playing. Back goes to the beginning of the song first, once it is three seconds in. */
   skip(by: number) {
     if (by < 0 && audio && audio.currentTime > 3) return music.seek(0)
-    if (state.playing) return void music.play(state.at + by)
-    set({ at: round(state.at + by) })
+    const to = by > 0 ? following() : state.at + by
+    if (state.playing) return void music.play(to)
+    set({ at: round(to) })
     if (audio) load(state.at)
   },
   seek(to: number) {
@@ -165,6 +169,15 @@ export const music = {
     clearTimeout(sleeping)
     if (sleep) sleeping = window.setTimeout(() => { music.pause(); set({ sleep: 0 }) }, sleep * 60_000)
     set({ sleep })
+  },
+  shuffle: () => set({ shuffle: !state.shuffle }),
+  repeat: () => set({ repeat: !state.repeat }),
+  forget: () => set({ played: [] }),
+  /** The system's own list of speakers, where the browser has one. */
+  speakers() {
+    const el = load(state.at) as HTMLAudioElement & { webkitShowPlaybackTargetPicker?: () => void }
+    if (el.webkitShowPlaybackTargetPicker) el.webkitShowPlaybackTargetPicker()
+    else el.remote?.prompt().catch(() => {})
   },
   equalize(next: { eq?: boolean; bands?: readonly number[] }) {
     set(next)
