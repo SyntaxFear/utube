@@ -107,7 +107,7 @@ function Screens() {
 }
 
 const features = [
-  { title: 'Lock the phone. It plays on.', text: 'The next song too, from the lock screen or the widget.', song: 2 },
+  { title: 'Lock the phone. It plays on.', text: 'Skip songs from the lock screen or the widget.', song: 2 },
   { title: 'Falls asleep with you', text: 'The sleep timer stops the music by itself.', song: 8 },
   { title: 'Sounds the way you like', text: 'Ten bands to shape your own music.', song: 6 },
   { title: 'No signal, no problem', text: 'Your own files play without internet.', song: 5 },
@@ -126,7 +126,7 @@ export function Home() {
           <div className="grid gap-5 md:grid-cols-2">
             {features.map(({ title, text, song }, i) => (
               <div key={title} className="relative isolate flex min-h-[calc(var(--k)*18.75rem)] flex-col justify-end overflow-hidden rounded-[calc(var(--k)*2.25rem)] p-7 md:min-h-[calc(var(--k)*22.5rem)] md:p-9">
-                <LiquidInk legible colors={SONGS[song].colors} seed={60 + i * 13} />
+                <LiquidInk legible colors={SONGS[song].colors} seed={[60, 104, 86, 99][i]} />
                 <h3 className="max-w-[15ch] text-[clamp(30px,3.6vw,calc(var(--k)*2.75rem))] text-balance leading-[1.02] font-extrabold tracking-[-0.035em]">{title}</h3>
                 <p className="mt-3 text-[calc(var(--k)*1.125rem)] leading-snug font-medium text-pretty">{text}</p>
               </div>
@@ -138,7 +138,7 @@ export function Home() {
           <div className="relative isolate flex flex-col items-center overflow-hidden rounded-[calc(var(--k)*2.5rem)] px-5 py-24 text-center md:py-32">
             <LiquidInk legible colors={SONGS[at].colors} seed={8} />
             <h2 className="text-[clamp(48px,9vw,calc(var(--k)*7rem))] leading-[0.96] font-extrabold tracking-[-0.055em]">Just press play</h2>
-            <p className="mt-6 mb-9 max-w-[34ch] text-balance text-[calc(var(--k)*1.25rem)] leading-snug font-medium">It plays YouTube and your own music files. For now UTube is in private testing on TestFlight.</p>
+            <p className="mt-6 mb-9 max-w-[44ch] text-balance text-[calc(var(--k)*1.25rem)] leading-snug font-medium">It plays YouTube and your own music files.<br />For now UTube is in private testing on TestFlight.</p>
             <StartButton centred className="bg-ink text-white" />
           </div>
         </section>

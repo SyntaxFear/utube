@@ -24,7 +24,7 @@ export const PlayIcon = ({ playing, className = 'size-5' }: { playing: boolean; 
 /** How far the song is; press or drag it to go to another place in it. */
 export function Progress({ seconds, length, onSeek, className = '' }: { seconds: number; length: number; onSeek: (to: number) => void; className?: string }) {
   return (
-    <span className={`relative flex h-6 items-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#2788f5] ${className}`}>
+    <span className={`relative flex h-6 items-center rounded-full around ${className}`}>
       <span aria-hidden className="absolute inset-x-0 h-1.5 overflow-hidden rounded-full bg-current/18">
         <span className="block h-full origin-left bg-current transition-transform duration-250 ease-linear" style={{ transform: `scaleX(${Math.min(1, seconds / length)})` }} />
       </span>

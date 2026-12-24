@@ -9,7 +9,7 @@ export function Privacy() {
   return (
     <Shell page="privacy">
       <main id="main">
-        <PageHead title="Privacy" text="UTube has no server of its own, no tracking and no ads. The developer does not receive what you search for or play." seed={31} />
+        <PageHead title="Privacy" text={<>UTube has no server of its own, no tracking and no ads.<br className="max-md:hidden" /> The developer does not receive what you search for or play.</>} seed={31} />
         <div className="words mx-auto max-w-[calc(var(--k)*46rem)] px-5 pt-12 pb-10 text-[calc(var(--k)*1.0625rem)] leading-relaxed">
         <p>Last updated 24 December 2026</p>
         <h2>What stays on your iPhone</h2>

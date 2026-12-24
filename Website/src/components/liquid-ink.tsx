@@ -202,6 +202,8 @@ export function LiquidInk({ colors: given, legible = false, flowing = true, midd
     const fit = new ResizeObserver(size)
     fit.observe(el)
     fits.add(size)
+    // (At once, not with the next frame: the wave takes its picture of a new page before there is one.)
+    size()
     const eye = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; wake.current() }, { rootMargin: '80px' })
     eye.observe(el)
     return () => {

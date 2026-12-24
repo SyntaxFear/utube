@@ -67,15 +67,16 @@ export function Listening({ list: opens = false }: { list?: boolean }) {
           <span>{list ? 'Songs' : failed ? 'No connection' : 'Now Playing'}</span>
           <span className="w-[calc(var(--k)*64px)] text-end tabular-nums">{(list ? picked : at) + 1} of {SONGS.length}</span>
         </div>
+        {/* (The list is in a `clip`, not a `hidden`: a browser scrolls what is only hidden to whatever gets the focus, and the rows would be gone.) */}
         {list ? (
-          <div className="mt-2 overflow-hidden" style={{ height: `calc(var(--k) * ${ROWS * 41}px)` }}>
+          <div className="mt-2 overflow-clip" style={{ height: `calc(var(--k) * ${ROWS * 41}px)` }}>
             <ul ref={rows} className="transition-transform duration-200 ease-out" style={{ transform: `translateY(calc(var(--k) * ${-first * 41}px))` }}>
               {SONGS.map(({ title, artist, style }, i) => (
                 <li key={title}>
                   <button type="button" tabIndex={i < first || i >= first + ROWS ? -1 : 0} aria-current={i === at || undefined} onFocus={() => turning.to(i)} onClick={() => play(i)} className={`flex h-[calc(var(--k)*41px)] w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 text-left ${i === picked ? 'bg-ink text-white' : ''}`}>
                     <Cover song={i} className="size-[calc(var(--k)*28px)] rounded-lg" />
                     <span className="min-w-0 flex-1 truncate text-[calc(var(--k)*16px)] font-semibold">{title}</span>
-                    <span className={`shrink-0 text-[calc(var(--k)*13px)] ${i === picked ? 'text-white/75' : 'text-ink/65'}`}>{i === at && playing ? 'Playing' : style}<span className="sr-only">, {artist}</span></span>
+                    <span className={`shrink-0 max-[374px]:sr-only text-[calc(var(--k)*13px)] ${i === picked ? 'text-white/75' : 'text-ink/65'}`}>{i === at && playing ? 'Playing' : style}<span className="sr-only">, {artist}</span></span>
                   </button>
                 </li>
               ))}

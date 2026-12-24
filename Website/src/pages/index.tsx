@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { usePlace, watchHistory, type PageName } from '../turn'
+import { prepare, usePlace, watchHistory, type PageName } from '../turn'
 import { Home } from './home'
 import { Listening } from './listening'
 import { Privacy } from './privacy'
@@ -9,5 +9,6 @@ import { Support } from './support'
 export function Site({ first }: { first: PageName }) {
   const { page, listening, list } = usePlace(first)
   useEffect(watchHistory, [])
+  useEffect(prepare, [page, listening])
   return page === 'privacy' ? <Privacy /> : page === 'support' ? <Support /> : listening ? <Listening list={list} /> : <Home />
 }
