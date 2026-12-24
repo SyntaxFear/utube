@@ -14,7 +14,7 @@ const THROW = { ms: 170, most: STEP * 4 }
 const GLASS = { bendDepth: 0.95, bendCurve: 6, borderColor: '#ffffff', borderAlpha: 0.75, dark: { tintColor: '#ffffff', tint: 0.42, borderColor: '#ffffff', borderAlpha: 0.75, outlineAlpha: 0 } }
 
 type Motion = { spring: Spring; target: number; held: boolean; stop: (() => void) | null; wake: () => void }
-export type Turning = { motion: Motion; hold: () => void; turn: (degrees: number) => void; letGo: (speed: number) => void; step: (by: number) => void; home: () => void }
+export type Turning = { motion: Motion; hold: () => void; turn: (degrees: number) => void; letGo: (speed: number) => void; step: (by: number) => void; to: (song: number) => void }
 
 /** Which of `count` songs the wheel is at, and its motion, which the ink under it reads. */
 export function useTurning(count: number, start = 0): [number, Turning] {
@@ -56,7 +56,12 @@ export function useTurning(count: number, start = 0): [number, Turning] {
       turn: (degrees) => { m.target += degrees; run() },
       letGo: (speed) => settle(m.target + Math.max(-THROW.most, Math.min(THROW.most, speed * THROW.ms))),
       step: (by) => settle(Math.round(m.target / STEP) * STEP + by * STEP),
-      home: () => settle(Math.round(m.target / STEP / count) * count * STEP),
+      // (The short way round.)
+      to: (song) => {
+        const now = Math.round(m.target / STEP)
+        const by = (((song - now) % count) + count) % count
+        if (by && !m.held) settle((now + (by > count / 2 ? by - count : by)) * STEP)
+      },
     }
   })
   return [at, turning]
@@ -69,7 +74,20 @@ const PlayPause = () => (
   <svg viewBox="0 0 30 16" aria-hidden className="h-4" fill="currentColor"><path d="M1 1.800v12.400c0 .8.8 1.200 1.500.8l10.700-6.200c.7-.4.7-1.300 0-1.700L2.500 1C1.800.6 1 1 1 1.800ZM18 1h3.500v14H18zM25 1h3.500v14H25z" /></svg>
 )
 
-export function GlassClickWheel({ turning, playing, onPlayPause, className = '' }: { turning: Turning; playing: boolean; onPlayPause: () => void; className?: string }) {
+export type GlassClickWheelProps = {
+  turning: Turning
+  playing: boolean
+  onPlayPause: () => void
+  /** The middle. `centre` is its name, for who cannot see it. */
+  onCentre: () => void
+  centre: string
+  onMenu: () => void
+  menu: string
+  onSkip: (by: 1 | -1) => void
+  className?: string
+}
+
+export function GlassClickWheel({ turning, playing, onPlayPause, onCentre, centre, onMenu, menu, onSkip, className = '' }: GlassClickWheelProps) {
   const drag = useRef<{ last: number; time: number; speed: number; sum: number; moved: boolean } | null>(null)
   /** A turn that ends over a button is not a press of it. */
   const turned = useRef(false)
@@ -100,7 +118,10 @@ export function GlassClickWheel({ turning, playing, onPlayPause, className = '' 
     const now = drag.current
     drag.current = null
     // (Held still before it was let go: no throw.)
-    if (now?.moved) turning.letGo(event.timeStamp - now.time > 60 ? 0 : now.speed)
+    if (!now?.moved) return
+    turning.letGo(event.timeStamp - now.time > 60 ? 0 : now.speed)
+    // (The click of this very press, if there is one, comes at once; the next is a press of its own.)
+    setTimeout(() => { turned.current = false }, 60)
   }
   const side = (label: string, place: string, act: () => void, what: ReactNode) => (
     <button type="button" aria-label={label} onClick={act} className={`absolute flex h-14 w-16 cursor-pointer items-center justify-center rounded-full text-[15px] font-bold transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-85 active:duration-100 focus-visible:outline-2 focus-visible:outline-current ${place}`}>
@@ -130,11 +151,11 @@ export function GlassClickWheel({ turning, playing, onPlayPause, className = '' 
       onPointerLeave={() => { if (!drag.current?.moved) drag.current = null }}
       onClickCapture={(event) => { if (turned.current) event.stopPropagation(); turned.current = false }}
     >
-      {side('Back to the first song', 'inset-x-0 top-1.5 mx-auto', turning.home, 'MENU')}
-      {side('Previous song', 'inset-y-0 left-1.5 my-auto', () => turning.step(-1), <Skip back />)}
-      {side('Next song', 'inset-y-0 right-1.5 my-auto', () => turning.step(1), <Skip />)}
+      {side(menu, 'inset-x-0 top-1.5 mx-auto', onMenu, 'MENU')}
+      {side('Previous song', 'inset-y-0 left-1.5 my-auto', () => onSkip(-1), <Skip back />)}
+      {side('Next song', 'inset-y-0 right-1.5 my-auto', () => onSkip(1), <Skip />)}
       {side(playing ? 'Pause' : 'Play', 'inset-x-0 bottom-1.5 mx-auto', onPlayPause, <PlayPause />)}
-      <button type="button" aria-label={playing ? 'Pause' : 'Play'} onClick={onPlayPause} className="absolute inset-0 m-auto size-[36.5%] cursor-pointer rounded-full bg-white shadow-[inset_0_-6px_14px_rgb(0_0_0/0.06),0_1px_3px_rgb(0_0_0/0.14)] transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-94 active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" />
+      <button type="button" aria-label={centre} onClick={onCentre} className="absolute inset-0 m-auto size-[36.5%] cursor-pointer rounded-full bg-white shadow-[inset_0_-6px_14px_rgb(0_0_0/0.06),0_1px_3px_rgb(0_0_0/0.14)] transition-transform duration-300 ease-[cubic-bezier(.2,1.6,.4,1)] active:scale-94 active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" />
     </GlassCard>
   )
 }

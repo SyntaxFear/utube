@@ -1,12 +1,23 @@
 import { CONTACT } from '../contact'
+import { useEffect } from 'react'
+import { LiquidInk } from '../components/liquid-ink'
+import { SONGS, music, useMusic } from '../music'
 import { Shell } from '../shell'
 
 export function Privacy() {
+  const { at } = useMusic()
+  useEffect(() => music.pause(), [])
   return (
     <Shell page="privacy">
-      <main id="main" className="words mx-auto max-w-[46rem] px-5 pt-14 pb-10 text-[17px] leading-relaxed">
-        <h1 className="text-[clamp(50px,8vw,84px)] leading-none font-extrabold tracking-[-0.05em]">Privacy</h1>
-        <p className="mt-6 text-xl leading-snug text-soft">UTube has no server of its own, no tracking and no ads. The developer does not receive what you search for or play.</p>
+      <main id="main">
+        <div className="mx-auto mt-6 max-w-[72.500rem] px-2.5">
+          <div className="relative isolate flex min-h-[420px] flex-col justify-end overflow-hidden rounded-[40px] p-7 md:p-14">
+            <LiquidInk colors={SONGS[at].colors} seed={31} />
+            <h1 className="rise text-[clamp(56px,11vw,132px)] leading-none font-extrabold tracking-[-0.055em]">Privacy</h1>
+            <p className="rise mt-5 max-w-[46ch] text-xl leading-snug font-medium">UTube has no server of its own, no tracking and no ads. The developer does not receive what you search for or play.</p>
+          </div>
+        </div>
+        <div className="words mx-auto max-w-[46rem] px-5 pt-12 pb-10 text-[17px] leading-relaxed">
         <p>Last updated 24 December 2026</p>
         <h2>What stays on your iPhone</h2>
         <ul><li>Your history, recent searches and settings</li><li>The music files you add</li><li>Your YouTube sign-in, if you choose to sign in</li></ul>
@@ -25,6 +36,7 @@ export function Privacy() {
         <p>These pages use no cookies and no analytics. The host, Vercel, handles basic technical details such as your IP address to deliver them.</p>
         <h2>Changes and questions</h2>
         <p>If this text changes, the new version appears here with a new date. For questions, write to <a href={CONTACT}>{CONTACT.slice(7).split("?")[0]}</a>.</p>
+        </div>
       </main>
     </Shell>
   )

@@ -1,7 +1,5 @@
 import { renderToString } from 'react-dom/server'
-import { PAGES } from './pages'
+import { Site } from './pages'
+import type { PageName } from './turn'
 
-export const render = (page: keyof typeof PAGES) => {
-  const Page = PAGES[page]
-  return renderToString(<Page />)
-}
+export const render = (page: PageName) => renderToString(<Site first={page} />)
