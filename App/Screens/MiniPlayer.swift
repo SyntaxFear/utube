@@ -36,12 +36,7 @@ struct MiniPlayer: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge) // The system gives this bar a fixed height.
         .padding(.leading, 12).padding(.trailing, 4)
         .overlay(alignment: .bottomLeading) { ProgressLine().padding(.horizontal, 20) }
-        .contentShape(.rect)
-        .onTapGesture { player.isOpen = true }
-        .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { move in
-            guard abs(move.translation.height) > abs(move.translation.width) else { return }
-            if move.translation.height < -20 { player.isOpen = true } else if move.translation.height > 20 { player.close() }
-        })
+        .modifier(Pullable { if player.video != nil { player.isOpen = true } } close: { player.close() })
     }
 }
 

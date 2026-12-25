@@ -150,11 +150,6 @@ struct SongMiniPlayer: View {
         .buttonStyle(ControlStyle())
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.leading, 12).padding(.trailing, 4)
-        .contentShape(.rect)
-        .onTapGesture { player.isOpen = true }
-        .simultaneousGesture(DragGesture(minimumDistance: 15).onEnded { move in
-            guard abs(move.translation.height) > abs(move.translation.width) else { return }
-            if move.translation.height < -20 { player.isOpen = true } else if move.translation.height > 20 { player.close() }
-        })
+        .modifier(Pullable { if player.song != nil { player.isOpen = true } } close: { player.close() })
     }
 }
