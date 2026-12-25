@@ -62,6 +62,7 @@
 		CB290E191A70345E64C78A14 /* WidgetRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 759AFCF31C9D3EC1B07A44B7 /* WidgetRemote.swift */; };
 		CDF1BA1E85EEAC91FD5D40A8 /* SongPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40F17F353B8D75436BAE6659 /* SongPlayer.swift */; };
 		D36BC5D09E787EBF113992D0 /* PlayerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB0E3A126093B75BFF36B58B /* PlayerSurface.swift */; };
+		D55199C1B51C096C9DBA1D7B /* SoundBreak.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC94FFA381E0D0607AC05CF /* SoundBreak.swift */; };
 		D5D95DDE2C2F59E3C14DD878 /* SongStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8352284D5AC582D2B42D98C5 /* SongStore.swift */; };
 		EF9D6EB690361A21AF47A511 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C34969C464C7A8997A4AE126 /* RootView.swift */; };
 		F36E91AF281056A50E994892 /* Timings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D52B2D64C02D6E619615C2 /* Timings.swift */; };
@@ -149,6 +150,7 @@
 		99311460C9FC0647DDF2A714 /* SaveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaveView.swift; sourceTree = "<group>"; };
 		9BB914B4C221ED9AE4E56B62 /* JSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSON.swift; sourceTree = "<group>"; };
 		9D3EF1B9E3C8338282E7FBCF /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		9DC94FFA381E0D0607AC05CF /* SoundBreak.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundBreak.swift; sourceTree = "<group>"; };
 		A08495FF69920D50A98BF361 /* SleepTimer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepTimer.swift; sourceTree = "<group>"; };
 		A35122611F79FFCDA0720BC5 /* LibraryViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViews.swift; sourceTree = "<group>"; };
 		AECFE771A1F2A34335E245B1 /* YouTubeAccount.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouTubeAccount.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 				37695D665B7CF87E6D2090C1 /* PlayerPage.swift */,
 				CB0E3A126093B75BFF36B58B /* PlayerSurface.swift */,
 				EF4CA5C26466AC326A0624EC /* ScreenTurning.swift */,
+				9DC94FFA381E0D0607AC05CF /* SoundBreak.swift */,
 			);
 			path = Player;
 			sourceTree = "<group>";
@@ -529,6 +532,7 @@
 				CDF1BA1E85EEAC91FD5D40A8 /* SongPlayer.swift in Sources */,
 				6EF728E577F108CD81C49935 /* SongPlayerView.swift in Sources */,
 				D5D95DDE2C2F59E3C14DD878 /* SongStore.swift in Sources */,
+				D55199C1B51C096C9DBA1D7B /* SoundBreak.swift in Sources */,
 				AB0C2B9F662A17731202E695 /* Sponsors.swift in Sources */,
 				2FCD023E49EA596879B6759C /* TestSupport.swift in Sources */,
 				F36E91AF281056A50E994892 /* Timings.swift in Sources */,

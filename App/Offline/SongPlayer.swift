@@ -47,7 +47,7 @@ final class SongPlayer {
     /// Every start gets a new number, so the end of an older one is not mistaken for this one's.
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var clock: Task<Void, Never>?
-    @ObservationIgnored private var wasInterrupted = false
+    @ObservationIgnored let soundBreak = SoundBreak()
     @ObservationIgnored private var buttons: [(MPRemoteCommand, Any)] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -85,10 +85,11 @@ final class SongPlayer {
     func togglePlay() { isPaused ? resume() : pause() }
     func resume() {
         guard song != nil else { return }
-        wasInterrupted = false
+        soundBreak.end()
         play(from: time)
     }
     func pause() {
+        soundBreak.end()
         guard !isPaused else { return }
         time = now
         isPaused = true
@@ -149,6 +150,7 @@ final class SongPlayer {
 
     func close() {
         guard song != nil else { return }
+        soundBreak.end()
         remember()
         turn += 1
         chain.song.stop()
@@ -208,6 +210,7 @@ final class SongPlayer {
         } catch {
             isPaused = true
             Timings.note("own music could not start: \((error as NSError).code)")
+            soundBreak.begin() // Usually a call or another app. It goes on when that is over.
             return tellLockScreen()
         }
         chain.song.scheduleSegment(file, startingFrame: max(0, first), frameCount: AVAudioFrameCount(file.length - max(0, first)), at: nil,
@@ -219,6 +222,7 @@ final class SongPlayer {
         time = begin
         lastNow = begin
         isPaused = false
+        soundBreak.end()
         tick()
         tellLockScreen()
     }
@@ -327,18 +331,36 @@ final class SongPlayer {
         }
     }
 
+    private func soundWasTaken() {
+        guard !isPaused else { return }
+        Timings.note("another app took the sound from your own music")
+        pause()
+        soundBreak.begin()
+    }
+
     private func listen() {
         func on(_ name: Notification.Name, _ run: @escaping @MainActor (SongPlayer, [AnyHashable: Any]) -> Void) {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] news in
                 MainActor.assumeIsolated { if let self { run(self, news.userInfo ?? [:]) } }
             })
         }
+        soundBreak.goOn = { [weak self] in self?.resume() }
+        // Since iOS 27 it says by itself when to go on. Before, it only passed on what the other app reported.
+        if #available(iOS 27.0, *) {
+            on(AVAudioSession.didBecomeInactiveNotification) { player, info in
+                let news = info[AVAudioSession.deactivationContextKey] as? AVAudioSession.DeactivationContext
+                if news?.source == .system { player.soundWasTaken() }
+            }
+            on(AVAudioSession.resumptionRecommendationNotification) { player, info in
+                let news = info[AVAudioSession.resumptionContextKey] as? AVAudioSession.ResumptionContext
+                if news?.recommendation == .shouldResume { player.soundBreak.isOver() }
+            }
+        }
         on(AVAudioSession.interruptionNotification) { player, info in
             let kind = (info[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
-            if kind == .began, !player.isPaused { player.pause(); player.wasInterrupted = true } else if kind == .ended, player.wasInterrupted {
-                player.wasInterrupted = false
+            if kind == .began { player.soundWasTaken() } else if kind == .ended {
                 let options = AVAudioSession.InterruptionOptions(rawValue: info[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
-                if options.contains(.shouldResume) { player.resume() }
+                if options.contains(.shouldResume) { player.soundBreak.isOver() }
             }
         }
         // Headphones taken off: always silent, never on through the speaker.
