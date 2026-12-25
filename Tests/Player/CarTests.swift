@@ -20,8 +20,11 @@ import XCTest
     var has: Facts?
     var silences = 0
     override func take(_ facts: Facts) { has = facts }
-    override func playSilence() -> Bool { silences += 1; return true }
-    override func give() { has = nil }
+    var steps: [String] = []
+    override func playSilence() -> Bool { silences += 1; steps.append("silence"); return true }
+    override func give() { if has != nil { steps.append("give") }; has = nil }
+    override func share() { steps.append("share") }
+    override func forget() { has = nil }
 }
 
 @MainActor final class CarTests: XCTestCase {
@@ -58,9 +61,10 @@ import XCTest
         XCTAssertFalse(player.isPaused)
         XCTAssertEqual(card.silences, 1, "sound at once, so iOS keeps the app awake")
         XCTAssertEqual(page.count("quietPlayer.resume()"), 1)
-        XCTAssertNotNil(card.has, "until the page really plays")
+        XCTAssertNil(card.has, "the page has its buttons back before it plays")
+        XCTAssertEqual(card.steps.suffix(3), ["silence", "give", "share"], "the sound is the page's own before it plays")
         page.plays("a", at: 50.4)
-        XCTAssertNil(card.has, "then its own buttons count again")
+        XCTAssertFalse(player.isPaused)
     }
 
     func testTheButtonsStayWithThePageWhileTheAppIsOpen() {

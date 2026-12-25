@@ -344,7 +344,7 @@ final class SongPlayer {
                 MainActor.assumeIsolated { if let self { run(self, news.userInfo ?? [:]) } }
             })
         }
-        soundBreak.goOn = { [weak self] in self?.resume() }
+        soundBreak.goOn = { [weak self] _ in self?.resume() }
         // Since iOS 27 it says by itself when to go on. Before, it only passed on what the other app reported.
         if #available(iOS 27.0, *) {
             on(AVAudioSession.didBecomeInactiveNotification) { player, info in

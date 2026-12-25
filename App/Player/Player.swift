@@ -107,7 +107,7 @@ final class Player {
             (UIScene.didActivateNotification, "setLeaving(false)"),
         ]
         measureLeaving()
-        soundBreak.goOn = { [weak self] in self?.goOnFromOutside() }
+        soundBreak.goOn = { [weak self] in self?.goOn(afterBreak: $0) }
         NotificationCenter.default.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.offerCard(isAway: true) }
         }
@@ -245,6 +245,7 @@ final class Player {
         isPaused = false
         isFinished = false
         if mustReload { return reload(from: start, because: "Play after the page was unloaded") }
+        card?.give()
         page.run("quietPlayer.resume()")
         watchResume()
         if !hasStarted { attempt = 0; askedAt = Date(); watchStart(from: start) }
@@ -290,22 +291,49 @@ final class Player {
         switch press {
         case .pause: break
         case .play: goOnFromOutside()
-        case .next: if hasNext { wake(); next() }
-        case .previous: wake(); previous(); resume()
+        case .next: if hasNext { wake { $0.next() } }
+        case .previous: wake { $0.previous(); $0.resume() }
         case .seek(let place): seek(to: place); offerCard(isAway: isAway())
         }
     }
-    /// The silence keeps the app awake until the page plays; then `update` gives the buttons back.
-    private func wake() {
-        if isAway() { card?.playSilence(); page.stayAwake() }
+    /// The app plays silence until its page is awake, so that iOS lets both go on; then it is the page's turn, and
+    /// `update` gives it the buttons back.
+    private func wake(then run: @escaping (Player) -> Void) {
         askForTime()
+        guard isAway() else { return run(self) }
+        card?.playSilence()
+        card?.give()
+        page.wakeUp { [weak self] in
+            guard let self else { return }
+            card?.share()
+            run(self)
+            page.run("quietPlayer.beginAfresh()") // After it, because loading a video forgets what was still waiting.
+        }
     }
     /// iOS had closed the app: its page has to be opened first.
-    func playFromOutside(_ video: Video) { wake(); play(video, open: false) }
+    func playFromOutside(_ video: Video) { wake { $0.play(video, open: false) } }
     private func goOnFromOutside() {
-        guard video != nil, isPaused else { return }
-        wake()
-        problem != nil ? tryAgain() : resume()
+        guard video != nil, isPaused || problem != nil else { return }
+        wake { $0.problem != nil ? $0.tryAgain() : $0.resume() }
+    }
+    private func goOn(afterBreak began: Date) {
+        guard let video, isPaused else { return }
+        if problem != nil || mustReload { return goOnFromOutside() }
+        let start = time
+        wake { player in
+            guard player.video?.id == video.id, player.isPaused else { return }
+            player.isPaused = false
+            player.card?.give()
+            player.page.run("quietPlayer.resume()")
+            Task {
+                try? await Task.sleep(for: .seconds(5))
+                guard player.video?.id == video.id, !player.isPaused, player.time == start else { return }
+                Timings.note("the other app still has the sound (\(player.whereabouts))")
+                player.isPaused = true
+                player.endAskedTime()
+                player.soundBreak.begin(now: began)
+            }
+        }
     }
 
     func raiseCaptions(_ on: Bool) { page.run("quietPlayer.raise(\(on))") }
@@ -358,7 +386,7 @@ final class Player {
 
     func close() {
         soundBreak.end()
-        card?.give()
+        card?.forget()
         defer { if pageIsOld { pageIsOld = false; accountChanged() } }
         note()
         page.dropWaiting()
@@ -499,6 +527,7 @@ final class Player {
         chosenIDs.formIntersection(queue.map(\.id))
         lastIDs.formIntersection(queue.map(\.id))
         askForTime()
+        card?.give()
         library.remember(new)
         prepareNeighbours()
         loadInfo()
@@ -757,7 +786,7 @@ final class Player {
         isBehind = state["behind"] as? Bool ?? false
         if !hasStarted && !paused && !isWaiting && now > 0 { started() }
         guard hasStarted else { return }
-        if !isWaiting && !paused { endAskedTime(); soundBreak.end(); card?.give() }
+        if !isWaiting && !paused { endAskedTime(); soundBreak.end(); card?.give(); card?.share() }
         time = now
         if wide > 0 { isUpright = (state["high"] as? Double ?? 0) > wide }
         if paused && !isPaused { Timings.note("paused by iOS or YouTube (\(whereabouts))"); isPaused = true; note() } else if !paused { isPaused = false; isFinished = false }
