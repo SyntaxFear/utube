@@ -47,6 +47,11 @@ struct UTubeApp: App {
         let remote = WidgetRemote(player: player, songs: songs, store: store, saved: youtubeOffline, library: library, sleep: sleep)
         MusicButtons.press = { await remote.press($0) }
         MusicButtons.open = { remote.goOn() }
+        let card = PausedCard()
+        card.pressed = { if player.video == nil { remote.pressedWithNothingLoaded($0) } else { player.pressed($0) } }
+        player.card = card
+        // iOS may have started the app only because Play was pressed in the car.
+        if let last = Latest.load() { card.standBy(.init(title: last.title, artist: last.subtitle, length: last.length ?? 0, position: last.position ?? 0, picture: last.picture)) }
         InTheCar.shared.isPlaying = { remote.plays }
         InTheCar.shared.answered = { if $0 != .cancel { remote.goOn(again: $0 == .again) } }
         InTheCar.shared.start()

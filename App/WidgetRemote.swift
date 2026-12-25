@@ -25,6 +25,27 @@ import UIKit
         } else if let last = library.watched.first { player.play(last.plain, at: again ? 0 : nil) }
     }
 
+    /// Play in the car, on the lock screen or on headphones, after iOS had closed the app.
+    func pressedWithNothingLoaded(_ press: PausedCard.Press) {
+        guard press != .pause else { return }
+        Timings.note("play pressed outside the app, nothing loaded")
+        Task { if await !playLast() { player.pause() } }
+    }
+    /// The last song or video, without the app on screen. False when that didn't work.
+    func playLast() async -> Bool {
+        if plays { return true }
+        if songs.song != nil { songs.resume(); return !songs.isPaused }
+        if player.video != nil {
+            let time = player.time
+            player.pressed(.play)
+            return await starts({ [player] in player.time != time })
+        }
+        if playLastSong() { return !songs.isPaused }
+        guard let last = library.watched.first else { return false }
+        player.playFromOutside(last.plain)
+        return await starts({ true }, within: 20)
+    }
+
     private func playLastSong() -> Bool {
         guard Latest.load()?.kind == .song else { return false }
         if let last = store.lastPlayed { songs.play(last, in: store.songs); return true }
@@ -49,10 +70,10 @@ import UIKit
 
     private func act(on button: MusicButtons.Press) async -> Bool {
         if songs.song == nil && player.video == nil {
-            // iOS closed the app since then. Own music starts again without the screen, YouTube doesn't.
+            // iOS closed the app since then.
             if button == .sleep || button == .speed { return true }
-            guard playLastSong() else { return false }
-            if button == .playPause { return !songs.isPaused }
+            guard await playLast() else { return false }
+            if button == .playPause { return true }
         }
         switch button {
         case .sleep: sleep.set(sleep.choice == nil ? .minutes(30) : nil); return true
@@ -78,7 +99,7 @@ import UIKit
             player.previous()
             changed = { [player] in player.video?.id != old || player.time < time || time < 1 }
         case .playPause:
-            player.togglePlay()
+            if player.isPaused { player.pressed(.play) } else { player.togglePlay() }
             if player.isPaused { return true }
             changed = { [player] in player.time != time }
         case .next:
@@ -110,10 +131,10 @@ import UIKit
     }
 
     /// Keeps the app awake until the video plays.
-    private func starts(_ changed: () -> Bool) async -> Bool {
+    private func starts(_ changed: () -> Bool, within seconds: Double = 7) async -> Bool {
         let awake = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(awake) }
-        let end = Date().addingTimeInterval(7)
+        let end = Date().addingTimeInterval(seconds)
         while Date() < end {
             if changed() && player.hasStarted && !player.isPaused && !player.isWaiting { return true }
             if player.problem != nil { return false }
