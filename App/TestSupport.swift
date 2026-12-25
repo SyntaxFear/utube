@@ -14,7 +14,7 @@ enum TestSupport {
     static var pretendsAccount: Bool { env["QT_ACCOUNT"] == "1" }
     /// QT_SONG=1 plays the first song of your own music when Offline opens (QT_SHOW=offline).
     static var startsASong: Bool { env["QT_SONG"] == "1" }
-    nonisolated(unsafe) static var listsAreOffline = false
+    nonisolated(unsafe) static var listsAreOffline = ProcessInfo.processInfo.environment["QT_OFFLINE"] == "1"
 
     /// The simulator plays through the Mac's speakers, so it is always muted there. QT_SOUND=1 lifts
     /// that for one silent video only, to test playing in the background. It also can't
@@ -111,6 +111,8 @@ enum TestSupport {
         case "playlist": router.open(.playlist(Playlist(id: "PLlaN88a7y2_plecYoJxvRFTLHVbIVAOoc", title: "Rick Astley: Official Music Videos", channel: "Rick Astley", count: "43 videos")))
         default: break
         }
+        // QT_PROBE=1 says every second whether the list moves when a finger drags at five heights of the screen.
+        if env["QT_PROBE"] == "1" { Task { while true { try? await Task.sleep(for: .seconds(1)); say("PROBE " + probe()) } } }
         guard env["QT_REPORT"] == "1" else { return }
         Task {
             while true {
@@ -120,6 +122,18 @@ enum TestSupport {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
+    }
+    private static func probe() -> String {
+        guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first,
+              let window = scene.keyWindow ?? scene.windows.first else { return "no window" }
+        return [0.2, 0.35, 0.5, 0.65, 0.8].map { height in
+            var view = window.hitTest(CGPoint(x: window.bounds.midX, y: window.bounds.height * height), with: nil)
+            while let here = view {
+                if let list = here as? UIScrollView, list.isScrollEnabled, list.alwaysBounceVertical || list.contentSize.height > list.bounds.height { return "moves" }
+                view = here.superview
+            }
+            return "STUCK"
+        }.joined(separator: " ")
     }
     /// QT_TRACE=1 prints every message from the player page, with the time since the app opened.
     private static let opened = Date()
