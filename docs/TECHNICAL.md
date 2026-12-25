@@ -46,6 +46,10 @@ Made with Swift and SwiftUI for iOS 26.1 or later. No outside libraries.
   sponsor.ajay.app). It only gets four letters of a scrambled video name. Switch it off under the gear in the player.
 - The widgets (`Widget`: Music controls and Classic player) read one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`). Their buttons are in
   `App/Shared/MusicButtons.swift` and `App/WidgetRemote.swift`. The question in the car is in `App/InTheCar.swift`.
+- Buttons outside the app (car, lock screen, headphones): while a video plays they belong to YouTube's page. iOS puts that page to sleep
+  soon after a pause and never wakes it for a button, so then the app takes them over (`App/Player/PausedCard.swift`).
+- When another app, a call or Siri takes the sound, iOS sends the page a normal Pause first. `App/Web/player.js` tells it from yours, and
+  `App/Player/SoundBreak.swift` goes on when the other one is done.
 - Offline plays your own music files with the app's own player and a 10-band equalizer (`App/Offline`). The files are in the
   app's folder in the Files app. YouTube sound saved with Download is separate (`App/Offline/YouTubeOffline.swift`). The equalizer can't work for YouTube's player: iOS gives apps
   no sound from streamed video.

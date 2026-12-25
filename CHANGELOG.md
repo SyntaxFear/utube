@@ -1,5 +1,11 @@
 # What changed
 
+## 3.10
+- Play in the car, on the lock screen and on headphones works after a long pause, without opening the app
+- The same after iOS closed the app: your last video or song goes on
+- Music goes on after another app, a call or Siri had the sound
+- **In the car** has a new choice, **Play by itself**, and also works with cars that only have Bluetooth
+
 ## 3.9
 - The big widget's buttons stay in place when fewer songs are left
 - A ready text for Siri that makes the car automation, with a Copy button

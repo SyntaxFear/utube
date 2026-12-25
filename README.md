@@ -4,7 +4,7 @@
 No ads, keeps playing with the phone locked, and can be controlled from your Home Screen.</p>
 <p align="center">
 <img src="https://img.shields.io/badge/iPhone-iOS%2026.1%2B-black?logo=apple" alt="iOS 26.1 or later">
-<img src="https://img.shields.io/badge/version-3.9-e0102c" alt="Version 3.9">
+<img src="https://img.shields.io/badge/version-3.10-e0102c" alt="Version 3.10">
 <img src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white" alt="Made with SwiftUI">
 <img src="https://img.shields.io/badge/use-private-555" alt="Private use">
 </p>
@@ -62,7 +62,7 @@ Two styles, each in four sizes. The buttons work without opening the app.
 ### 🚗 In the car
 <p align="center"><img src="docs/media/car.png" width="230" alt="In the car settings"></p>
 
-When the iPhone connects to CarPlay, UTube asks: **Continue**, **Start again** or **Not now**. Music that is already playing just goes on. This has not been tried in a real car yet.
+When the iPhone connects to CarPlay or the car's Bluetooth, UTube can **play by itself**, or ask first: **Continue**, **Start again** or **Not now**. Music that is already playing just goes on. The car's Play, Next and Previous buttons work without opening the app, also after a long pause. This has not been tried in a real car yet.
 
 ### 😴 Small things that help
 - **Sleep timer:** after some minutes, or when the song ends
