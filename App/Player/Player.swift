@@ -81,6 +81,12 @@ final class Player {
     /// The list the page had before the newest one, in case it moved on just before that arrived.
     @ObservationIgnored private var sentBefore: [Video] = []
     @ObservationIgnored private var stayAwake = UIBackgroundTaskIdentifier.invalid
+    /// The music buttons outside the app, while paused.
+    @ObservationIgnored var card: PausedCard?
+    @ObservationIgnored let soundBreak = SoundBreak()
+    @ObservationIgnored private var pausedAt = Date.distantPast
+    /// Exchanged in tests.
+    @ObservationIgnored var isAway: () -> Bool = { UIApplication.shared.applicationState == .background }
 
     // Only used to have a player ready the very first time; it does not play. YouTube bases its first
     // recommendations on it, so it is a popular song and not something odd.
@@ -101,6 +107,10 @@ final class Player {
             (UIScene.didActivateNotification, "setLeaving(false)"),
         ]
         measureLeaving()
+        soundBreak.goOn = { [weak self] in self?.goOnFromOutside() }
+        NotificationCenter.default.addObserver(forName: UIScene.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.offerCard(isAway: true) }
+        }
         // Headphones taken off: always silent, never on through the speaker.
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] change in
             let reason = change.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
@@ -230,6 +240,7 @@ final class Player {
 
     func togglePlay() { problem != nil ? tryAgain() : isPaused || isFinished ? resume() : pause() }
     func resume() {
+        soundBreak.end()
         let start = isFinished ? 0 : time
         isPaused = false
         isFinished = false
@@ -240,7 +251,15 @@ final class Player {
     }
     /// Called when a video really starts.
     @ObservationIgnored var playsNow: (Video) -> Void = { _ in }
-    func pause() { isPaused = true; page.run("quietPlayer.pause()"); note(); endAskedTime() }
+    func pause() {
+        soundBreak.end()
+        isPaused = true
+        pausedAt = Date()
+        page.run("quietPlayer.pause()")
+        note()
+        endAskedTime()
+        offerCard(isAway: isAway())
+    }
     var hasNext: Bool { !upcoming.isEmpty }
 
     func next() {
@@ -254,6 +273,39 @@ final class Player {
         guard let old = earlier.last else { return }
         goBack(to: old)
         load(from: library.resumePoint(for: old.id))
+    }
+
+    // MARK: Buttons outside the app, while paused
+
+    /// Away from the app, a paused video leaves the buttons to the app, because its page falls asleep. Not while
+    /// another app has the sound: that would take it away from there.
+    private func offerCard(isAway: Bool) {
+        guard isAway, let card, let video, isPaused, soundBreak.began == nil else { return }
+        let last = Latest.load()
+        card.take(.init(title: video.title, artist: video.channel, length: isLive ? 0 : length, position: isFinished ? 0 : time, speed: speed,
+                        picture: last?.title == video.title ? last?.picture : nil))
+    }
+    func pressed(_ press: PausedCard.Press) {
+        Timings.note("\(press) pressed outside the app, heard by the app (\(whereabouts))")
+        switch press {
+        case .pause: break
+        case .play: goOnFromOutside()
+        case .next: if hasNext { wake(); next() }
+        case .previous: wake(); previous(); resume()
+        case .seek(let place): seek(to: place); offerCard(isAway: isAway())
+        }
+    }
+    /// The silence keeps the app awake until the page plays; then `update` gives the buttons back.
+    private func wake() {
+        if isAway() { card?.playSilence(); page.stayAwake() }
+        askForTime()
+    }
+    /// iOS had closed the app: its page has to be opened first.
+    func playFromOutside(_ video: Video) { wake(); play(video, open: false) }
+    private func goOnFromOutside() {
+        guard video != nil, isPaused else { return }
+        wake()
+        problem != nil ? tryAgain() : resume()
     }
 
     func raiseCaptions(_ on: Bool) { page.run("quietPlayer.raise(\(on))") }
@@ -305,6 +357,8 @@ final class Player {
     }
 
     func close() {
+        soundBreak.end()
+        card?.give()
         defer { if pageIsOld { pageIsOld = false; accountChanged() } }
         note()
         page.dropWaiting()
@@ -509,7 +563,8 @@ final class Player {
         // Away from the app, nobody can press "Try again", so it looks sooner, and asks the same page a few
         // times: each time also renews the silence that keeps iOS from ending the sound, and on a locked
         // phone a new page is the hardest thing to start. The waits grow, for slow internet.
-        let isAway = UIApplication.shared.applicationState == .background
+        let isAway = isAway()
+        if isAway { page.stayAwake() }
         Task {
             // Normally a video starts within a second or two.
             try? await Task.sleep(for: .seconds(isAway ? [8, 15, 25][min(mine, 3) - 1] : 14))
@@ -651,14 +706,23 @@ final class Player {
             moved(to: id, skipped: message["skipped"] as? Bool ?? false, back: message["back"] as? Bool ?? false)
         } else if let refusal = message["refused"] as? String {
             Timings.note("iOS did not let it play (\(whereabouts)): \(refusal)")
+            // Another app still has the sound. Tried again when that is over.
+            if refusal == "VIDEO NotAllowedError" && hasStarted && isAway() { isPaused = true; soundBreak.begin() }
         } else if let button = message["pressed"] as? String {
             pressed(button)
+        } else if message["interrupted"] != nil, video != nil {
+            Timings.note("another app took the sound (\(whereabouts))")
+            isPaused = true
+            note()
+            endAskedTime()
+            soundBreak.begin()
         } else if let from = message["sponsor"] as? Double, let until = message["until"] as? Double {
             skipped(Sponsors.Part(from: from, until: until, length: 0))
         } else if message["slept"] != nil && message["ended"] == nil {
             isPaused = true
             note()
             endAskedTime()
+            offerCard(isAway: isAway())
             slept()
         } else if message["ended"] != nil {
             if message["slept"] != nil { slept() }
@@ -666,6 +730,7 @@ final class Player {
             isFinished = true
             isPaused = true
             note()
+            offerCard(isAway: isAway())
         } else if message["failed"] as? String == video?.id, video != nil {
             let reason = message["reason"] as? String ?? ""
             fail(Problem(title: reason.isEmpty ? "This video can't be played" : reason, detail: message["detail"] as? String ?? "", isRefused: true))
@@ -682,6 +747,8 @@ final class Player {
         guard state["id"] as? String == video?.id else { return }
         let now = state["time"] as? Double ?? 0
         let paused = state["paused"] as? Bool ?? false
+        // Sent just before the page heard of your pause.
+        if !paused && isPaused && Date().timeIntervalSince(pausedAt) < 0.5 { return }
         let wide = state["wide"] as? Double ?? 0
         length = state["length"] as? Double ?? 0
         buffered = state["buffered"] as? Double ?? 0
@@ -690,7 +757,7 @@ final class Player {
         isBehind = state["behind"] as? Bool ?? false
         if !hasStarted && !paused && !isWaiting && now > 0 { started() }
         guard hasStarted else { return }
-        if !isWaiting && !paused { endAskedTime() }
+        if !isWaiting && !paused { endAskedTime(); soundBreak.end(); card?.give() }
         time = now
         if wide > 0 { isUpright = (state["high"] as? Double ?? 0) > wide }
         if paused && !isPaused { Timings.note("paused by iOS or YouTube (\(whereabouts))"); isPaused = true; note() } else if !paused { isPaused = false; isFinished = false }
@@ -717,10 +784,12 @@ final class Player {
     private func pressed(_ button: String) {
         guard video != nil else { return }
         Timings.note("\(button) pressed outside the app (\(whereabouts))")
+        soundBreak.end()
         if button == "pause" {
             isPaused = true
             note()
             endAskedTime()
+            offerCard(isAway: isAway())
         } else if problem != nil || mustReload {
             togglePlay()
         } else {
