@@ -4,7 +4,7 @@
 No ads, keeps playing with the phone locked, and can be controlled from your Home Screen.</p>
 <p align="center">
 <img src="https://img.shields.io/badge/iPhone-iOS%2026.1%2B-black?logo=apple" alt="iOS 26.1 or later">
-<img src="https://img.shields.io/badge/version-3.10-e0102c" alt="Version 3.10">
+<img src="https://img.shields.io/badge/version-3.11-e0102c" alt="Version 3.11">
 <img src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white" alt="Made with SwiftUI">
 <img src="https://img.shields.io/badge/use-private-555" alt="Private use">
 </p>

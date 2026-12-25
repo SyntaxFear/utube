@@ -1,5 +1,12 @@
 # What changed
 
+## 3.11
+- Screens without data, internet or music move with your finger everywhere, and their messages sit in the middle
+- Without internet: **Offline music** is one tap away, and **Try again** shows that it tries
+- Calm grey shapes while videos load
+- The small player and the video follow your finger
+- Pulling the small player down no longer opens an empty player
+
 ## 3.10
 - Play in the car, on the lock screen and on headphones works after a long pause, without opening the app
 - The same after iOS closed the app: your last video or song goes on
