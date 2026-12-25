@@ -10,6 +10,7 @@ import XCTest
     override func warmUp(with id: String) {}
     override func tellPage(_ code: String) {}
     override func stayAwake() {}
+    override func wakeUp(then run: @escaping () -> Void) { run() }
     func plays(_ id: String, at time: Double, paused: Bool = false) {
         received(["state": ["id": id, "time": time, "length": 200.0, "buffered": time, "paused": paused, "waiting": false, "wide": 16.0, "high": 9.0]])
     }

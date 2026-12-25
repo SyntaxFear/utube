@@ -15,6 +15,7 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private var newest: WKNavigation?
     private var hasArrived = false
     private var awakeUntil = Date.distantPast
+    private var knock: Task<Void, Never>?
     /// A page outside any window counts as hidden, and YouTube loads no video there. The app has no window of its own
     /// when iOS starts it only for a button.
     private lazy var hiddenPlace: UIWindow = {
@@ -94,6 +95,24 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         awakeUntil = Date().addingTimeInterval(45)
         if webView.window == nil { hiddenPlace.addSubview(webView) }
         holdAwake()
+    }
+    /// Runs this once the page is awake again. WebKit doesn't wake it at the first question when it still thinks that
+    /// this app is about to sleep, so it is asked until it answers: 0.1 s instead of 3 s on an iPhone.
+    func wakeUp(then run: @escaping () -> Void) {
+        stayAwake()
+        knock?.cancel()
+        knock = Task {
+            let start = Date()
+            var answered = false
+            for _ in 0..<60 where !answered && !Task.isCancelled {
+                holdAwake()
+                webView.evaluateJavaScript("1") { _, _ in answered = true }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard !Task.isCancelled else { return }
+            Timings.note("the page \(answered ? "answered" : "did not answer") after \(Timings.milliseconds(since: start)) ms")
+            run()
+        }
     }
     private func holdAwake() {
         let left = awakeUntil.timeIntervalSinceNow
