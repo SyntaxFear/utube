@@ -336,6 +336,17 @@ test('a pause that iOS presses for another app is not taken for yours', () => {
   assert.equal(run('taken.at(-1)'), false);
 });
 
+test('after Play outside the app, the video begins afresh once, so that iOS shows Pause', () => {
+  const run = playerPage();
+  run(`var timers = [], jumps = 0, place = 12; setTimeout = (f) => timers.push(f); var plays = () => { timers = []; docL.playing.forEach((f) => f({ target: v })); timers.forEach((f) => f()); };
+    tick(); quietPlayer.load('a'); Object.defineProperty(v, 'currentTime', { get: () => place, set(t) { jumps++; place = t; } });
+    plays()`);
+  assert.equal(run('jumps'), 0, 'never when it was started in the app');
+  run('quietPlayer.beginAfresh(); plays(); plays()');
+  assert.equal(run('jumps'), 1);
+  assert.equal(run('place'), 12, 'to the same place');
+});
+
 test('Play works while another app had the sound', () => {
   const run = playerPage();
   run(`window.__quietTubeBackground = { byIOS: () => true, taken(on) { this.now = on; } };

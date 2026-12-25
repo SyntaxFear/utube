@@ -144,6 +144,7 @@
 
   window.quietPlayer = {
     load, seek, resume, goNext, goBack,
+    beginAfresh: () => { beginsAfresh = true; },
     pause: () => { taken(false); youTube()?.pauseVideo(); endFiller(); },
     // Closed by the user: from here nothing may start by itself again.
     stop: () => { taken(false); youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
@@ -181,6 +182,9 @@
   // when the other app is done. A real press leaves the video running, so that is how the two are told apart.
   let isRunning = false;
   let isTaken = false;
+  // After Play in the car or on the lock screen, iOS kept showing Play while the video played, because the app had the
+  // sound just before. Measured on an iPhone: a jump to the same place makes it look again.
+  let beginsAfresh = false;
   let pressEnds;
   const background = () => window.__quietTubeBackground;
   function taken(value) { isTaken = value; background()?.taken(value); }
@@ -206,6 +210,9 @@
     if (event.target !== video()) return;
     isRunning = true;
     if (!pressEnds) taken(false);
+    if (!beginsAfresh) return;
+    beginsAfresh = false;
+    setTimeout(() => { const v = video(); if (v && !v.paused) v.currentTime = v.currentTime; }, 300);
   }, true);
 
   // Lock-screen and headphone buttons.
