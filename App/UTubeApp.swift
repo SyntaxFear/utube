@@ -53,6 +53,7 @@ struct UTubeApp: App {
         // iOS may have started the app only because Play was pressed in the car.
         if let last = Latest.load() { card.standBy(.init(title: last.title, artist: last.subtitle, length: last.length ?? 0, position: last.position ?? 0, picture: last.picture)) }
         InTheCar.shared.isPlaying = { remote.plays }
+        InTheCar.shared.goOn = { await remote.playLast() }
         InTheCar.shared.answered = { if $0 != .cancel { remote.goOn(again: $0 == .again) } }
         InTheCar.shared.start()
         LatestNote.current = { remote.facts(for: $0) }

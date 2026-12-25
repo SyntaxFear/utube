@@ -2,23 +2,27 @@ import AppIntents
 import AVFoundation
 import UserNotifications
 
-/// Asks whether to go on with the music when the iPhone connects to CarPlay.
-/// iOS doesn't wake an app for that. So the app notices it by itself only while it runs; otherwise a
-/// Shortcuts automation ("When CarPlay connects") runs `AskInTheCar`.
+/// Goes on with the music when the iPhone connects to the car, or asks first.
+/// iOS doesn't wake an app for that. So the app notices CarPlay by itself only while it runs; otherwise a Shortcuts
+/// automation ("When CarPlay connects", or the car's Bluetooth) runs `AskInTheCar`.
 @MainActor final class InTheCar: NSObject, UNUserNotificationCenterDelegate {
     enum Answer: String, CaseIterable { case goOn, again, cancel }
+    enum Choice: String, CaseIterable { case off, ask, play }
     static let shared = InTheCar()
 
     var isPlaying: () -> Bool = { false }
     var answered: (Answer) -> Void = { _ in }
+    /// Plays the last thing without the app on screen. False when that didn't work.
+    var goOn: () async -> Bool = { false }
     private(set) var lastAsked = Date.distantPast
     private var watcher: NSObjectProtocol?
     /// The question itself, exchanged in tests.
     var show: (Latest) -> Void = InTheCar.notify
 
-    static var isOn: Bool {
-        get { UserDefaults.standard.bool(forKey: "asksInTheCar") }
-        set { UserDefaults.standard.set(newValue, forKey: "asksInTheCar") }
+    static var choice: Choice {
+        // Before there was a choice, it was only on or off.
+        get { UserDefaults.standard.string(forKey: "inTheCar").flatMap(Choice.init) ?? (UserDefaults.standard.bool(forKey: "asksInTheCar") ? .ask : .off) }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "inTheCar") }
     }
 
     func start() {
@@ -34,14 +38,19 @@ import UserNotifications
             let reason = (news.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap(AVAudioSession.RouteChangeReason.init)
             let isCar = AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .carAudio }
             guard reason == .newDeviceAvailable, isCar else { return }
-            MainActor.assumeIsolated { InTheCar.shared.ask() }
+            Task { @MainActor in await InTheCar.shared.connected() }
         }
     }
 
     /// Not while something plays, because that simply goes on in the car, and only once per drive off.
-    func ask(now: Date = .now) {
-        guard Self.isOn, !isPlaying(), now.timeIntervalSince(lastAsked) > 60, let last = Latest.load() else { return }
+    func connected(now: Date = .now) async {
+        guard Self.choice != .off, !isPlaying(), now.timeIntervalSince(lastAsked) > 60, let last = Latest.load() else { return }
         lastAsked = now
+        if Self.choice == .play {
+            let worked = await goOn()
+            Timings.note("in the car: \(worked ? "goes on" : "could not start, so it asks")")
+            if worked { return }
+        }
         show(last)
     }
 
@@ -71,11 +80,12 @@ import UserNotifications
 }
 
 /// For the automation in Shortcuts.
-struct AskInTheCar: AppIntent {
-    static let title: LocalizedStringResource = "Ask to Continue in the Car"
-    static let description = IntentDescription("Asks if your last video or song should go on. For an automation that runs when CarPlay connects.")
+struct AskInTheCar: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "Continue in the Car"
+    static let description = IntentDescription("Goes on with your last video or song, or asks first, as chosen in UTube. For an automation that runs when CarPlay or the car's Bluetooth connects.")
+    static let supportedModes: IntentModes = .background
     @MainActor func perform() async throws -> some IntentResult {
-        InTheCar.shared.ask()
+        await InTheCar.shared.connected()
         return .result()
     }
 }

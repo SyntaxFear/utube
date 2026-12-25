@@ -93,7 +93,7 @@ enum TestSupport {
                 case "full": ScreenTurning.turn(sideways: true)
                 case "offline": listsAreOffline = true
                 case "online": listsAreOffline = false
-                case "car": InTheCar.shared.ask()
+                case "car": Task { await InTheCar.shared.connected() }
                 case "end": player.seek(to: player.length - 4)
                 default: break
                 }

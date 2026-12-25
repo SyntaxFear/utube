@@ -48,26 +48,41 @@ import XCTest
         XCTAssertEqual(Latest.load()?.isPlaying, false)
     }
 
-    func testAsksInTheCarOnlyWhenItShould() {
-        let (old, wasOn, car) = (Latest.load(), InTheCar.isOn, InTheCar())
-        defer { old?.save(); InTheCar.isOn = wasOn }
+    func testAsksInTheCarOnlyWhenItShould() async {
+        let (old, before, car) = (Latest.load(), InTheCar.choice, InTheCar())
+        defer { old?.save(); InTheCar.choice = before }
         Latest(kind: .song, title: "Test").save()
         var (asked, plays) = (0, true)
         car.show = { _ in asked += 1 }
         car.isPlaying = { plays }
-        InTheCar.isOn = true
-        car.ask()
+        InTheCar.choice = .ask
+        await car.connected()
         XCTAssertEqual(asked, 0, "music that plays just goes on")
         plays = false
-        InTheCar.isOn = false
-        car.ask()
+        InTheCar.choice = .off
+        await car.connected()
         XCTAssertEqual(asked, 0, "switched off")
-        InTheCar.isOn = true
-        car.ask()
-        car.ask()
+        InTheCar.choice = .ask
+        await car.connected()
+        await car.connected()
         XCTAssertEqual(asked, 1, "the app and the automation together ask once")
-        car.ask(now: .now.addingTimeInterval(120))
+        await car.connected(now: .now.addingTimeInterval(120))
         XCTAssertEqual(asked, 2)
+    }
+
+    func testPlaysByItselfInTheCarOrElseAsks() async {
+        let (old, before, car) = (Latest.load(), InTheCar.choice, InTheCar())
+        defer { old?.save(); InTheCar.choice = before }
+        Latest(kind: .song, title: "Test").save()
+        var (asked, started, works) = (0, 0, true)
+        car.show = { _ in asked += 1 }
+        car.goOn = { started += 1; return works }
+        InTheCar.choice = .play
+        await car.connected()
+        XCTAssertEqual([asked, started], [0, 1], "no question when it can simply play")
+        works = false
+        await car.connected(now: .now.addingTimeInterval(120))
+        XCTAssertEqual([asked, started], [1, 2])
     }
 
     func testAnOlderNoteCanStillBeRead() throws {
