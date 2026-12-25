@@ -1,3 +1,4 @@
+// The first set (Dec 24 2026). Since Dec 25 2026 the pictures and the header come from shots/ (node render.cjs, node wide.cjs).
 import AppKit
 let W = 1320.0, H = 2868.0
 let all: [(String, String, String, Int, Int)] = [("player","Your music,\nbeautifully simple","1",0xFF4A42,0xC4001F),("classic","The classic player\nis back","2",0x3A3A3C,0x111113),("widget","Full control from\nyour Home Screen","3",0xFF7A3D,0xE0102C),("equalizer","Shape the sound\nyour way","4",0x5B2A86,0x141E5A),("offline","Plays anywhere,\neven offline","5",0x0B8793,0x0A3D4A)]

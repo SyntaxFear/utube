@@ -1,4 +1,5 @@
 #!/bin/bash
+# The first set (Dec 24 2026). Since Dec 25 2026 the pictures and the header come from shots/ (node render.cjs, node wide.cjs).
 cd /private/tmp/claude-501/s/539863485754/scratchpad/shots
 read -r X1 Y1 PW PH < <(sed -n 1p pos.txt); read -r X2 Y2 _ < <(sed -n 2p pos.txt); PW=$((PW/2*2)); PH=$((PH/2*2)); RR=$((PW*122/1000))
 [ -f mask.swift ] || cat > mask.swift <<'S'

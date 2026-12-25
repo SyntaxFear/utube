@@ -1,0 +1,166 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>UTube store pictures</title>
+<!-- Drawn by render.cjs. ?s=1…7 is a picture, ?s=search the search picture. Real screens of the app (../screens) with demo songs. -->
+<style>
+@font-face { font-family: Onest; src: url(/Website/public/onest.woff2) format('woff2'); font-weight: 100 900 }
+* { box-sizing: border-box; margin: 0 }
+:root { --u: calc(100vw / 440) }
+html, body { width: 100vw; height: 100vh; overflow: hidden }
+body { font-family: Onest, sans-serif; color: #0b0b0d; position: relative; -webkit-font-smoothing: antialiased }
+#ink { position: absolute; inset: 0; width: 100%; height: 100% }
+.slide { position: absolute; inset: 0; display: none }
+.slide.on { display: block }
+h1 { position: absolute; left: calc(30 * var(--u)); right: calc(20 * var(--u)); top: calc(64 * var(--u)); font-weight: 700; font-size: calc(74 * var(--u)); line-height: 1.02; letter-spacing: -.058em; white-space: pre-line }
+h1.mid { left: 0; right: 0; text-align: center }
+p.sub { position: absolute; left: calc(33 * var(--u)); right: calc(33 * var(--u)); font-weight: 500; font-size: calc(21 * var(--u)); line-height: 1.3; letter-spacing: -.02em; white-space: pre-line }
+p.mid { text-align: center }
+.light { color: #fff }
+
+/* The phone, in its own points: 440 wide inside. */
+.phone { --p: calc(var(--w) * var(--u) / 440); position: absolute; width: calc(440 * var(--p)); height: calc(956 * var(--p)); border-radius: calc(66 * var(--p)); corner-shape: superellipse(1.25);
+  box-shadow: 0 0 0 calc(7 * var(--p)) #050506, 0 0 0 calc(8.4 * var(--p)) #3a3b40, 0 0 0 calc(11 * var(--p)) #a9abb1, 0 0 0 calc(12 * var(--p)) #55565b,
+    0 calc(40 * var(--p)) calc(90 * var(--p)) calc(4 * var(--p)) rgb(20 10 30 / .34), 0 calc(12 * var(--p)) calc(26 * var(--p)) rgb(20 10 30 / .2) }
+.phone .in { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; overflow: clip; background: #fff }
+.phone .in canvas { width: 100%; height: 100%; display: block }
+.phone .isle { position: absolute; left: 50%; top: calc(13.6 * var(--p)); width: calc(125 * var(--p)); height: calc(36.6 * var(--p)); margin-left: calc(-62.5 * var(--p)); border-radius: 99em; background: #000 }
+.phone i { position: absolute; width: calc(3.4 * var(--p)); background: linear-gradient(90deg, #6d6e74, #c5c7cc 40%, #77787d); border-radius: calc(2 * var(--p)); z-index: -1 }
+.phone .veil { position: absolute; inset: 0; background: rgb(12 8 24 / .26) }
+
+.card { position: absolute; overflow: clip; background: #fff; box-shadow: 0 calc(34 * var(--u)) calc(70 * var(--u)) rgb(20 10 40 / .32), 0 calc(8 * var(--u)) calc(20 * var(--u)) rgb(20 10 40 / .16) }
+.card img { position: absolute; transform-origin: 0 0 }
+.card b { position: absolute; inset: 0 0 auto; background: #fff }
+.glass { position: absolute; display: flex; align-items: center; justify-content: center; border-radius: 99em; background: linear-gradient(180deg, rgb(255 255 255 / .5), rgb(255 255 255 / .22)); backdrop-filter: blur(calc(14 * var(--u))) saturate(1.7);
+  box-shadow: inset 0 calc(1.2 * var(--u)) calc(1 * var(--u)) rgb(255 255 255 / .95), inset 0 calc(-1 * var(--u)) calc(1.4 * var(--u)) rgb(255 255 255 / .55), inset 0 0 calc(12 * var(--u)) rgb(255 255 255 / .35), 0 calc(14 * var(--u)) calc(34 * var(--u)) rgb(20 10 40 / .2) }
+.art { position: absolute; border-radius: calc(26 * var(--u)); corner-shape: superellipse(1.25); box-shadow: 0 calc(22 * var(--u)) calc(46 * var(--u)) rgb(20 10 40 / .34) }
+.brand { position: absolute; display: flex; align-items: center; gap: calc(9 * var(--u)); font-weight: 650; font-size: calc(21 * var(--u)); letter-spacing: -.03em }
+.brand img { width: 1.62em; border-radius: 23% }
+/* One layer of a wide picture alone, for the video. */
+html[data-only] #ink, html[data-only=text] [data-layer]:not([data-layer=text]), html[data-only=phone] [data-layer]:not([data-layer=phone]), html[data-only=pod] [data-layer]:not([data-layer=pod]) { visibility: hidden }
+ul { position: absolute; list-style: none; padding: 0; font-weight: 700; letter-spacing: -.05em }
+</style>
+<canvas id="ink"></canvas>
+
+<section class="slide" id="s1">
+  <div class="brand" style="left:calc(31*var(--u));top:calc(38*var(--u))"><img src="/Website/public/icon.png">UTube</div>
+  <h1 style="top:calc(84*var(--u));font-size:calc(80*var(--u));line-height:.94">Listen
+without
+noise</h1>
+  <div class="phone" data-screen="player" style="--w:336;left:calc(52*var(--u));top:calc(336*var(--u))"></div>
+</section>
+
+<section class="slide" id="s2">
+  <h1>The classic
+is back</h1>
+  <p class="sub" style="top:calc(226*var(--u))">A click wheel for your Home Screen.</p>
+  <div style="position:absolute;inset:0;perspective:calc(1500*var(--u))">
+    <div class="card" data-crop="classic" data-rect="94,283,1131,1831" data-w="352" style="left:calc(42*var(--u));top:calc(312*var(--u));border-radius:calc(41*var(--u));transform:rotateY(-12deg) rotateX(7deg) rotate(4deg)"></div>
+  </div>
+</section>
+
+<section class="slide" id="s3">
+  <h1>Press play
+from Home</h1>
+  <div class="phone" data-screen="widget" data-veil style="--w:366;left:calc(37*var(--u));top:calc(262*var(--u))"></div>
+  <div class="card" data-crop="widget" data-rect="94,283,1131,1831" data-w="388" style="left:calc(26*var(--u));top:calc(304*var(--u));border-radius:calc(45*var(--u))"></div>
+</section>
+
+<section class="slide light" id="s4">
+  <h1 class="mid" style="top:calc(74*var(--u))">Falls asleep
+with you</h1>
+  <canvas id="moon" width="1200" height="1200" style="position:absolute;left:calc(50*var(--u));top:calc(312*var(--u));width:calc(340*var(--u));height:calc(340*var(--u));border-radius:50%"></canvas>
+  <div class="glass" id="sleep" style="left:calc(66*var(--u));top:calc(560*var(--u));width:calc(308*var(--u));height:calc(84*var(--u));color:#fff;background:linear-gradient(180deg,rgb(74 40 130/.42),rgb(60 30 110/.5));box-shadow:inset 0 calc(1.2*var(--u)) calc(1*var(--u)) rgb(255 255 255/.75),inset 0 calc(-1*var(--u)) calc(1.4*var(--u)) rgb(255 255 255/.35),inset 0 0 calc(12*var(--u)) rgb(255 255 255/.18),0 calc(16*var(--u)) calc(40*var(--u)) rgb(10 5 40/.4);font:600 calc(33*var(--u))/1 -apple-system,sans-serif;letter-spacing:-.02em;gap:calc(14*var(--u))"></div>
+  <p class="sub mid" style="top:calc(752*var(--u));font-size:calc(24*var(--u))">The sleep timer stops
+the music by itself.</p>
+</section>
+
+<section class="slide" id="s5">
+  <h1>Shape
+the sound</h1>
+  <div class="phone" data-screen="equalizer" style="--w:380;left:calc(30*var(--u));top:calc(262*var(--u))"></div>
+  <div class="card" data-crop="equalizer" data-rect="40,1168,1240,1240" data-w="414" data-pad="24" style="left:calc(13*var(--u));top:calc(512*var(--u));border-radius:calc(34*var(--u))"></div>
+</section>
+
+<section class="slide" id="s6">
+  <h1>No signal?
+Still playing</h1>
+  <div class="phone" data-screen="offline" style="--w:366;left:calc(46*var(--u));top:calc(274*var(--u));transform:rotate(4.5deg);transform-origin:50% 0"></div>
+</section>
+
+<section class="slide" id="s7">
+  <h1>All about
+the music</h1>
+  <div id="fan" style="position:absolute;left:calc(-30*var(--u));top:calc(262*var(--u));width:calc(500*var(--u));height:calc(328*var(--u));transform:rotate(-9deg)"></div>
+  <ul id="words" style="left:calc(32*var(--u));bottom:calc(40*var(--u));font-size:calc(44*var(--u));line-height:1.08"><li>Widgets<li>Equalizer<li>Sleep timer<li>Offline<li>AirPlay</ul>
+</section>
+
+<section class="slide" id="sheader" style="--u:calc(100vw/1920)">
+  <div data-layer="text"><div class="brand" style="left:calc(124*var(--u));top:calc(120*var(--u));font-size:calc(44*var(--u));gap:calc(18*var(--u))"><img src="/Website/public/icon.png">UTube</div>
+  <h1 style="left:calc(118*var(--u));top:calc(214*var(--u));right:auto;font-size:calc(168*var(--u));line-height:.94">Listen
+without
+noise</h1></div>
+  <div class="phone" data-layer="phone" data-screen="player" style="--w:386;left:calc(1080*var(--u));top:calc(92*var(--u))"></div>
+  <div data-layer="pod" style="position:absolute;inset:0;perspective:calc(3600*var(--u))"><div class="card" data-crop="classic" data-rect="94,283,1131,1831" data-w="334" style="left:calc(1440*var(--u));top:calc(150*var(--u));border-radius:calc(39*var(--u));transform:rotateY(-12deg) rotateX(7deg) rotate(5deg)"></div></div>
+</section>
+
+<section class="slide" id="ssearch" style="--u:calc(100vw/1920)">
+  <div data-layer="text"><div class="brand" style="left:calc(124*var(--u));top:calc(212*var(--u));font-size:calc(56*var(--u));gap:calc(22*var(--u))"><img src="/Website/public/icon.png">UTube</div>
+  <h1 style="left:calc(116*var(--u));top:calc(334*var(--u));right:auto;font-size:calc(214*var(--u));line-height:.94">Listen
+without
+noise</h1></div>
+  <div class="phone" data-layer="phone" data-screen="player" style="--w:520;left:calc(1010*var(--u));top:calc(150*var(--u))"></div>
+  <div data-layer="pod" style="position:absolute;inset:0;perspective:calc(3600*var(--u))"><div class="card" data-crop="classic" data-rect="94,283,1131,1831" data-w="430" style="left:calc(1400*var(--u));top:calc(330*var(--u));border-radius:calc(50*var(--u));transform:rotateY(-12deg) rotateX(7deg) rotate(5deg)"></div></div>
+</section>
+
+<script type="module">
+import { ink } from './ink.js'
+import { covers } from './covers.js'
+import { screens } from './screens.js'
+const q = new URLSearchParams(location.search), s = q.get('s') ?? '1'
+document.getElementById('s' + s)?.classList.add('on')
+const INK = {
+  1: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
+  2: [['#eef3f8', '#c3d8ee', '#f3d9e4', '#8fb4dc'], 8.2],
+  3: [['#e4f1ff', '#9fd0ff', '#ffc4d6', '#fff0c9'], 12.4],
+  4: [['#0d1033', '#2b2a78', '#7a3f9f', '#ec7a8c'], 5.1],
+  5: [['#f4e9ff', '#c9b0ff', '#ff9fc6', '#ffd9a8'], 16.8],
+  6: [['#e9fbf0', '#9be8cf', '#8fd0f2', '#fdf3a6'], 21.5],
+  7: [['#ffe9e2', '#ff9d85', '#ff4f55', '#ffd38f'], 27.3],
+  header: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
+  search: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
+}
+const [colors, time] = INK[s]
+const size = (el) => { const r = el.getBoundingClientRect(); el.width = Math.round(r.width * devicePixelRatio); el.height = Math.round(r.height * devicePixelRatio) }
+const back = document.getElementById('ink'); size(back)
+ink(back, { colors, time: +(q.get('t') ?? time), calm: s > 0 ? .72 : 0, middle: s > 0 ? [.5, .34] : [.5, .5] })
+if (q.has('only')) document.documentElement.dataset.only = q.get('only')
+// The background's frames for the header video.
+window.frame = (w, h, t) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return ink(c, { colors, time: time + t }).toDataURL('image/jpeg', .95) }
+const art = await covers()
+const shot = await screens(art)
+for (const el of document.querySelectorAll('.slide.on .phone')) {
+  el.innerHTML = '<i style="left:calc(-15*var(--p));top:19%;height:3.6%"></i><i style="left:calc(-15*var(--p));top:25.6%;height:6.6%"></i><i style="left:calc(-15*var(--p));top:33.8%;height:6.6%"></i><i style="right:calc(-15*var(--p));top:28.5%;height:10.6%"></i><div class="in"></div><div class="isle"></div>'
+  el.querySelector('.in').append(await shot(el.dataset.screen))
+  if ('veil' in el.dataset) el.querySelector('.in').insertAdjacentHTML('beforeend', '<div class="veil"></div>')
+}
+for (const el of document.querySelectorAll('.slide.on [data-crop]')) {
+  const [x, y, w, h] = el.dataset.rect.split(',').map(Number), k = innerWidth / (s > 0 ? 440 : 1920) * el.dataset.w / w
+  const pad = (el.dataset.pad ?? 0) * innerWidth / 440
+  el.style.width = w * k + 'px'; el.style.height = h * k + pad + 'px'
+  // (As an image: a canvas that is turned in space gets rough edges.)
+  const c = new Image(); c.src = (await shot(el.dataset.crop)).toDataURL('image/png'); await c.decode(); c.style.transform = `translate(${-x * k}px,${pad - y * k}px) scale(${k})`; el.append(c)
+  if (pad) { const b = document.createElement('b'); b.style.height = pad + 'px'; el.append(b) }
+}
+if (s === '4') {
+  const m = document.getElementById('moon'); ink(m, { colors: ['#fff6e4', '#ffe6c2', '#ffd3b0', '#fffaf0'], time: 9.3, gloss: .7 })
+  const c = m.getContext('2d'); c.globalCompositeOperation = 'multiply'; const g = c.createRadialGradient(430, 380, 200, 600, 600, 640); g.addColorStop(0, '#fff'); g.addColorStop(.55, '#ffeef0'); g.addColorStop(.82, '#e3b4d6'); g.addColorStop(1, '#7a5cc0'); c.fillStyle = g; c.fillRect(0, 0, 1200, 1200)
+  m.style.boxShadow = '0 0 calc(120*var(--u)) calc(10*var(--u)) rgb(255 214 190 / .5)'
+  document.getElementById('sleep').innerHTML = '<svg viewBox="0 0 24 24" style="height:.98em" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"><path d="M20.4 14.6A8.6 8.6 0 0 1 9.4 3.6a8.6 8.6 0 1 0 11 11Z"/></svg>Sleep 30 min'
+}
+if (s === '7') {
+  const names = ['Slow River', 'City Lights', 'Morning Light', 'Paper Planes', 'Tbilisi at Night', 'Warm Rain']
+  document.getElementById('fan').append(...names.map((n, i) => { const e = new Image(); e.src = art[n].toDataURL('image/png'); e.className = 'art'; e.style.cssText = `left:calc(${(i % 3) * 172}*var(--u));top:calc(${(i / 3 | 0) * 172}*var(--u));width:calc(156*var(--u))`; return e }))
+}
+await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode().catch(() => {})))
+document.documentElement.dataset.ready = ''
+</script>

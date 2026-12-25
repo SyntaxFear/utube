@@ -1,3 +1,4 @@
+// The first set (Dec 24 2026). Since Dec 25 2026 the pictures and the header come from shots/ (node render.cjs, node wide.cjs).
 import AppKit
 // wide.swift OUT W H TITLE SUB files…: phones in a row on a dark red background, or no phones for a plain back.
 let a = CommandLine.arguments, W = Double(a[2])!, H = Double(a[3])!
