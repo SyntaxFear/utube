@@ -281,7 +281,7 @@ final class Player {
     /// Away from the app, a paused video leaves the buttons to the app, because its page falls asleep. Not while
     /// another app has the sound: that would take it away from there.
     private func offerCard(isAway: Bool) {
-        guard isAway, let card, let video, isPaused, soundBreak.began == nil else { return }
+        guard isAway, let card, let video, isPaused || problem != nil, soundBreak.began == nil else { return }
         let last = Latest.load()
         card.take(.init(title: video.title, artist: video.channel, length: isLive ? 0 : length, position: isFinished ? 0 : time, speed: speed,
                         picture: last?.title == video.title ? last?.picture : nil))
@@ -846,6 +846,7 @@ final class Player {
 
     private func stop(with new: Problem) {
         problem = new
+        defer { offerCard(isAway: isAway()) } // Play then tries again.
         Timings.note("problem (\(whereabouts)): \(new.isOffline ? "internet" : new.isRefused ? "refused" : "player")")
         guard new.isOffline else { return endAskedTime() }
         // Keeps trying, less and less often, and at once when the phone finds a network again.

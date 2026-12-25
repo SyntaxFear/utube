@@ -97,6 +97,14 @@ import XCTest
         XCTAssertFalse(player.isPaused, "the page hears a pause itself")
     }
 
+    func testPlayTriesAgainAfterAProblem() {
+        page.received(["offline": "No internet"])
+        XCTAssertNotNil(player.problem)
+        XCTAssertNotNil(card.has, "the card stays, so that Play can be pressed")
+        player.pressed(.play)
+        XCTAssertNil(player.problem)
+    }
+
     func testNextWithNothingAfterItStaysQuiet() {
         page.received(["pressed": "pause"])
         player.pressed(.next)
