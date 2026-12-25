@@ -517,7 +517,13 @@ struct CommentsView: View {
                         .accessibilityLabel([comment.author, comment.date, comment.text, comment.likes.isEmpty ? "" : "\(comment.likes) likes",
                                              comment.replyCount > 0 ? "\(comment.replyCount) replies" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
                     }
-                    if isLoading { ProgressView().frame(maxWidth: .infinity).padding(40) }
+                    if let problem, list.isEmpty {
+                        ScreenNote(title: "Can't load the comments", icon: "exclamationmark.triangle", text: problem) {
+                            RetryButton(isBusy: isLoading) { Task { await load(more ?? key) } }
+                        }
+                    }
+                    else if isLoading && list.isEmpty { InTheMiddle { ProgressView().controlSize(.large) } }
+                    else if isLoading { ProgressView().frame(maxWidth: .infinity).padding(40) }
                     else if let problem {
                         VStack(spacing: 4) {
                             Text(problem).font(.subheadline).foregroundStyle(.secondary)
@@ -526,7 +532,7 @@ struct CommentsView: View {
                         .frame(maxWidth: .infinity)
                     }
                     else if let more { Color.clear.frame(height: 40).onAppear { Task { await load(more) } } }
-                    else if list.isEmpty { ContentUnavailableView("No comments", systemImage: "text.bubble") }
+                    else if list.isEmpty { ScreenNote(title: "No comments", icon: "text.bubble") }
                 }
                 .padding()
             }
@@ -538,13 +544,17 @@ struct CommentsView: View {
 
     private func load(_ key: String) async {
         isLoading = true
-        problem = nil
+        if !list.isEmpty { problem = nil }
         do {
             let page = try await YouTube.comments(key)
+            problem = nil
             let known = Set(list.map(\.id))
             list += page.list.filter { !known.contains($0.id) }
             more = page.more == key ? nil : page.more
-        } catch { problem = plainWords(error) }
+        } catch {
+            if problem != nil { try? await Task.sleep(for: .seconds(0.6)) } // Seen to have tried.
+            problem = plainWords(error)
+        }
         isLoading = false
     }
 }

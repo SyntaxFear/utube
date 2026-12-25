@@ -40,26 +40,26 @@ struct AccountView: View {
                 case .shown: EmptyView()
                 case .loading: ProgressView().controlSize(.large)
                 case .failed(let problem):
-                    ContentUnavailableView { Label("Couldn't sign in", systemImage: "exclamationmark.triangle") }
-                        description: { Text(problem) } actions: {
+                    ScrollView {
+                        ScreenNote(title: "Couldn't sign in", icon: "exclamationmark.triangle", text: problem, share: 0.9) {
                             Button("Try again") { state = .loading; attempt += 1 }.buttonStyle(.borderedProminent).tint(.red)
                         }
-                        .background(Color(.systemBackground))
+                    }
+                    .background(Color(.systemBackground))
                 }
             }
     }
 
     private var signedIn: some View {
-        ContentUnavailableView {
-            Label("You're signed in", systemImage: "person.crop.circle.fill.badge.checkmark")
-        } description: {
-            Text("Home shows what YouTube recommends to you. Videos you play here also count in your YouTube history.")
-        } actions: {
-            Button("Sign out", role: .destructive) { asksToSignOut = true }
-                .buttonStyle(.bordered)
-                .confirmationDialog("Sign out of YouTube in this app?", isPresented: $asksToSignOut, titleVisibility: .visible) {
-                    Button("Sign out", role: .destructive) { Task { await account.signOut(); dismiss() } }
-                }
+        ScrollView {
+            ScreenNote(title: "You're signed in", icon: "person.crop.circle.fill.badge.checkmark",
+                       text: "Home shows what YouTube recommends to you. Videos you play here also count in your YouTube history.", share: 0.9) {
+                Button("Sign out", role: .destructive) { asksToSignOut = true }
+                    .buttonStyle(.bordered)
+                    .confirmationDialog("Sign out of YouTube in this app?", isPresented: $asksToSignOut, titleVisibility: .visible) {
+                        Button("Sign out", role: .destructive) { Task { await account.signOut(); dismiss() } }
+                    }
+            }
         }
     }
 }

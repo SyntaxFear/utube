@@ -34,6 +34,7 @@ private struct SaveView: View {
     let video: Video
     @State private var options: [SaveOption]?
     @State private var problem: String?
+    @State private var isLoading = false
     @State private var asksForName = false
     @State private var name = ""
     @State private var isCreating = false
@@ -64,15 +65,14 @@ private struct SaveView: View {
                         }
                     }
                     .disabled(isCreating)
-                }
+                } else if let problem {
+                    ScreenNote(title: "Can't load your playlists", icon: "exclamationmark.triangle", text: problem, share: 0.85) {
+                        RetryButton(isBusy: isLoading) { Task { await load() } }
+                    }
+                    .noteRow()
+                } else { InTheMiddle(share: 0.85) { ProgressView().controlSize(.large) }.noteRow() }
             }
-            .listStyle(.plain)
-            .overlay {
-                if let problem {
-                    ContentUnavailableView { Label("Can't load your playlists", systemImage: "exclamationmark.triangle") }
-                        description: { Text(problem) } actions: { Button("Try again") { Task { await load() } }.buttonStyle(.borderedProminent) }
-                } else if options == nil { ProgressView().controlSize(.large) }
-            }
+            .listStyle(.plain).measuresNotes()
             .navigationTitle("Save to").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .alert("New playlist", isPresented: $asksForName) {
@@ -87,11 +87,15 @@ private struct SaveView: View {
     }
 
     private func load() async {
-        problem = nil
+        isLoading = true
+        defer { isLoading = false }
         #if DEBUG
         if TestSupport.pretendsAccount { options = [SaveOption(id: "WL", title: "Watch later", isPrivate: true)] + account.playlists.map { SaveOption(id: $0.id, title: $0.title, isPrivate: true, isIn: $0.id == "PL1") }; return }
         #endif
-        do { options = try await YouTube.saveOptions(for: video.id); account.freshOptions() } catch { problem = plainWords(error) }
+        do { options = try await YouTube.saveOptions(for: video.id); account.freshOptions() } catch {
+            if problem != nil { try? await Task.sleep(for: .seconds(0.6)) } // Seen to have tried.
+            problem = plainWords(error)
+        }
     }
 
     private func create() {
@@ -185,6 +189,7 @@ struct AllPlaylistsView: View {
     @Environment(Account.self) private var account
     var body: some View {
         ScrollView {
+            if account.playlists.isEmpty { ScreenNote(title: "No playlists yet", icon: "square.grid.2x2", text: "Playlists you save or make on YouTube appear here.") }
             LazyVStack(spacing: 14) { ForEach(account.playlists) { PlaylistRow(playlist: $0) } }.padding()
         }
         .navigationTitle("Playlists").navigationBarTitleDisplayMode(.inline)
