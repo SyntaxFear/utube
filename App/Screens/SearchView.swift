@@ -54,7 +54,9 @@ struct SearchView: View {
 
     private var ideas: some View {
         List {
-            if words.isEmpty {
+            if words.isEmpty && library.searches.isEmpty {
+                ScreenNote(title: "Search YouTube", icon: "magnifyingglass", text: "Songs, videos, channels and playlists.", share: 0.9).noteRow()
+            } else if words.isEmpty {
                 ForEach(library.searches, id: \.self) { old in
                     row(old, "clock.arrow.circlepath").listRowSeparator(old == library.searches.first ? .hidden : .automatic, edges: .top).swipeActions { Button("Remove", role: .destructive) { library.forgetSearch(old) } }
                 }
@@ -62,9 +64,8 @@ struct SearchView: View {
                 ForEach(suggestions, id: \.self) { row($0, "magnifyingglass").listRowSeparator($0 == suggestions.first ? .hidden : .automatic, edges: .top) }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.plain).measuresNotes()
         .scrollDismissesKeyboard(.immediately)
-        .overlay { if words.isEmpty && library.searches.isEmpty { ContentUnavailableView("Search YouTube", systemImage: "magnifyingglass") } }
     }
 
     private func row(_ text: String, _ icon: String) -> some View {
