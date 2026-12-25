@@ -63,7 +63,9 @@ struct PlayerControls: View {
 
     var body: some View {
         ZStack {
-            HStack(spacing: 0) { tapArea(-10); tapArea(10) }.gesture(swipe).simultaneousGesture(hold).simultaneousGesture(pinch)
+            HStack(spacing: 0) { tapArea(-10); tapArea(10) }
+                .gesture(swipe, isEnabled: isFull).simultaneousGesture(swipeUp, isEnabled: !isFull)
+                .simultaneousGesture(hold).simultaneousGesture(pinch)
             if isHeld {
                 Label("2× speed", systemImage: "forward.fill").font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12).padding(.vertical, 6).background(.black.opacity(0.6), in: .capsule)
@@ -155,12 +157,18 @@ struct PlayerControls: View {
             .updating($isHeld) { value, isHeld, _ in if case .second(true, _) = value { isHeld = true } }
     }
 
-    /// Down makes the video small, or leaves full screen. Up fills the screen.
+    /// Down leaves full screen.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20).onEnded { move in
             let (x, y) = (move.translation.width, move.translation.height)
-            guard abs(y) > 50, abs(y) > abs(x) * 1.5 else { return }
-            if y < 0 { if !isFull { toggleFull() } } else if isFull { toggleFull() } else { player.isOpen = false }
+            if y > 50, y > abs(x) * 1.5 { toggleFull() }
+        }
+    }
+    /// Up fills the screen. Down belongs to iOS, which lets the whole player follow the finger.
+    private var swipeUp: some Gesture {
+        DragGesture(minimumDistance: 20).onEnded { move in
+            let (x, y) = (move.translation.width, move.translation.height)
+            if y < -50, -y > abs(x) * 1.5 { toggleFull() }
         }
     }
 
