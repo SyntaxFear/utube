@@ -14,6 +14,16 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     /// The page asked for last. Until it has arrived, an older one may still be talking.
     private var newest: WKNavigation?
     private var hasArrived = false
+    private var awakeUntil = Date.distantPast
+    /// A page outside any window counts as hidden, and YouTube loads no video there. The app has no window of its own
+    /// when iOS starts it only for a button.
+    private lazy var hiddenPlace: UIWindow = {
+        let window = UIWindow(frame: webView.frame)
+        window.isUserInteractionEnabled = false
+        window.windowLevel = .init(-1000)
+        window.isHidden = false
+        return window
+    }()
 
     /// Without this suffix YouTube treats the app as an unsupported browser.
     static var browserName: String { "Version/\(UIDevice.current.systemVersion) Mobile/15E148 Safari/604.1" }
@@ -78,6 +88,19 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     /// Forgets commands for a video that is no longer wanted.
     func dropWaiting() { waiting = [] }
 
+    /// In an app that is not on screen, iOS lets this page sleep until a video is heard, so a video that still has to
+    /// load never came that far. A question that takes long to answer keeps the page awake meanwhile.
+    func stayAwake() {
+        awakeUntil = Date().addingTimeInterval(45)
+        if webView.window == nil { hiddenPlace.addSubview(webView) }
+        holdAwake()
+    }
+    private func holdAwake() {
+        let left = awakeUntil.timeIntervalSinceNow
+        guard left > 0 else { return }
+        webView.callAsyncJavaScript("await new Promise((done) => setTimeout(done, \(Int(left * 1000))))", in: nil, in: .page) { _ in }
+    }
+
     /// Not held back until the player is ready, because these are about the page itself.
     func tellPage(_ code: String) { webView.evaluateJavaScript(code) }
 
@@ -93,6 +116,7 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         if navigation === newest { hasArrived = true }
+        holdAwake() // A new page forgets the question.
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

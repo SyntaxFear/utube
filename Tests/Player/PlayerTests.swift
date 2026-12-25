@@ -10,6 +10,7 @@ import XCTest
     override func open(_ id: String) { opened.append(id); isReady = false; hasFailed = false }
     override func warmUp(with id: String) {}
     override func tellPage(_ code: String) {}
+    override func stayAwake() {}
 
     func says(_ message: [String: Any]) { received(message) }
     func plays(_ id: String, at time: Double, of length: Double = 200, paused: Bool = false, waiting: Bool = false) {
