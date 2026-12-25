@@ -5,7 +5,9 @@ import WebKit
 @MainActor
 enum TestSupport {
     #if DEBUG
-    private static let env = ProcessInfo.processInfo.environment
+    /// An app that a widget starts has no launch settings; for those, `defaults write` them.
+    private static let env = ProcessInfo.processInfo.environment.merging(
+        UserDefaults.standard.dictionaryRepresentation().filter { $0.key.hasPrefix("QT_") }.compactMapValues { $0 as? String }) { first, _ in first }
     /// "lineup" in QT_DO queues the videos in QT_NEXT.
     /// "offline" and "online" in QT_DO: every list fails as if there were no internet.
     /// QT_ACCOUNT=1 looks signed in, for pictures. Nothing reaches a real account.
@@ -128,7 +130,8 @@ enum TestSupport {
         say("TRACE \(Int(Date().timeIntervalSince(opened) * 1000)) \(short)")
     }
     static func markOpened() { _ = opened }
-    private static func say(_ text: String) { print(Int(Date().timeIntervalSince1970) % 10000, text); fflush(stdout) }
+    /// QT_NOTES=1 also keeps it with the phone notes, for an app that nobody listens to.
+    private static func say(_ text: String) { print(Int(Date().timeIntervalSince1970) % 10000, text); fflush(stdout); if env["QT_NOTES"] == "1" { Timings.note(text) } }
     #else
     nonisolated static var listsAreOffline: Bool { false }
     static func configure(_ config: WKWebViewConfiguration) {}
