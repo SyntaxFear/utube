@@ -22,6 +22,7 @@
   let leaving = false;
   let leavingEnds;
   let lastSystemPause = { video: null, at: -Infinity };
+  let isTaken = false; // Another app has the sound now. Fighting for it would break both.
 
   HTMLMediaElement.prototype.pause = function () {
     askedToPause.add(this);
@@ -37,7 +38,7 @@
   const CHECK_MS = 150;
   let watched = null;
   function resume(video) {
-    if (!video || !video.paused || video.ended || askedToPause.has(video)) return;
+    if (isTaken || !video || !video.paused || video.ended || askedToPause.has(video)) return;
     play.call(video).catch(() => {});
     if (watched === video) return;
     watched = video;
@@ -48,7 +49,7 @@
       const now = video.currentTime;
       moving = now > last ? moving + 1 : 0;
       last = now;
-      if (askedToPause.has(video) || video.ended || moving >= 5 || --checksLeft <= 0) {
+      if (isTaken || askedToPause.has(video) || video.ended || moving >= 5 || --checksLeft <= 0) {
         watched = null;
         return;
       }
@@ -69,6 +70,9 @@
   }, true);
 
   Object.defineProperty(window, '__quietTubeBackground', { value: {
+    // Did iOS stop this one, and not YouTube, the app or you?
+    byIOS: (video) => !video.ended && !askedToPause.has(video),
+    taken: (value) => { isTaken = value; },
     // The app says so at the first sign of a lock or swipe, before iOS pauses anything.
     // It ends by itself, so a pause made later in Control Center or by Siri is respected.
     setLeaving: (value) => {

@@ -101,6 +101,17 @@ test('pausing from the lock screen later stays paused', () => {
   assert.equal(run('v.paused'), true);
 });
 
+test('a pause for another app is not undone, also not while you are leaving', () => {
+  const run = backgroundPage();
+  run(`__quietTubeBackground.left(); __quietTubeBackground.taken(true); systemPause(v)`);
+  assert.equal(run('v.paused'), true);
+  run(`__quietTubeBackground.left()`);
+  assert.equal(run('v.paused'), true);
+  assert.equal(run('__quietTubeBackground.byIOS(v)'), true);
+  run(`__quietTubeBackground.taken(false); v.play(); v.pause()`);
+  assert.equal(run('__quietTubeBackground.byIOS(v)'), false);
+});
+
 test('a video you paused yourself does not restart when you leave', () => {
   const run = backgroundPage();
   run(`v.pause(); systemPause(v); clock += 300; __quietTubeBackground.left()`);
@@ -304,6 +315,34 @@ test('lock-screen buttons are reported at once', () => {
   const run = playerPage();
   run(`tick(); quietPlayer.load('a'); told = []; handlers.pause(); handlers.play()`);
   assert.equal(run('JSON.stringify(told)'), '[{"pressed":"pause"},{"pressed":"play"}]');
+});
+
+test('a pause that iOS presses for another app is not taken for yours', () => {
+  const run = playerPage();
+  run(`var timers = []; setTimeout = (f, ms) => timers.push(f); clearTimeout = (n) => { if (n) timers[n - 1] = () => {}; };
+    var mine = false, taken = []; window.__quietTubeBackground = { byIOS: () => !mine, taken: (on) => taken.push(on) };
+    var happens = (t) => docL[t].forEach((f) => f({ target: v }));
+    tick(); quietPlayer.load('a'); happens('playing'); told = [];`);
+  // iOS presses Pause and then stops the video itself. YouTube's player never hears of it.
+  run(`handlers.pause(); v.paused = true; happens('pause'); timers.forEach((f) => f()); handlers.pause()`);
+  assert.equal(run('JSON.stringify(told.filter((m) => !m.state))'), '[{"interrupted":true}]');
+  assert.equal(run('taken.at(-1)'), true, 'nothing fights the other app for the sound');
+  // It goes on by itself, and from there your own press counts again.
+  run(`v.paused = false; happens('playing'); told = []; timers = []; handlers.pause()`);
+  assert.equal(run('v.paused'), false, 'first it is made sure whose press it was');
+  run(`mine = true; timers.forEach((f) => f())`);
+  assert.equal(run('v.paused'), true);
+  assert.equal(run('JSON.stringify(told.filter((m) => !m.state))'), '[{"pressed":"pause"}]');
+  assert.equal(run('taken.at(-1)'), false);
+});
+
+test('Play works while another app had the sound', () => {
+  const run = playerPage();
+  run(`window.__quietTubeBackground = { byIOS: () => true, taken(on) { this.now = on; } };
+    tick(); quietPlayer.load('a'); docL.playing.forEach((f) => f({ target: v })); handlers.pause(); v.paused = true; docL.pause.forEach((f) => f({ target: v }));
+    quietPlayer.resume()`);
+  assert.equal(run('v.paused'), false);
+  assert.equal(run('window.__quietTubeBackground.now'), false);
 });
 
 test('silence fills the moment between two videos, and ends when the next one plays', () => {

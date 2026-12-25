@@ -77,6 +77,8 @@
   }
 
   function load(id, start) {
+    taken(false);
+    isRunning = false;
     wanted = id;
     fillGap();
     failedId = null;
@@ -87,6 +89,7 @@
   }
   const seek = (seconds) => youTube()?.seekTo(seconds, true);
   const resume = () => {
+    taken(false);
     if (video()?.ended) seek(0);
     youTube()?.playVideo();
   };
@@ -141,9 +144,9 @@
 
   window.quietPlayer = {
     load, seek, resume, goNext, goBack,
-    pause: () => { youTube()?.pauseVideo(); endFiller(); },
+    pause: () => { taken(false); youTube()?.pauseVideo(); endFiller(); },
     // Closed by the user: from here nothing may start by itself again.
-    stop: () => { youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
+    stop: () => { taken(false); youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
     around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
     sleep: (at, atEnd) => { sleepAt = at; sleepAtEnd = atEnd; },
     sponsors: (id, parts) => { sponsors = { id, parts }; },
@@ -173,12 +176,44 @@
     },
   };
 
+  // iOS presses Pause as well when another app, a call or Siri takes the sound, and then stops the video itself.
+  // YouTube's player must not hear of that one: only a video that nobody asked to pause goes on by itself
+  // when the other app is done. A real press leaves the video running, so that is how the two are told apart.
+  let isRunning = false;
+  let isTaken = false;
+  let pressEnds;
+  const background = () => window.__quietTubeBackground;
+  function taken(value) { isTaken = value; background()?.taken(value); }
+  function pausePressed() {
+    if (isTaken) return;
+    const really = () => { pressEnds = null; taken(false); youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); };
+    if (!isRunning) return really();
+    taken(true); // Until it is known, nothing may start it again.
+    clearTimeout(pressEnds);
+    pressEnds = setTimeout(really, 150);
+  }
+  document.addEventListener('pause', (event) => {
+    if (event.target !== video()) return;
+    isRunning = false;
+    if (!pressEnds) return;
+    clearTimeout(pressEnds);
+    pressEnds = null;
+    if (!background()?.byIOS(event.target)) { taken(false); return tell({ pressed: 'pause' }); }
+    endFiller();
+    tell({ interrupted: true });
+  }, true);
+  document.addEventListener('playing', (event) => {
+    if (event.target !== video()) return;
+    isRunning = true;
+    if (!pressEnds) taken(false);
+  }, true);
+
   // Lock-screen and headphone buttons.
   if (window.MediaSession && navigator.mediaSession) {
     const buttons = {
       // The app hears about these at once, also while a video is still loading.
-      play: () => { resume(); tell({ pressed: 'play' }); },
-      pause: () => { youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); },
+      play: () => { taken(false); resume(); tell({ pressed: 'play' }); },
+      pause: pausePressed,
       nexttrack: goNext, previoustrack: goBack,
       seekto: ({ seekTime }) => seek(seekTime),
     };
