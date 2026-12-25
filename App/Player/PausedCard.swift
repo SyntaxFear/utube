@@ -6,36 +6,48 @@ import UIKit
 ///
 /// While a video plays, they belong to YouTube's page. But soon after a pause iOS puts that page to sleep, and never
 /// wakes it for a button: Play then did nothing until the app was opened. An app of its own it does wake. So after a
-/// pause away from the app, the app takes the buttons over, and gives them back when the page plays again.
+/// pause away from the app, the app takes the buttons over, and gives them back when the page is to play again.
+///
+/// What iOS allows was measured on an iPhone (iOS 27):
+/// - It gives the buttons to who made the last sound. So half a second of silence is played.
+/// - Away from the app it refuses a first sound of the app's own (560557684). It allows one if the app already shared
+///   the page's sound before (`share`), and right after a press on a button.
+/// - As long as the app has the sound for itself, the page can't start another video. So it is only shared then.
 @MainActor class PausedCard {
     enum Press: Equatable { case play, pause, next, previous, seek(Double) }
     struct Facts: Equatable { var title = "", artist = "", length = 0.0, position = 0.0, speed = 1.0; var picture: Data? }
 
     var pressed: (Press) -> Void = { _ in }
     private(set) var isOurs = false
+    private var isShared = false
+    private var isSilencing = false
     private var buttons: [(MPRemoteCommand, Any)] = []
-    private var pause: Task<Void, Never>?
+    private var task: Task<Void, Never>?
     private var last = Facts()
 
-    /// iOS gives the buttons to who made the last sound, so half a second of silence is played.
+    /// Paused away from the app.
     func take(_ facts: Facts) {
         if !isOurs { takeButtons() }
         isOurs = true
         last = facts
-        let isOn = playSilence()
-        Timings.note("the app has the buttons\(isOn ? "" : ", but no sound")")
-        show(facts, isPlaying: true)
-        endSilence(after: 0.5)
-    }
-    private func endSilence(after seconds: Double) {
-        pause?.cancel()
-        pause = Task {
+        show(facts, isPlaying: false)
+        task?.cancel()
+        task = Task {
             let awake = UIApplication.shared.beginBackgroundTask()
             defer { UIApplication.shared.endBackgroundTask(awake) }
-            try? await Task.sleep(for: .seconds(seconds))
-            guard !Task.isCancelled else { return }
-            silence?.pause()
-            if isOurs { show(last, isPlaying: false) }
+            // The page may need a moment to let go of the sound.
+            for wait in [0.2, 0.5, 1, 2, 3, 4] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, isOurs else { return }
+                guard haveSound(), silence?.play() == true else { continue }
+                Timings.note("the app has the buttons")
+                show(last, isPlaying: true)
+                try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
+                silence?.pause()
+                return show(last, isPlaying: false)
+            }
+            Timings.note("the page kept the buttons")
         }
     }
 
@@ -48,29 +60,58 @@ import UIKit
         show(facts, isPlaying: false)
     }
 
-    /// Play was pressed: sound from the first moment on, so that iOS keeps the app awake until the video plays.
-    @discardableResult func playSilence() -> Bool {
-        pause?.cancel()
-        do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch {
-            Timings.note("iOS refused the sound: \((error as NSError).code)")
-            return false
-        }
-        guard silence?.play() == true else { return false }
-        endSilence(after: 45) // Nothing came: don't keep the phone awake for nothing.
-        return true
-    }
-
+    /// The page is to play. Said before it does: news from here that comes later would tell iOS that nothing plays.
     func give() {
-        pause?.cancel()
-        silence?.pause()
         guard isOurs else { return }
         isOurs = false
         buttons.forEach { $0.0.removeTarget($0.1) }
         buttons = []
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        MPNowPlayingInfoCenter.default().playbackState = .unknown
+    }
+
+    /// Play was pressed: sound at once, so that iOS lets the app and its page wake up.
+    @discardableResult func playSilence() -> Bool {
+        task?.cancel()
+        guard haveSound(), silence?.play() == true else { return false }
+        isSilencing = true
+        return true
+    }
+
+    /// The page is awake, or it plays: the sound is its own again, and the app only stays beside it.
+    func share() {
+        endSilence()
+        guard !isShared else { return }
+        isShared = true
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: .mixWithOthers)
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch { Timings.note("the sound could not be shared: \((error as NSError).code)") }
+    }
+
+    /// Your own music takes over and has its own way with the sound.
+    func forget() {
+        task?.cancel()
+        endSilence()
+        isShared = false
+        give()
+    }
+    private func endSilence() {
+        guard isSilencing else { return }
+        isSilencing = false
+        silence?.pause()
+    }
+
+    private func haveSound() -> Bool {
+        isShared = false
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+            try AVAudioSession.sharedInstance().setActive(true)
+            return true
+        } catch {
+            Timings.note("iOS refused the sound: \((error as NSError).code)")
+            return false
+        }
     }
 
     private func show(_ facts: Facts, isPlaying: Bool) {
