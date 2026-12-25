@@ -109,18 +109,8 @@ struct ContinueView: View {
                 bar
                 allButtons
                 extras
-                if let next = latest?.next, !next.isEmpty {
-                    Divider()
-                    VStack(alignment: .leading, spacing: 9) {
-                        Text("Up next").font(.caption.weight(.semibold)).foregroundStyle(.red)
-                        ForEach(Array(next.prefix(4).enumerated()), id: \.offset) { _, name in
-                            Button(intent: JumpButton(name: name)) {
-                                Text(name).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
-                            }
-                            .buttonStyle(SoftPressStyle())
-                        }
-                    }
-                }
+                Divider()
+                upNext
             }
             .padding(18)
             .containerBackground(Color(.systemBackground), for: .widget)
@@ -142,6 +132,25 @@ struct ContinueView: View {
                 ZStack { picture; LinearGradient(colors: [.black.opacity(0.1), .black.opacity(0.85)], startPoint: .top, endPoint: .bottom) }
             }
         }
+    }
+
+    /// Always as high as four songs. The picture takes the room that is free, so with a list that gets shorter
+    /// the buttons would move down, away from the finger that presses Next again.
+    private var upNext: some View {
+        let next = Array((latest?.next ?? []).prefix(4))
+        return VStack(alignment: .leading, spacing: 9) {
+            Text("Up next").font(.caption.weight(.semibold)).foregroundStyle(.red)
+            ForEach(0..<4, id: \.self) { row in
+                if row < next.count {
+                    Button(intent: JumpButton(name: next[row])) { line(next[row]).contentShape(.rect) }.buttonStyle(SoftPressStyle())
+                } else {
+                    line(row == 0 && latest?.next != nil ? "Nothing after this" : " ").foregroundStyle(.secondary).accessibilityHidden(row > 0)
+                }
+            }
+        }
+    }
+    private func line(_ text: String) -> some View {
+        Text(text).font(.subheadline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var names: some View {

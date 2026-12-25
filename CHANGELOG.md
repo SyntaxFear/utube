@@ -1,6 +1,7 @@
 # What changed
 
 ## 3.9
+- The big widget's buttons stay in place when fewer songs are left
 - A ready text for Siri that makes the car automation, with a Copy button
 - First version on TestFlight
 
