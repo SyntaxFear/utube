@@ -141,7 +141,7 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard (error as NSError).code != NSURLErrorCancelled else { return }
         hasFailed = true
-        received(["offline": error.localizedDescription])
+        received(["offline": isNoInternet(error) ? "It starts by itself when you are back online." : plainWords(error)])
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
