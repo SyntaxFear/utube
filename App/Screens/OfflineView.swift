@@ -43,17 +43,15 @@ struct OfflineView: View {
                     .frame(maxWidth: .infinity).padding(.vertical, 12).listRowSeparator(.hidden)
             }
             if !youtube.videos.isEmpty || !youtube.saving.isEmpty { savedSection }
-        }
-        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
-        .overlay {
             if store.songs.isEmpty && store.hasLooked && store.adding == 0 && youtube.videos.isEmpty && youtube.saving.isEmpty {
-                ContentUnavailableView {
-                    Label("Your music, without internet", systemImage: "music.note")
-                } description: {
-                    Text("Add MP3, M4A, FLAC or WAV files from this iPhone, iCloud Drive or a folder. They stay on the phone and play anywhere.")
-                } actions: { Button("Add music") { picksFiles = true }.buttonStyle(.borderedProminent) }
+                ScreenNote(title: "Your music, without internet", icon: "music.note",
+                           text: "Add MP3, M4A, FLAC or WAV files from this iPhone, iCloud Drive or a folder. They stay on the phone and play anywhere.") {
+                    Button("Add music") { picksFiles = true }.buttonStyle(.borderedProminent)
+                }
+                .noteRow()
             }
         }
+        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0).measuresNotes()
         .refreshable { await store.look() }
         .floatingTop()
         .task {

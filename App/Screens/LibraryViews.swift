@@ -17,9 +17,7 @@ struct FollowingView: View {
     var body: some View {
         ScrollView {
             if channels.isEmpty && !account.isSignedIn {
-                ContentUnavailableView("No channels yet", systemImage: "person.2",
-                                       description: Text("Tap Follow on a channel or under a video. Its new videos appear here."))
-                    .padding(.top, 120)
+                ScreenNote(title: "No channels yet", icon: "person.2", text: "Tap Follow on a channel or under a video. Its new videos appear here.", share: 0.8)
             } else {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 16) {
@@ -143,6 +141,9 @@ struct YouView: View {
                     .listRowSeparator(.hidden)
                 }
             }
+            if library.watched.isEmpty {
+                ScreenNote(title: "Nothing watched yet", icon: "clock", text: "Videos you play appear here, so you find them again.", share: 0.6).noteRow()
+            }
             ForEach(days, id: \.title) { day in
                 // A plain row: real section headers leave a wide empty band at the top.
                 Text(day.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
@@ -155,7 +156,7 @@ struct YouView: View {
                 }
             }
         }
-        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0)
+        .listStyle(.plain).environment(\.defaultMinListRowHeight, 0).measuresNotes()
         .refreshable { await account.refresh() }
         .floatingTop()
         .sheet(isPresented: $opensAccount) { AccountView() }
