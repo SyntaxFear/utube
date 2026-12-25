@@ -74,7 +74,7 @@ struct PlaylistView: View {
                     VideoRow(video: video, start: { play(from: video) }, remove: isMine == true ? { remove(video) } : nil,
                              removeTitle: playlist.id == "LL" ? "Remove like" : "Remove from \(playlist.title)").onAppear { feed.reached(.video(video)) }
                 }
-                FeedEnd(feed: feed, emptyText: "This playlist is empty") { Task { await load() } }
+                FeedEnd(feed: feed, emptyText: "This playlist is empty", shapes: .rows) { Task { await load() } }
             }
             .padding()
         }

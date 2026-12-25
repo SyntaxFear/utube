@@ -85,6 +85,42 @@ import XCTest
         XCTAssertEqual([asked, started], [1, 2])
     }
 
+    func testTryingAgainKeepsTheMessageUntilThereIsSomethingBetter() async {
+        let feed = Feed()
+        var internet = false
+        func load(keepOld: Bool = false) async {
+            await feed.start(keepOld: keepOld) {
+                guard internet else { throw URLError(.notConnectedToInternet) }
+                return Page(items: [.video(Video(id: "a", title: "A"))])
+            } more: { _ in Page() }
+        }
+        await load()
+        XCTAssertNotNil(feed.problem)
+        XCTAssertTrue(feed.isCutOff)
+        let start = Date()
+        let retry = Task { await load(keepOld: true) }
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(feed.isLoading, "you see that it tries, although it fails at once")
+        XCTAssertNotNil(feed.problem, "and the message doesn't flicker")
+        await retry.value
+        XCTAssertGreaterThan(Date().timeIntervalSince(start), 0.5)
+        internet = true
+        await load()
+        XCTAssertNil(feed.problem)
+        XCTAssertEqual(feed.videos.map(\.id), ["a"])
+        internet = false
+        await load(keepOld: true)
+        XCTAssertNil(feed.problem, "the old list stays")
+        XCTAssertNotNil(feed.notice)
+        XCTAssertEqual(feed.videos.count, 1)
+    }
+
+    func testOnlyMissingInternetIsCalledOffline() {
+        XCTAssertTrue(isNoInternet(URLError(.notConnectedToInternet)))
+        XCTAssertFalse(isNoInternet(URLError(.timedOut)))
+        XCTAssertFalse(isNoInternet(URLError(.cannotFindHost)))
+    }
+
     func testAnOlderNoteCanStillBeRead() throws {
         let note = try JSONDecoder().decode(Latest.self, from: Data(#"{"kind":"video","title":"Old","subtitle":""}"#.utf8))
         XCTAssertNil(note.isPlaying)

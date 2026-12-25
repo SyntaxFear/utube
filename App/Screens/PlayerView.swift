@@ -399,7 +399,7 @@ struct VideoDetails: View {
                 ForEach(related.videos.filter { $0.id != next?.id }) { item in VideoRow(video: item).onAppear { related.reached(.video(item)) } }
                 if player.info == nil && player.infoFailed {
                     Button("Couldn't load this. Try again") { player.loadInfo() }.frame(minHeight: 80)
-                } else if player.info == nil { ProgressView().padding(40) } else { FeedEnd(feed: related, emptyText: "No suggestions") {} }
+                } else if player.info == nil { LoadingShapes(kind: .rows) } else { FeedEnd(feed: related, emptyText: "No suggestions", shapes: .rows) {} }
             }
             .padding(.horizontal).padding(.bottom, 30)
         }
