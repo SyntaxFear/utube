@@ -1,4 +1,4 @@
-You are helping me with my own iPhone app, UTube. It is private: only for my iPhone, not for the App Store.
+You are helping me with my own iPhone app, UTube. It is a personal project, shared through TestFlight, not for the App Store.
 
 PROJECT
 - Folder: /Volumes/Personal/Projects/UTube (read README.md first)
