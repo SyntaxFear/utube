@@ -1,6 +1,9 @@
 Copyright (c) 2026 Levan Parastashvili. All rights reserved.
 
-This code is private. No one may copy, change, share or use it without written
-permission from the owner.
+You may read this code here. No one may copy, change, share or use it without
+written permission from the owner.
+
+The parts in Website/src/components/liquid-glass are not covered by this: they are
+under the MIT License in that folder.
 
 Data from SponsorBlock is under CC BY-NC-SA 4.0 (https://sponsor.ajay.app).
