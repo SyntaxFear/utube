@@ -4,4 +4,4 @@
 - **Downloads and SponsorBlock** never use the account or its cookies.
 - **No secrets in this repo:** there are no keys, passwords or tokens here. Please keep it that way.
 
-Found a problem? Open a private issue in this repo and describe what you saw.
+Found a problem? Issues here can be read by everyone, so please don't describe it there. Write to the address on the [help page](https://utube-player.vercel.app/support).
