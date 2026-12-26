@@ -69,7 +69,8 @@ You need a Mac with Xcode 27, [XcodeGen](https://github.com/yonaskolb/XcodeGen) 
 | Send a build to TestFlight | Raise `CURRENT_PROJECT_VERSION` in `project.yml`, then `./testflight.sh` |
 
 The signing profile for `install.sh` ends on 6 July 2027. A TestFlight build works for 90 days.
-In App Store Connect the app is "UTube App" (6851792565) with one internal group, "Personal". **Never press "Add for Review".**
+`./testflight.sh` sends a build only to the owner's group, Personal. The public link belongs to the group Friends: send that build with
+`./testflight.sh store`, add it to the group, and Apple checks it first. The app is not meant for the App Store: **never press "Add for Review".**
 
 ## If something stops working
 
