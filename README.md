@@ -5,7 +5,7 @@ No ads, keeps playing with the phone locked, and can be controlled from your Hom
 <p align="center">
 <a href="https://testflight.apple.com/join/z14XV5EZ"><img src="https://img.shields.io/badge/TestFlight-Get%20the%20app-0d96f6?logo=apple&logoColor=white" alt="Get the app on TestFlight"></a>
 <img src="https://img.shields.io/badge/iPhone-iOS%2026.1%2B-black?logo=apple" alt="iOS 26.1 or later">
-<img src="https://img.shields.io/badge/version-3.11-e0102c" alt="Version 3.11">
+<img src="https://img.shields.io/badge/version-3.12-e0102c" alt="Version 3.12">
 <img src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white" alt="Made with SwiftUI">
 </p>
 
@@ -28,6 +28,7 @@ Think of a radio that plays exactly what you want and never interrupts you. You 
 |---|---|
 | Listen with the screen off | Just lock the phone. The sound goes on, and so does the next song |
 | Watch without ads | Ads are removed, and spoken sponsor parts are skipped |
+| Never see some channels, words or AI videos | Block them, and YouTube's lists come without them |
 | Change the song quickly | Press a button on the widget. No need to open the app |
 | Listen without internet | Add your own music files to the **Offline** tab |
 | Listen in the car | Use the car's own Play, Next and Previous buttons |
@@ -42,7 +43,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 3. Tap **Accept**, then **Install**.
 
 > [!NOTE]
-> Right now TestFlight gives you version **3.9**. Everything marked 🆕 below was made after it and comes with the next test version. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
+> Right now TestFlight gives you version **3.9**. Everything marked 🆕 below was made after it and comes with the next test versions. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
 
 ## First steps
 
@@ -74,6 +75,16 @@ The app has five tabs: **Home**, **Following**, **Offline**, **You** and **Searc
 - **Goes on where you stopped** in videos longer than 7 minutes
 - Description, comments, similar music and more videos under the player
 - 🆕 Music **comes back by itself** after another app, a call or Siri had the sound
+
+### 🧭 Your rules
+You decide what you see, not YouTube. Your choices are under **You → ⋯ → Your rules**, and stay on your iPhone.
+- 🆕 **Block a channel:** hold one of its videos and tap **Block channel**. It disappears from Home, Following, Search and suggestions, and never plays by itself. **Undo** is there for a few seconds
+- 🆕 **Block words:** videos with such a word in the title or the channel's name are gone. Only whole words count, and `prank*` also hides "pranks"
+- 🆕 **Hide AI videos** that YouTube labels as made with AI. YouTube labels only some of them
+- 🆕 **Channel groups:** make groups such as Music or News on top of **Following**, and see only their new videos
+- 🆕 **Keep for channel:** the player's settings remember speed, captions and quality for one channel, so podcasts can play at 1.5× and music as usual
+- 🆕 **Skip parts:** besides sponsors also intros, endings, self-promotion, "subscribe" reminders and non-music parts of songs. They are off at first. Switch them on in Your rules or in the player's settings
+- What you open yourself is never changed: playlists, history, your queue and a channel's own page
 
 ### 🎧 Your own music, without internet
 <p align="center"><img src="docs/media/offline.png" width="230" alt="Offline tab"> <img src="docs/media/player.png" width="230" alt="The big player"> <img src="docs/media/equalizer.png" width="230" alt="Equalizer"></p>
@@ -133,7 +144,7 @@ Signing in is optional. It adds:
 | Pinch in full screen | Fills the whole screen with the picture |
 | Tap the small player, or swipe it up | Opens the big one |
 | Swipe the small player down | Stops and closes it |
-| Hold a video in a list | Play next, play last, save, go to its channel, share |
+| Hold a video in a list | Play next or last, download, save, go to its channel, follow it, put it in a group, block it, share |
 
 ## How it works
 
@@ -144,7 +155,7 @@ No technical words needed.
 1. You choose a video. UTube asks YouTube for it, like the YouTube website does.
 2. YouTube's own player plays it, but UTube shows only the picture with its own buttons.
 3. Ads are taken out before they start.
-4. UTube asks SponsorBlock, an open project, where people read out ads in this video, and jumps over those parts.
+4. UTube asks SponsorBlock, an open project, where the ads that people read out are in this video, and jumps over the parts you don't want.
 5. When a video ends, UTube starts the next one, even with the phone locked.
 
 **When you play your own music**
@@ -174,12 +185,15 @@ Only one thing plays at a time: a video or your own music.
 - You type your password only on **Google's own page**. UTube never sees or stores it.
 - YouTube knows which videos are played, as on its website. If you sign in, they also count in your YouTube history.
 - SponsorBlock gets only a small scrambled piece of the video's name, so it can't tell which video you play.
+- With **Hide AI videos** on, UTube asks YouTube about the videos in your lists, without your account. With it off, it asks nothing.
+- Your rules, groups and settings per channel stay **on the iPhone** and change nothing on your YouTube account.
 - TestFlight is made by Apple. It shows the developer how often a test version is opened and when it crashes.
 
 More on the [privacy page](https://utube-player.vercel.app/privacy).
 
 ## What it can't do
 
+- **Find every AI video.** It only knows what YouTube has labelled
 - **Change the sound of YouTube videos.** Apple doesn't give apps the sound of streamed video, so the equalizer is only for your own music and downloaded sound
 - **Show its own screen in the car.** You see the car's normal Now Playing screen
 - **Write comments.** You can only read them

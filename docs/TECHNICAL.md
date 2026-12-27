@@ -42,7 +42,11 @@ Made with Swift and SwiftUI for iOS 26.1 or later. No outside libraries.
 - Videos play in YouTube's own player, inside a hidden web page that shows only the picture (`App/Player`, `App/Web`).
   The page loads once when the app opens, so each video after that starts in about a second.
 - The sleep timer (`App/SleepTimer.swift`) counts in the app and in YouTube's page, so it also works on a locked phone.
-- Ads read out inside videos are skipped with times from the open project SponsorBlock (`App/Data/Sponsors.swift`; data CC BY-NC-SA 4.0,
+- **Your rules** (`App/Data/Rules.swift`) are one value in the library file. `App/Data/Sieve.swift` is the only place that decides
+  what may be shown: every `Feed` and the player's suggestions go through it. Lists that you open yourself use `Feed(sieve: nil)`
+- Lists don't say which videos are made with AI, only a video's own page does. `AILabels` asks for that one line (about 150 bytes),
+  without the account, at most 30 at a time, before a list shows them. Answers are kept in the caches folder
+- Ads read out inside videos, and other parts, are skipped with times from the open project SponsorBlock (`App/Data/Sponsors.swift`; data CC BY-NC-SA 4.0,
   sponsor.ajay.app). It only gets four letters of a scrambled video name. Switch it off under the gear in the player.
 - The widgets (`Widget`: Music controls and Classic player) read one small note about what played last, shared through the keychain (`App/Shared/Latest.swift`). Their buttons are in
   `App/Shared/MusicButtons.swift` and `App/WidgetRemote.swift`. The question in the car is in `App/InTheCar.swift`.
@@ -89,6 +93,7 @@ Ad rules to compare with: `quick-fixes.txt` in github.com/uBlockOrigin/uAssets.
 - `Tests/Player` (in Xcode: Product > Test): what plays next, internet drops, history, playlists
 - `Tests/phone-timings.sh`: how fast videos started on the real iPhone (numbers only)
 - `Tests/check.sh`: asks the real YouTube for every list and checks it can be read
+- `Tests/screens.sh <simulator> <folder>`: uses the app like a person and saves a picture of every case in `docs/plans`
 
 In the simulator the app is always muted. The test switches are in `App/TestSupport.swift`.
 The icon is the picture `Design/icon/chosen.png`; `swift Design/make-icon.swift` makes its dark and launch versions. The project file comes from `project.yml` with `xcodegen generate`.

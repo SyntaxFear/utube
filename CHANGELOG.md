@@ -1,5 +1,15 @@
 # What changed
 
+## 3.12
+- **Your rules**, a new page under You: block channels and words, and hide videos that YouTube labels as made with AI
+- **Groups** for your channels, on top of Following
+- **Keep for channel:** speed, captions and quality for one channel
+- **Skip parts:** also intros, endings, self-promotion, "subscribe" reminders and non-music parts of songs. Off at first, in the player's settings or Your rules
+- Your speed is right from the first second of the next video, also with the phone locked
+- Previous right after a skipped intro goes to the video before
+- Undo after a skipped part goes back to exactly where you were
+- Fixed: dragging to the very end of a video, or skipping its last part, stopped the music. Now the next one starts
+
 ## 3.11
 - Screens without data, internet or music move with your finger everywhere, and their messages sit in the middle
 - Without internet: **Offline music** is one tap away, and **Try again** shows that it tries
