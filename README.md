@@ -1,16 +1,11 @@
 <p align="center"><img src="docs/media/icon.png" width="120" alt="UTube icon"></p>
 <h1 align="center">UTube</h1>
-<p align="center"><b>A calm iPhone player for YouTube and your own music.</b><br>
-No ads, keeps playing with the phone locked, and can be controlled from your Home Screen.</p>
-<p align="center">
-<a href="https://testflight.apple.com/join/z14XV5EZ"><img src="https://img.shields.io/badge/TestFlight-Get%20the%20app-0d96f6?logo=apple&logoColor=white" alt="Get the app on TestFlight"></a>
-<img src="https://img.shields.io/badge/iPhone-iOS%2026.1%2B-black?logo=apple" alt="iOS 26.1 or later">
-<img src="https://img.shields.io/badge/version-3.12-e0102c" alt="Version 3.12">
-<img src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white" alt="Made with SwiftUI">
-</p>
+<p align="center"><b>YouTube and your own music on your iPhone.</b><br>
+Without ads, and it plays on when you lock the phone.</p>
 
-<h3 align="center"><a href="https://testflight.apple.com/join/z14XV5EZ">➜ Get UTube on TestFlight</a></h3>
-<p align="center"><sub><a href="https://utube-player.vercel.app">Website</a> · <a href="https://utube-player.vercel.app/support">Help</a> · <a href="CHANGELOG.md">What changed</a></sub></p>
+<p align="center"><a href="https://testflight.apple.com/join/z14XV5EZ"><img src="https://img.shields.io/badge/Get_UTube_on_TestFlight-e3131c?style=for-the-badge&logo=apple&logoColor=white" height="52" alt="Get UTube on TestFlight"></a></p>
+<p align="center">Free · iPhone with iOS 26.1 or later · version 3.12</p>
+<p align="center"><a href="https://utube-player.vercel.app">Website</a> · <a href="https://utube-player.vercel.app/support">Help</a> · <a href="CHANGELOG.md">What changed</a></p>
 
 <p align="center"><img src="docs/media/demo.gif" width="300" alt="Screen recording of UTube"></p>
 <p align="center"><sub>Playing a song, the equalizer, and both widgets. <a href="docs/media/demo.mp4">Watch it as a video</a>.</sub></p>
@@ -18,21 +13,76 @@ No ads, keeps playing with the phone locked, and can be controlled from your Hom
 > [!IMPORTANT]
 > UTube is a personal project, shared as a test version. It isn't in the App Store and isn't made by or connected to YouTube or Google.
 
-**On this page:** [What is it?](#what-is-it) · [Get the app](#get-the-app) · [First steps](#first-steps) · [All features](#all-features) · [Taps and swipes](#taps-and-swipes) · [How it works](#how-it-works) · [Privacy](#your-privacy) · [What it can't do](#what-it-cant-do) · [Questions](#questions-and-answers) · [For developers](#for-developers)
+**On this page:** [What it does](#what-it-does) · [UTube or the YouTube app?](#utube-or-the-youtube-app) · [Get the app](#get-the-app) · [First steps](#first-steps) · [All features](#all-features) · [Taps and swipes](#taps-and-swipes) · [How it works](#how-it-works) · [Privacy](#your-privacy) · [What it can't do](#what-it-cant-do) · [Questions](#questions-and-answers) · [Is it tested?](#is-it-tested) · [For developers](#for-developers)
 
-## What is it?
+## What it does
 
-Think of a radio that plays exactly what you want and never interrupts you. You search for a video or song, press play, put the phone in your pocket, and it keeps going.
+Think of a radio that plays exactly what you want and never interrupts you. Search for a video or a song, press play, put the phone in your pocket, and it keeps going.
 
-| You want to… | With UTube |
-|---|---|
-| Listen with the screen off | Just lock the phone. The sound goes on, and so does the next song |
-| Watch without ads | Ads are removed, and spoken sponsor parts are skipped |
-| Never see some channels, words or AI videos | Block them, and YouTube's lists come without them |
-| Change the song quickly | Press a button on the widget. No need to open the app |
-| Listen without internet | Add your own music files to the **Offline** tab |
-| Listen in the car | Use the car's own Play, Next and Previous buttons |
-| Fall asleep to music | Set the sleep timer. It stops by itself |
+The pictures show the real app. Only the videos in them are made up. 🆕 means: [not on TestFlight yet](#get-the-app).
+
+### Made for listening
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/locked.jpg" alt="Lock Screen of an iPhone with a song playing in UTube"><br><b>Lock the phone. It plays on.</b><br>The next video comes by itself. Pause and skip on the Lock Screen.<br><sub><b>How:</b> Press play → Lock the phone</sub></td>
+<td width="50%" valign="top"><img src="docs/features/skipped.jpg" alt="UTube playing a video, with the note “Sponsor skipped, Undo”"><br><b>No ads. Spoken ones are skipped too.</b><br>When someone reads out an ad, UTube jumps over it. You can also skip intros and endings.<br><sub><b>How:</b> Gear in the player → Skip parts</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/car.jpg" alt="In the car: “Play by itself” is chosen"><br><b>Get in the car. It goes on.</b> 🆕<br>With CarPlay or just Bluetooth. During a call it waits until you hang up.<br><sub><b>How:</b> You → ⋯ → In the car</sub></td>
+<td width="50%" valign="top"><img src="docs/features/sleep.jpg" alt="Sleep timer with 15, 30, 45 and 60 minutes and End of this video"><br><b>Falls asleep with you</b><br>Choose 15 to 60 minutes, or the end of the video. Then it stops by itself.<br><sub><b>How:</b> Sleep, under the video → Choose a time</sub></td>
+</tr>
+</table>
+
+### You decide what you see
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/block.jpg" alt="Menu of a held video with “Block channel”"><br><b>Block a channel for good</b> 🆕<br>It leaves Home, search and suggestions, and never plays by itself.<br><sub><b>How:</b> Hold a video → Block channel</sub></td>
+<td width="50%" valign="top"><img src="docs/features/rules.jpg" alt="Your rules: Hide AI videos is on, two blocked words and a blocked channel"><br><b>Hide AI videos and tired words</b> 🆕<br>Videos that YouTube labels as made with AI disappear, and so do titles with a word you block.<br><sub><b>How:</b> You → ⋯ → Your rules</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/groups.jpg" alt="Following, with the groups Music, Learning and News on top"><br><b>Your channels, sorted</b> 🆕<br>Make groups like Music or News, and see only their new videos.<br><sub><b>How:</b> Following → +</sub></td>
+<td width="50%" valign="top"><img src="docs/features/keep.jpg" alt="Settings of the player with “Keep for channel” ticked"><br><b>Podcasts fast, music as usual</b> 🆕<br>Speed, captions and quality are remembered for each channel.<br><sub><b>How:</b> Gear in the player → Keep for channel</sub></td>
+</tr>
+</table>
+
+### Your music and your Home Screen
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/offline.jpg" alt="Offline tab with six songs"><br><b>Your own music, no internet</b><br>Add MP3, M4A, FLAC and other files. They stay on your iPhone.<br><sub><b>How:</b> Offline → +</sub></td>
+<td width="50%" valign="top"><img src="docs/features/equalizer.jpg" alt="Equalizer with ten sliders"><br><b>Shape the sound</b><br>Ten sliders and ten ready-made sounds for your own music.<br><sub><b>How:</b> Offline → Equalizer</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/widget.jpg" alt="UTube widget with play buttons, sleep timer and speed"><br><b>Press play from Home</b><br>Pause, skip, sleep timer and speed, without opening the app.<br><sub><b>How:</b> Hold an empty spot → Edit → Add Widget → UTube</sub></td>
+<td width="50%" valign="top"><img src="docs/features/classic.jpg" alt="UTube widget with a small screen and a click wheel"><br><b>The click wheel is back</b><br>A second widget that looks and works like an old music player.<br><sub><b>How:</b> Hold an empty spot → Edit → Add Widget → UTube</sub></td>
+</tr>
+</table>
+
+## UTube or the YouTube app?
+
+The same videos. UTube is for listening in peace, the YouTube app does more around them.
+
+| | UTube | YouTube, free | YouTube Premium |
+|---|:---:|:---:|:---:|
+| Plays on with the phone locked | ✅ | – | ✅ |
+| No ads | ✅ | – | ✅ |
+| Skips ads that people read out | ✅ by itself | – | with a button |
+| Blocks a channel everywhere | ✅ | partly | partly |
+| Hides words you don't want to see | ✅ | – | – |
+| Hides videos labelled as AI | ✅ | – | – |
+| Groups for your channels | ✅ | – | – |
+| Keeps speed and captions for each channel | ✅ | – | – |
+| Play buttons in a Home Screen widget | ✅ | – | – |
+| Your own music files, with an equalizer | ✅ | – | – |
+| No Shorts | ✅ | can be limited | can be limited |
+| Sleep timer | ✅ | ✅ | ✅ |
+| Writing comments, uploading, casting to a TV | – | ✅ | ✅ |
+| iPad, Android and TV | – | ✅ | ✅ |
+| Price | free | free | monthly fee |
+
+Checked in December 2026. YouTube Premium also pays the channels you watch and downloads whole videos.
 
 ## Get the app
 
@@ -56,7 +106,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 
 ## All features
 
-The app has five tabs: **Home**, **Following**, **Offline**, **You** and **Search**.
+Everything, in detail. The app has five tabs: **Home**, **Following**, **Offline**, **You** and **Search**.
 
 ### 🏠 Find something to play
 - **Home:** videos you may like, and ready topics such as Music, News, Podcasts, Football and Cooking
@@ -87,8 +137,6 @@ You decide what you see, not YouTube. Your choices are under **You → ⋯ → Y
 - What you open yourself is never changed: playlists, history, your queue and a channel's own page
 
 ### 🎧 Your own music, without internet
-<p align="center"><img src="docs/media/offline.png" width="230" alt="Offline tab"> <img src="docs/media/player.png" width="230" alt="The big player"> <img src="docs/media/equalizer.png" width="230" alt="Equalizer"></p>
-
 - Add **MP3, M4A, AAC, FLAC, WAV or AIFF** files, or a whole folder. You can also put them in the **UTube** folder of the Files app
 - **Equalizer** with 10 sliders and 10 ready-made sounds: Flat, Bass boost, Less bass, Treble boost, Voice, Rock, Pop, Electronic, Classical and Quiet listening
 - **Shuffle**, repeat all or one song, speed, and a button to choose the speaker
@@ -210,6 +258,15 @@ More on the [privacy page](https://utube-player.vercel.app/privacy).
 <details><summary><b>What happens to my music if I delete the app?</b></summary><br>The files inside UTube are deleted with it. Keep a copy elsewhere, for example in iCloud Drive.</details>
 <details><summary><b>Will it stop working one day?</b></summary><br>It can. If YouTube changes something, a list or the player may need an update. A TestFlight version also ends after 90 days, and then a new one is needed.</details>
 <details><summary><b>Something doesn't work. Where do I say it?</b></summary><br>Take a screenshot in the app and share it as beta feedback, or <a href="https://github.com/SyntaxFear/utube/issues/new/choose">open an issue</a> here.</details>
+
+## Is it tested?
+
+Yes, before every version:
+- **223 automatic checks** of what the app decides: what to skip, what to hide, when to start in the car, and so on
+- **21 walks through the app** in a simulated iPhone, which tap like a person and take a picture of every step
+- **Each version is installed and opened on a real iPhone** before it is shared
+
+Not tried yet: a real car with the new "Play by itself", and a real phone call in it. If something is wrong, [tell us](https://github.com/SyntaxFear/utube/issues/new/choose).
 
 ## For developers
 
