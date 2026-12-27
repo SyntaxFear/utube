@@ -5,7 +5,7 @@ struct ChannelView: View {
     @State private var page: ChannelPage?
     @State private var tab = ChannelPage.Tab.videos
     /// Every tab keeps its own list, so going back to it is instant.
-    @State private var feeds: [ChannelPage.Tab: Feed] = [.videos: Feed(), .streams: Feed(), .playlists: Feed()]
+    @State private var feeds: [ChannelPage.Tab: Feed] = [.videos: Feed(sieve: nil), .streams: Feed(sieve: nil), .playlists: Feed(sieve: nil)]
     @Environment(\.dynamicTypeSize) private var size
     private var feed: Feed { feeds[tab]! }
 
@@ -28,6 +28,7 @@ struct ChannelView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationTitle(shown.name)
         .navigationSubtitle(shown.subscribers)
+        .toolbar { Menu("More", systemImage: "ellipsis") { ChannelActions(channel: shown, isSubscribed: page?.isSubscribed ?? false) }.tint(.primary) }
         .refreshable { await load(keepOld: true) }
         .keepsAlive(feed) { await load() }
         .task { if page == nil { await load() } }
@@ -53,7 +54,7 @@ struct PlaylistView: View {
     @Environment(Player.self) private var player
     @Environment(Account.self) private var account
     let playlist: Playlist
-    @State private var feed = Feed()
+    @State private var feed = Feed(sieve: nil)
     /// Known once it is loaded.
     @State private var isMine: Bool?
 
