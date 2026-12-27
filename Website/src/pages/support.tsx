@@ -8,11 +8,19 @@ import { music } from '../music'
 import { H2, LINK, PALE, Shell, WIDE } from '../shell'
 
 const questions = [
+  ['How do I get the app?', 'Install Apple’s free TestFlight app, then press “Get the app” at the top of this page on your iPhone. Tap Accept, then Install. You need iOS 26.1 or later.'],
+  ['Does it play with the screen locked?', 'Yes. Start something, then lock the phone. Use the Lock Screen or the widget to pause or skip.'],
+  ['How do I block a channel or a word?', 'Hold one of the channel’s videos and tap Block channel. For words, open You, then ⋯, then Your rules. There you can also take a channel back.'],
+  ['I hide AI videos. Why do I still see some?', 'UTube only knows what YouTube has labelled as made with AI, and YouTube labels only some of them. You can block the channel, too.'],
+  ['Can it skip intros and endings as well?', 'Yes. In the player, tap the gear and then Skip parts. The times come from viewers, so not every video has them.'],
+  ['How do I make a group of channels?', 'Open Following and tap + on top. Give the group a name and tick its channels.'],
+  ['How do I use it in the car?', 'Open You, then ⋯, then In the car, and follow the steps once. It works with CarPlay and with Bluetooth. During a call it waits until you hang up. This part is new: tell us how it does in your car.'],
   ['How do I add my own music?', 'Open the Offline tab, tap + and choose files from your iPhone. They play without internet.'],
   ['How do I add the widget?', 'Hold an empty place on the Home Screen, tap Edit, then Add Widget, and search for UTube.'],
-  ['Does it play with the screen locked?', 'Yes. Start something, then lock the phone. Use the lock screen or the widget to pause or skip.'],
-  ['How do I stop the music at night?', 'Tap the moon in the player and choose a time.'],
-  ['Do I need an account?', 'No. Signing in to YouTube is optional and only brings in your own playlists and subscriptions.'],
+  ['How do I stop the music at night?', 'Tap Sleep under the video, or the moon in the music player, and choose a time.'],
+  ['What can I do with taps?', 'Tap twice on a side of the video for 10 seconds back or ahead. Hold the video for double speed. Swipe it up for full screen, and down to make it small.'],
+  ['Do I need an account?', 'No. Signing in to YouTube is optional. It brings in your own playlists, likes and subscriptions.'],
+  ['The app says it is too old. What now?', 'A test version works for 90 days. Open TestFlight and tap Update.'],
   ['The sound doesn’t start. What can I do?', 'Check the internet connection, then close UTube and open it again. If it still fails, write to us.'],
 ]
 

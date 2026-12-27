@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { GlassNavbar, GlassNavbarAction, GlassNavbarActions, GlassNavbarBrand, GlassNavbarLink, GlassNavbarLinks } from './components/liquid-glass/glass-navbar'
-import { music, useMusic } from './music'
+import { GET } from './components/get-button'
+import { useMusic } from './music'
 import { PANE_GLASS } from './components/liquid-glass/glass-dialog'
 import { goTo, waveOf, type PageName } from './turn'
 
@@ -29,7 +30,6 @@ export function useTo(page: PageName) {
 
 /** The bar and the last line, the same on every page. */
 export function Shell({ page, children }: { page: PageName; children: ReactNode }) {
-  const { picked } = useMusic()
   const home = useTo('index')
   const support = useTo('support')
   const privacy = useTo('privacy')
@@ -41,12 +41,14 @@ export function Shell({ page, children }: { page: PageName; children: ReactNode 
           UTube
         </GlassNavbarBrand>
         <GlassNavbarLinks>
+          <GlassNavbarLink href="/#features">Features</GlassNavbarLink>
+          <GlassNavbarLink href="/#compare">Compare</GlassNavbarLink>
           <GlassNavbarLink href="/support" current={page === 'support'} onClick={support}>Support</GlassNavbarLink>
           <GlassNavbarLink href="/privacy" current={page === 'privacy'} onClick={privacy}>Privacy</GlassNavbarLink>
         </GlassNavbarLinks>
         <GlassNavbarActions>
-          <GlassNavbarAction variant="solid" className="bg-ink! hover:bg-[#2c2c30]!" onClick={(event) => { void music.play(picked); goTo(event.currentTarget, { page: 'index', listening: true }, waveOf(picked)) }}>
-            Listen
+          <GlassNavbarAction asChild variant="solid" className="bg-red! hover:bg-[#c51018]!">
+            <a href={GET}>Get the app</a>
           </GlassNavbarAction>
         </GlassNavbarActions>
       </GlassNavbar>
