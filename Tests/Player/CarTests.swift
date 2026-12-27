@@ -25,6 +25,8 @@ import XCTest
     override func give() { if has != nil { steps.append("give") }; has = nil }
     override func share() { steps.append("share") }
     override func forget() { has = nil }
+    var mayHold = true, holds = 0
+    override func hold() -> Bool { if mayHold { holds += 1 }; return mayHold }
 }
 
 @MainActor final class CarTests: XCTestCase {
@@ -151,6 +153,94 @@ import XCTest
         XCTAssertTrue(player.isPaused, "you paused it yourself")
     }
 
+    func testASongThatWasStillLoadingWhenTheCallCame() async {
+        var isCalling = false
+        player.soundBreak.isCalling = { isCalling }
+        player.play(Video(id: "b", title: "Loading", length: "3:00"))
+        isCalling = true
+        page.asked = []
+        page.plays("b", at: 0.3)
+        XCTAssertTrue(player.isPaused, "you asked for it before the call")
+        XCTAssertEqual(page.count("quietPlayer.pause()"), 1)
+        await settle()
+        XCTAssertTrue(player.isPaused)
+        isCalling = false
+        await settle()
+        XCTAssertFalse(player.isPaused, "and it goes on after the call")
+    }
+    func testTheCallEndsAMomentAfterIOSSaysSo() async {
+        var isCalling = true
+        player.soundBreak.isCalling = { isCalling }
+        player.soundBreak.beat = .milliseconds(30)
+        page.received(["interrupted": true])
+        await settle(0.05)
+        player.soundBreak.isOver()
+        isCalling = false // Before the next look.
+        await settle(0.3)
+        XCTAssertFalse(player.isPaused)
+    }
+    func testOpeningTheAppDuringTheCallKeepsWaiting() async {
+        var isCalling = true
+        player.soundBreak.isCalling = { isCalling }
+        page.received(["interrupted": true])
+        player.soundBreak.cameBack()
+        await settle(0.5) // Much longer than the eight looks.
+        XCTAssertTrue(player.isPaused)
+        isCalling = false
+        await settle()
+        XCTAssertFalse(player.isPaused)
+    }
+    func testButtonsInTheCarDuringACallWait() {
+        page.received(["pressed": "pause"])
+        var waits = 0
+        player.waitsForCall = { waits += 1; return true }
+        player.playNext(Video(id: "b", title: "Next", length: "3:00"))
+        page.asked = []
+        for press in [PausedCard.Press.play, .next, .previous] { player.pressed(press) }
+        XCTAssertEqual(waits, 3)
+        XCTAssertTrue(player.isPaused)
+        XCTAssertEqual(page.count("resume()") + page.count("goNext()") + page.count("goBack()"), 0)
+        page.received(["pressed": "play"])
+        XCTAssertTrue(player.isPaused, "the page had the button and started by itself")
+        XCTAssertEqual(page.count("quietPlayer.pause()"), 1)
+    }
+    func testNextPressedInTheAppDuringACallPlays() {
+        player.soundBreak.isCalling = { true }
+        player.playNext(Video(id: "b", title: "Next", length: "3:00"))
+        player.next()
+        page.received(["moved": "b"])
+        page.plays("b", at: 0.4)
+        XCTAssertFalse(player.isPaused)
+    }
+    func testPlayPressedDuringACallPlays() {
+        player.soundBreak.isCalling = { true }
+        player.play(Video(id: "b", title: "In the call", length: "3:00"))
+        page.plays("b", at: 0.3)
+        XCTAssertFalse(player.isPaused, "you want to hear it now")
+    }
+    func testIOSSaysOverWhileAnotherCallIsOn() async {
+        var isCalling = true
+        player.soundBreak.isCalling = { isCalling }
+        page.received(["interrupted": true])
+        player.soundBreak.isOver()
+        await settle(0.05)
+        XCTAssertTrue(player.isPaused)
+        isCalling = false
+        await settle()
+        XCTAssertFalse(player.isPaused, "the only news from iOS is not thrown away")
+    }
+    func testALongCallInTheCar() async {
+        var isCalling = true
+        player.soundBreak.isCalling = { isCalling }
+        player.pause(); player.resume(); page.plays("a", at: 60)
+        page.received(["interrupted": true])
+        player.soundBreak.end(); player.soundBreak.begin(now: .now.addingTimeInterval(-2400))
+        await settle(0.1)
+        isCalling = false
+        await settle()
+        XCTAssertFalse(player.isPaused, "40 minutes on the phone while driving")
+    }
+
     func testStaysQuietAfterALongBreak() async {
         player.soundBreak.begin(now: .now.addingTimeInterval(-1000))
         player.pause()
@@ -201,5 +291,256 @@ import XCTest
         iOSSays([AVAudioSessionInterruptionTypeKey: AVAudioSession.InterruptionType.ended.rawValue, AVAudioSessionInterruptionOptionKey: AVAudioSession.InterruptionOptions.shouldResume.rawValue])
         await settle(0.05)
         XCTAssertTrue(songs.isPaused, "you paused it yourself")
+    }
+}
+
+/// The car connects while something else has the sound.
+@MainActor final class CarAndCallTests: XCTestCase {
+    private var car: InTheCar!
+    private var isCalling = false, othersPlay = false, plays = false, mayHold = true, works = true
+    private var places: Set<String> = ["My car"]
+    private var started = 0, asked = 0, held = false
+
+    override func setUp() async throws {
+        (isCalling, othersPlay, plays, mayHold, works, places, started, asked, held) = (false, false, false, true, true, ["My car"], 0, 0, false)
+        InTheCar.choice = .play
+        Latest(kind: .video, title: "Song", subtitle: "Band").save()
+        car = InTheCar()
+        car.beat = .milliseconds(10)
+        car.isCalling = { [unowned self] in isCalling }
+        car.othersPlay = { [unowned self] in othersPlay }
+        car.isPlaying = { [unowned self] in plays }
+        car.places = { [unowned self] in places }
+        car.hold = { [unowned self] in held = mayHold; return mayHold }
+        car.letGo = { [unowned self] in held = false }
+        car.goOn = { [unowned self] in started += 1; if works { plays = true }; return works }
+        car.show = { [unowned self] _ in asked += 1 }
+    }
+    override func tearDown() async throws { InTheCar.choice = .off }
+    private func settle(_ seconds: Double = 0.25) async { try? await Task.sleep(for: .seconds(seconds)) }
+
+    func testMusicWaitsForTheEndOfTheCall() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        XCTAssertEqual([started, asked], [0, 0], "not a sound during the call")
+        XCTAssertTrue(held, "the app stays awake, or it would miss the end of the call")
+        isCalling = false
+        await settle()
+        XCTAssertEqual([started, asked], [1, 0])
+        XCTAssertFalse(held)
+    }
+    func testTheQuestionWaitsToo() async {
+        InTheCar.choice = .ask
+        isCalling = true
+        await car.connected()
+        await settle()
+        XCTAssertEqual(asked, 0)
+        isCalling = false
+        await settle()
+        XCTAssertEqual([started, asked], [0, 1])
+    }
+    func testASecondCallRightAfterTheFirst() async {
+        car.beat = .milliseconds(40)
+        isCalling = true
+        await car.connected()
+        await settle(0.1)
+        isCalling = false; await settle(0.06)
+        isCalling = true; await settle(0.4)
+        XCTAssertEqual(started, 0, "a short gap between two calls is not the end")
+        isCalling = false; await settle(0.5)
+        XCTAssertEqual(started, 1)
+    }
+    func testACallThatComesWhileItStarts() async {
+        car.goOn = { [unowned self] in
+            started += 1
+            if started == 1 { isCalling = true; return false } // The song was still loading.
+            plays = true
+            return true
+        }
+        await car.connected()
+        await settle()
+        XCTAssertEqual([started, asked], [1, 0], "no question in the middle of the call")
+        isCalling = false
+        await settle()
+        XCTAssertEqual([started, asked], [2, 0])
+    }
+    func testACallWhileIOSRefusesTheStart() async {
+        var calledOff = 0
+        car.callOff = { [unowned self] in calledOff += 1; plays = false }
+        car.goOn = { [unowned self] in
+            started += 1
+            plays = true // The player counts as playing while it still tries.
+            if started == 1 { isCalling = true; return false }
+            return true
+        }
+        await car.connected()
+        await settle()
+        XCTAssertEqual([started, calledOff], [1, 1], "it must not start in the middle of the call")
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 2)
+    }
+    func testIOSRefusesTheFirstStartAfterTheCall() async {
+        car.goOn = { [unowned self] in started += 1; plays = started == 3; return plays }
+        isCalling = true
+        await car.connected()
+        isCalling = false
+        await settle(0.6)
+        XCTAssertEqual([started, asked], [3, 0], "tries again before it asks")
+    }
+    func testAsksWhenNothingHelpsAfterTheCall() async {
+        works = false
+        isCalling = true
+        await car.connected()
+        isCalling = false
+        await settle(0.6)
+        XCTAssertEqual([started, asked], [3, 1])
+        XCTAssertFalse(held)
+    }
+    func testWithoutACallItTriesOnceAndAsks() async {
+        works = false
+        await car.connected()
+        XCTAssertEqual([started, asked], [1, 1])
+        XCTAssertFalse(held)
+    }
+    func testAShortVoiceIsNotOtherMusic() async {
+        othersPlay = true
+        Task { try? await Task.sleep(for: .milliseconds(25)); othersPlay = false } // "Turn left in 200 metres."
+        await car.connected()
+        await settle(0.1)
+        XCTAssertEqual(started, 1)
+    }
+    func testTheQuestionLetsInterruptedMusicGoFirst() async {
+        InTheCar.choice = .ask
+        car.beat = .milliseconds(40)
+        isCalling = true
+        await car.connected()
+        isCalling = false
+        await settle(0.25)
+        plays = true // The music that the call had interrupted goes on by itself.
+        await settle(0.3)
+        XCTAssertEqual(asked, 0)
+    }
+    func testPlayInTheCarDuringTheCallWaits() async {
+        InTheCar.choice = .off
+        isCalling = true
+        XCTAssertTrue(car.pressedInACall())
+        await settle()
+        XCTAssertEqual(started, 0)
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 1, "you pressed Play, whatever is chosen for the car")
+        plays = false
+        XCTAssertFalse(car.pressedInACall(), "no call, so it plays at once")
+    }
+    func testPlayOnThePhoneItselfDuringACallPlays() {
+        isCalling = true
+        places = []
+        XCTAssertFalse(car.pressedInACall())
+    }
+    func testLeavingTheCarDuringTheCall() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        places = [] // Only the phone itself is left.
+        isCalling = false
+        await settle(0.6)
+        XCTAssertEqual([started, asked], [0, 0], "never out of the phone's speaker")
+        XCTAssertFalse(held)
+    }
+    func testLeavingTheCarWithHeadphones() async {
+        isCalling = true
+        await car.connected()
+        await settle(0.4)
+        places = ["AirPods"]
+        isCalling = false
+        await settle(0.6)
+        XCTAssertEqual(started, 0)
+    }
+    func testTheCarTakesAMomentToTakeOverTheSound() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        places = []
+        isCalling = false
+        await settle(0.08)
+        places = ["My car"]
+        await settle()
+        XCTAssertEqual(started, 1)
+    }
+    func testCarPlayCountsWhateverItIsCalled() async {
+        isCalling = true
+        await car.connected()
+        await settle(0.4)
+        places = [InTheCar.carPlay]
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 1)
+    }
+    func testOtherMusicIsLeftAlone() async {
+        othersPlay = true
+        await car.connected()
+        await settle()
+        XCTAssertEqual([started, asked], [0, 0])
+    }
+    func testOtherMusicThatComesBackAfterTheCall() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        (isCalling, othersPlay) = (false, true)
+        await settle(0.9)
+        XCTAssertEqual([started, asked], [0, 0])
+        XCTAssertFalse(held)
+    }
+    func testYouPressPlayDuringTheCall() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        plays = true
+        await settle()
+        XCTAssertFalse(held, "nothing to wait for any more")
+        (plays, isCalling) = (false, false)
+        await settle()
+        XCTAssertEqual(started, 0, "and it doesn't start again after your own pause")
+    }
+    func testSwitchedOffDuringTheCall() async {
+        isCalling = true
+        await car.connected()
+        await settle()
+        InTheCar.choice = .off
+        isCalling = false
+        await settle()
+        XCTAssertEqual([started, asked], [0, 0])
+        XCTAssertFalse(held)
+    }
+    func testTheCarConnectsAgainDuringTheCall() async {
+        isCalling = true
+        await car.connected()
+        await car.connected(now: .now.addingTimeInterval(120))
+        isCalling = false
+        await settle(0.5)
+        XCTAssertEqual(started, 1, "only once")
+    }
+    func testWhenIOSDoesNotLetTheAppStayAwake() async {
+        mayHold = false
+        car.asksAfter = 0.1
+        isCalling = true
+        await car.connected()
+        await settle(0.4)
+        XCTAssertEqual([started, asked], [0, 1], "the question is there for after the call, once")
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 1, "and if the app is awake then, it goes on by itself")
+    }
+    func testAVeryLongCallIsNotWaitedForForever() async {
+        car.longest = 0.2
+        isCalling = true
+        await car.connected()
+        await settle(0.5)
+        XCTAssertFalse(held)
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 0)
     }
 }
