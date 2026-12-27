@@ -10,7 +10,7 @@ import { GlassSwap } from '../components/liquid-glass/glass-layer'
 import { GlassTabs } from '../components/liquid-glass/glass-tabs'
 import { LiquidInk } from '../components/liquid-ink'
 import { StartButton } from '../components/start-button'
-import { waiting } from '../features.json'
+import { features, waiting } from '../features.json'
 import { SONGS, music, useMusic } from '../music'
 import { H2, PALE, Shell, WIDE } from '../shell'
 import { goTo, waveOf } from '../turn'
@@ -154,7 +154,8 @@ function Get() {
           </figure>
         </div>
       </div>
-      <p className="mx-auto mt-6 max-w-[62ch] px-5 text-center text-[calc(var(--k)*1rem)] leading-snug text-balance text-soft">What is marked “New in version {waiting}” reaches TestFlight as soon as Apple has checked it.</p>
+      {/* (Only while a feature is marked `"new": true` in features.json.) */}
+      {features.some((feature) => 'new' in feature) && <p className="mx-auto mt-6 max-w-[62ch] px-5 text-center text-[calc(var(--k)*1rem)] leading-snug text-balance text-soft">What is marked “New in version {waiting}” reaches TestFlight as soon as Apple has checked it.</p>}
     </section>
   )
 }

@@ -19,17 +19,17 @@ Without ads, and it plays on when you lock the phone.</p>
 
 Think of a radio that plays exactly what you want and never interrupts you. Search for a video or a song, press play, put the phone in your pocket, and it keeps going.
 
-The pictures show the real app. The videos in them are made up, and the play buttons on the Lock Screen were added by hand: Apple's simulated iPhone leaves them out, a real one shows them. 🆕 means: [new in 3.12](#get-the-app).
+The pictures show the real app. The videos in them are made up, and the play buttons on the Lock Screen were added by hand: Apple's simulated iPhone leaves them out, a real one shows them.
 
 ### Made for listening
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/features/locked.jpg" alt="Lock Screen of an iPhone with a song playing in UTube"><br><b>Lock the phone. It plays on.</b><br>The next video comes by itself. Pause and skip on the Lock Screen.<br><sub><b>How:</b> Press play → Lock the phone</sub></td>
-<td width="50%" valign="top"><img src="docs/features/skipped.jpg" alt="UTube playing a video, with the note “Sponsor skipped, Undo”"><br><b>No ads. Spoken ones are skipped too.</b><br>When someone reads out an ad, UTube jumps over it by itself. From version 3.12 also over intros and endings, if you like.<br><sub><b>How:</b> Gear in the player → Skip parts</sub></td>
+<td width="50%" valign="top"><img src="docs/features/skipped.jpg" alt="UTube playing a video, with the note “Sponsor skipped, Undo”"><br><b>No ads. Spoken ones are skipped too.</b><br>When someone reads out an ad, UTube jumps over it by itself. If you like, also over intros and endings.<br><sub><b>How:</b> Gear in the player → Skip parts</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/features/car.jpg" alt="In the car: “Play by itself” is chosen"><br><b>Get in the car. It goes on.</b><br>With CarPlay or just Bluetooth. From version 3.12 it also waits until your phone call ends.<br><sub><b>How:</b> You → ⋯ → In the car</sub></td>
+<td width="50%" valign="top"><img src="docs/features/car.jpg" alt="In the car: “Play by itself” is chosen"><br><b>Get in the car. It goes on.</b><br>With CarPlay or just Bluetooth. During a call it waits until you hang up.<br><sub><b>How:</b> You → ⋯ → In the car</sub></td>
 <td width="50%" valign="top"><img src="docs/features/sleep.jpg" alt="Sleep timer with 15, 30, 45 and 60 minutes and End of this video"><br><b>Falls asleep with you</b><br>Choose 15 to 60 minutes, or the end of the video. Then it stops by itself.<br><sub><b>How:</b> Sleep, under the video → Choose a time</sub></td>
 </tr>
 </table>
@@ -38,12 +38,12 @@ The pictures show the real app. The videos in them are made up, and the play but
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/features/block.jpg" alt="Menu of a held video with “Block channel”"><br><b>Block a channel for good</b> 🆕<br>It leaves Home, search and suggestions, and never plays by itself.<br><sub><b>How:</b> Hold a video → Block channel</sub></td>
-<td width="50%" valign="top"><img src="docs/features/rules.jpg" alt="Your rules: Hide AI videos is on, two blocked words and a blocked channel"><br><b>Hide AI videos and tired words</b> 🆕<br>Videos that YouTube labels as made with AI disappear, and so do titles with a word you block.<br><sub><b>How:</b> You → ⋯ → Your rules</sub></td>
+<td width="50%" valign="top"><img src="docs/features/block.jpg" alt="Menu of a held video with “Block channel”"><br><b>Block a channel for good</b><br>It leaves Home, search and suggestions, and never plays by itself.<br><sub><b>How:</b> Hold a video → Block channel</sub></td>
+<td width="50%" valign="top"><img src="docs/features/rules.jpg" alt="Your rules: Hide AI videos is on, two blocked words and a blocked channel"><br><b>Hide AI videos and tired words</b><br>Videos that YouTube labels as made with AI disappear, and so do titles with a word you block.<br><sub><b>How:</b> You → ⋯ → Your rules</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/features/groups.jpg" alt="Following, with the groups Music, Learning and News on top"><br><b>Your channels, sorted</b> 🆕<br>Make groups like Music or News, and see only their new videos.<br><sub><b>How:</b> Following → +</sub></td>
-<td width="50%" valign="top"><img src="docs/features/keep.jpg" alt="Settings of the player with “Keep for channel” ticked"><br><b>Podcasts fast, music as usual</b> 🆕<br>Speed, captions and quality are remembered for each channel.<br><sub><b>How:</b> Gear in the player → Keep for channel</sub></td>
+<td width="50%" valign="top"><img src="docs/features/groups.jpg" alt="Following, with the groups Music, Learning and News on top"><br><b>Your channels, sorted</b><br>Make groups like Music or News, and see only their new videos.<br><sub><b>How:</b> Following → +</sub></td>
+<td width="50%" valign="top"><img src="docs/features/keep.jpg" alt="Settings of the player with “Keep for channel” ticked"><br><b>Podcasts fast, music as usual</b><br>Speed, captions and quality are remembered for each channel.<br><sub><b>How:</b> Gear in the player → Keep for channel</sub></td>
 </tr>
 </table>
 
@@ -93,7 +93,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 3. Tap **Accept**, then **Install**.
 
 > [!NOTE]
-> Right now TestFlight gives you version **3.11**. Everything marked 🆕 on this page was made after it and comes with 3.12, as soon as Apple has checked it. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
+> TestFlight gives you version **3.12**, with everything on this page. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
 
 ## First steps
 
@@ -128,12 +128,12 @@ Everything, in detail. The app has five tabs: **Home**, **Following**, **Offline
 
 ### 🧭 Your rules
 You decide what you see, not YouTube. Your choices are under **You → ⋯ → Your rules**, and stay on your iPhone.
-- 🆕 **Block a channel:** hold one of its videos and tap **Block channel**. It disappears from Home, Following, Search and suggestions, and never plays by itself. **Undo** is there for a few seconds
-- 🆕 **Block words:** videos with such a word in the title or the channel's name are gone. Only whole words count, and `prank*` also hides "pranks"
-- 🆕 **Hide AI videos** that YouTube labels as made with AI. YouTube labels only some of them
-- 🆕 **Channel groups:** make groups such as Music or News on top of **Following**, and see only their new videos
-- 🆕 **Keep for channel:** the player's settings remember speed, captions and quality for one channel, so podcasts can play at 1.5× and music as usual
-- 🆕 **Skip parts:** besides sponsors also intros, endings, self-promotion, "subscribe" reminders and non-music parts of songs. They are off at first. Switch them on in Your rules or in the player's settings
+- **Block a channel:** hold one of its videos and tap **Block channel**. It disappears from Home, Following, Search and suggestions, and never plays by itself. **Undo** is there for a few seconds
+- **Block words:** videos with such a word in the title or the channel's name are gone. Only whole words count, and `prank*` also hides "pranks"
+- **Hide AI videos** that YouTube labels as made with AI. YouTube labels only some of them
+- **Channel groups:** make groups such as Music or News on top of **Following**, and see only their new videos
+- **Keep for channel:** the player's settings remember speed, captions and quality for one channel, so podcasts can play at 1.5× and music as usual
+- **Skip parts:** besides sponsors also intros, endings, self-promotion, "subscribe" reminders and non-music parts of songs. They are off at first. Switch them on in Your rules or in the player's settings
 - What you open yourself is never changed: playlists, history, your queue and a channel's own page
 
 ### 🎧 Your own music, without internet
@@ -164,7 +164,7 @@ Works with **CarPlay** and with cars that only have **Bluetooth**. Under **You �
 
 - For the last two, the iPhone's Shortcuts app needs a small automation, made once. UTube gives you the text to paste, and the steps
 - Music that is already playing just goes on, also when it comes from another app
-- 🆕 **On the phone?** UTube waits until you hang up, and starts then if you are still in the car. The question waits too
+- **On the phone?** UTube waits until you hang up, and starts then if you are still in the car. The question waits too
 - Play, Next and Previous in the car, on the Lock Screen and on headphones also work after a long pause, or when iOS has closed the app
 - This has not been tried in a real car yet
 
