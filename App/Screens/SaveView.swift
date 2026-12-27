@@ -45,17 +45,11 @@ private struct SaveView: View {
                 if let options {
                     ForEach(options) { option in
                         let isIn = account.isIn(video.id, option)
-                        Button { account.put(video.id, in: option.id, !isIn) } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: isIn ? "checkmark.circle.fill" : "circle").font(.title3)
-                                    .foregroundStyle(isIn ? Color.red : .secondary)
-                                Text(option.title).foregroundStyle(Color.primary)
-                                Spacer()
-                                if option.isPrivate { Image(systemName: "lock").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Private") }
-                            }
-                            .contentShape(.rect)
+                        TickRow(isOn: isIn) { account.put(video.id, in: option.id, !isIn) } label: {
+                            Text(option.title).foregroundStyle(Color.primary)
+                            Spacer()
+                            if option.isPrivate { Image(systemName: "lock").font(.footnote).foregroundStyle(.secondary).accessibilityLabel("Private") }
                         }
-                        .accessibilityAddTraits(isIn ? .isSelected : []).sensoryFeedback(.selection, trigger: isIn)
                     }
                     Button { name = ""; asksForName = true } label: {
                         HStack(spacing: 12) {
@@ -74,7 +68,7 @@ private struct SaveView: View {
             }
             .listStyle(.plain).measuresNotes()
             .navigationTitle("Save to").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
             .alert("New playlist", isPresented: $asksForName) {
                 TextField("Name", text: $name)
                 Button("Create") { create() }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)

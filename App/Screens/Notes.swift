@@ -14,7 +14,7 @@ struct ScreenNote<Actions: View>: View {
 
     var body: some View {
         InTheMiddle(share: share) {
-            ContentUnavailableView { Label(title, systemImage: icon) } description: { if !text.isEmpty { Text(text) } } actions: { actions }
+            ContentUnavailableView { Label(title, systemImage: icon) } description: { if !text.isEmpty { Text(text) } } actions: { actions.controlSize(.large) }
         }
     }
 }

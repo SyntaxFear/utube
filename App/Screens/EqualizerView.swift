@@ -39,7 +39,7 @@ struct EqualizerView: View {
                 .padding(.horizontal, 20).padding(.top, 8)
             }
             .navigationTitle("Equalizer").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
         .tint(.red)
         .presentationDetents([.fraction(0.72), .large]).presentationBackground(Color(.systemBackground))
