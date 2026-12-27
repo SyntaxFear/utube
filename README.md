@@ -19,17 +19,17 @@ Without ads, and it plays on when you lock the phone.</p>
 
 Think of a radio that plays exactly what you want and never interrupts you. Search for a video or a song, press play, put the phone in your pocket, and it keeps going.
 
-The pictures show the real app. Only the videos in them are made up. 🆕 means: [not on TestFlight yet](#get-the-app).
+The pictures show the real app. Only the videos in them are made up. 🆕 means: [new in 3.12](#get-the-app).
 
 ### Made for listening
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="docs/features/locked.jpg" alt="Lock Screen of an iPhone with a song playing in UTube"><br><b>Lock the phone. It plays on.</b><br>The next video comes by itself. Pause and skip on the Lock Screen.<br><sub><b>How:</b> Press play → Lock the phone</sub></td>
-<td width="50%" valign="top"><img src="docs/features/skipped.jpg" alt="UTube playing a video, with the note “Sponsor skipped, Undo”"><br><b>No ads. Spoken ones are skipped too.</b><br>When someone reads out an ad, UTube jumps over it. You can also skip intros and endings.<br><sub><b>How:</b> Gear in the player → Skip parts</sub></td>
+<td width="50%" valign="top"><img src="docs/features/skipped.jpg" alt="UTube playing a video, with the note “Sponsor skipped, Undo”"><br><b>No ads. Spoken ones are skipped too.</b><br>When someone reads out an ad, UTube jumps over it by itself. From version 3.12 also over intros and endings, if you like.<br><sub><b>How:</b> Gear in the player → Skip parts</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/features/car.jpg" alt="In the car: “Play by itself” is chosen"><br><b>Get in the car. It goes on.</b> 🆕<br>With CarPlay or just Bluetooth. During a call it waits until you hang up.<br><sub><b>How:</b> You → ⋯ → In the car</sub></td>
+<td width="50%" valign="top"><img src="docs/features/car.jpg" alt="In the car: “Play by itself” is chosen"><br><b>Get in the car. It goes on.</b><br>With CarPlay or just Bluetooth. From version 3.12 it also waits until your phone call ends.<br><sub><b>How:</b> You → ⋯ → In the car</sub></td>
 <td width="50%" valign="top"><img src="docs/features/sleep.jpg" alt="Sleep timer with 15, 30, 45 and 60 minutes and End of this video"><br><b>Falls asleep with you</b><br>Choose 15 to 60 minutes, or the end of the video. Then it stops by itself.<br><sub><b>How:</b> Sleep, under the video → Choose a time</sub></td>
 </tr>
 </table>
@@ -93,7 +93,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 3. Tap **Accept**, then **Install**.
 
 > [!NOTE]
-> Right now TestFlight gives you version **3.9**. Everything marked 🆕 on this page was made after it and comes with the next test versions. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
+> Right now TestFlight gives you version **3.11**. Everything marked 🆕 on this page was made after it and comes with 3.12, as soon as Apple has checked it. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
 
 ## First steps
 
@@ -124,7 +124,7 @@ Everything, in detail. The app has five tabs: **Home**, **Following**, **Offline
 - **Live streams**, with a button that jumps back to live
 - **Goes on where you stopped** in videos longer than 7 minutes
 - Description, comments, similar music and more videos under the player
-- 🆕 Music **comes back by itself** after another app, a call or Siri had the sound
+- Music **comes back by itself** after another app, a call or Siri had the sound
 
 ### 🧭 Your rules
 You decide what you see, not YouTube. Your choices are under **You → ⋯ → Your rules**, and stay on your iPhone.
@@ -154,18 +154,18 @@ Two styles for the Home Screen. The buttons work without opening the app.
 - Music controls also has two small widgets for the **Lock Screen**, which open the app and go on
 
 ### 🚗 In the car
-Works with **CarPlay** and 🆕 with cars that only have **Bluetooth**. Under **You → ⋯ → In the car** you choose what happens when the car connects:
+Works with **CarPlay** and with cars that only have **Bluetooth**. Under **You → ⋯ → In the car** you choose what happens when the car connects:
 
 | Choice | What happens |
 |---|---|
 | **Do nothing** | Press Play in the car when you want music |
 | **Ask me** | UTube asks: Continue, Start again or Not now |
-| 🆕 **Play by itself** | Your last video or song goes on |
+| **Play by itself** | Your last video or song goes on |
 
 - For the last two, the iPhone's Shortcuts app needs a small automation, made once. UTube gives you the text to paste, and the steps
 - Music that is already playing just goes on, also when it comes from another app
 - 🆕 **On the phone?** UTube waits until you hang up, and starts then if you are still in the car. The question waits too
-- 🆕 Play, Next and Previous in the car, on the Lock Screen and on headphones also work after a long pause, or when iOS has closed the app
+- Play, Next and Previous in the car, on the Lock Screen and on headphones also work after a long pause, or when iOS has closed the app
 - This has not been tried in a real car yet
 
 ### 👤 With your YouTube account
@@ -179,7 +179,7 @@ Signing in is optional. It adds:
 - **History** by day, kept on the phone. Swipe to remove one video, or clear it all
 - **Soft taps:** you feel the main buttons under your finger
 - **Dark mode**, larger text and VoiceOver
-- 🆕 Without internet, your **Offline music** is one tap away
+- Without internet, your **Offline music** is one tap away
 
 ## Taps and swipes
 
