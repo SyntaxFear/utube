@@ -24,7 +24,9 @@
 		3247589DC94BD0D07611C36F /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 9D3EF1B9E3C8338282E7FBCF /* PrivacyInfo.xcprivacy */; };
 		3525B5EC3D9F0CD85435D771 /* OfflineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 855C4AF9A634868AA89A451E /* OfflineTests.swift */; };
 		407B076515110EE7859E9625 /* PausedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 374C9A3983B4F42F632BC8FE /* PausedCard.swift */; };
+		40FFCF05D4289284F60FC1F7 /* Pictures.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3F7E996286A32D54D555C0E /* Pictures.swift */; };
 		427F90CFEACBCE8936F1C842 /* FloatingTop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9CC058D5A9A10AC31B88CA6 /* FloatingTop.swift */; };
+		436DE20935971BA1E4F7CACE /* DemoLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8E308C1441BCDA70449D461 /* DemoLists.swift */; };
 		44099FC12AEF7F15E351C397 /* ClassicWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1587392E06793F536E22D8F /* ClassicWidget.swift */; };
 		477461973295872FCFB2C437 /* player.js in Resources */ = {isa = PBXBuildFile; fileRef = 25FCFB25E19B3E3748212B10 /* player.js */; };
 		4BD006C23B8D86A6C6F34F38 /* HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F80450C191B233319AAB616 /* HomeView.swift */; };
@@ -196,9 +198,11 @@
 		C34969C464C7A8997A4AE126 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		C3F0FA65EFE33CCB58372FAF /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
 		C5A81D584EA63890FFB4835F /* SleepMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleepMenu.swift; sourceTree = "<group>"; };
+		C8E308C1441BCDA70449D461 /* DemoLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLists.swift; sourceTree = "<group>"; };
 		C9CC058D5A9A10AC31B88CA6 /* FloatingTop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingTop.swift; sourceTree = "<group>"; };
 		CB0E3A126093B75BFF36B58B /* PlayerSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerSurface.swift; sourceTree = "<group>"; };
 		CC6D89D6F0480177F233652F /* UTube.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = UTube.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D3F7E996286A32D54D555C0E /* Pictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pictures.swift; sourceTree = "<group>"; };
 		E02C5FE98314CC28D34352A2 /* ShapeCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShapeCheck.swift; sourceTree = "<group>"; };
 		E1587392E06793F536E22D8F /* ClassicWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClassicWidget.swift; sourceTree = "<group>"; };
 		E4D585433606BAA9AE5690FF /* Account.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Account.swift; sourceTree = "<group>"; };
@@ -215,6 +219,7 @@
 			children = (
 				7A783CFEFA2BEC3374587AE4 /* App.entitlements */,
 				B9799674B2B7D76A7D5D30F7 /* Assets.xcassets */,
+				C8E308C1441BCDA70449D461 /* DemoLists.swift */,
 				1E29F4593C52B6A15CB0985B /* Info.plist */,
 				F30AF206C56DB5658988859C /* InTheCar.swift */,
 				448F57BC49D5E5D93323F2C9 /* LatestNote.swift */,
@@ -252,6 +257,7 @@
 		79412D35388A28B628E91EB7 /* Screens */ = {
 			isa = PBXGroup;
 			children = (
+				D3F7E996286A32D54D555C0E /* Pictures.swift */,
 				0849F5789479E1A69AC380D9 /* RulesScreens.swift */,
 				B415456479A302528F62DA1A /* Screens.swift */,
 			);
@@ -579,6 +585,7 @@
 				9E5A841B27D0ACCD5AAD5A25 /* ChannelActions.swift in Sources */,
 				5F1F92EF8C4219BD0A67619A /* ChannelViews.swift in Sources */,
 				5F8DE6E729FA3C9C09623FBC /* ChipPages.swift in Sources */,
+				436DE20935971BA1E4F7CACE /* DemoLists.swift in Sources */,
 				91BC28B54CCB416B83D9D908 /* Equalizer.swift in Sources */,
 				05BDE6C723C47202E9402F75 /* EqualizerView.swift in Sources */,
 				53890CCC6870F767D29E02A2 /* Feed.swift in Sources */,
@@ -636,6 +643,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				40FFCF05D4289284F60FC1F7 /* Pictures.swift in Sources */,
 				7382CD23CA129CA9F0159065 /* RulesScreens.swift in Sources */,
 				BFE0A57A485A420A8937304D /* Screens.swift in Sources */,
 			);

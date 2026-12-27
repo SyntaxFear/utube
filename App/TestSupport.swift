@@ -61,6 +61,7 @@ enum TestSupport {
 
     /// QT_LIBRARY is what the app remembers, written as in library.json. It replaces what is there.
     static func writeLibrary() {
+        if let folder = env["QT_DEMO"] { DemoLists.start(folder) }
         guard let text = env["QT_LIBRARY"] else { return }
         try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
         try? Data(text.utf8).write(to: .applicationSupportDirectory.appending(path: "library.json"))
