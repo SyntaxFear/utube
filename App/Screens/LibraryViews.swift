@@ -1,7 +1,30 @@
 import SwiftUI
 
-/// Followed channels and their newest videos. Following is kept on the phone, no account needed.
+/// The channels you follow: all of them, and your groups.
 struct FollowingView: View {
+    @Environment(Library.self) private var library
+    @Environment(Account.self) private var account
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        @Bindable var router = router
+        let groups = library.rules.groups
+        ChipPages(chips: [.init(id: nil, title: ChannelGroup.all)] + groups.map { .init(id: $0.id, title: $0.name) }, chosen: $router.group,
+                  showsChips: !groups.isEmpty || !library.following(with: account.channels).isEmpty) { id, isShown, showsChips in
+            FollowedList(group: groups.first { $0.id == id }, isShown: isShown, showsChips: showsChips)
+        } extra: {
+            Button { router.editsGroup = ChannelGroup() } label: { ChipLabel(title: groups.isEmpty ? "New group" : "", icon: "plus") }
+                .buttonStyle(.plain).accessibilityLabel("New group")
+        }
+    }
+}
+
+/// Followed channels and their newest videos. Following is kept on the phone, no account needed.
+private struct FollowedList: View {
+    /// Nothing means all channels.
+    let group: ChannelGroup?
+    let isShown: Bool
+    @Binding var showsChips: Bool
     @Environment(Library.self) private var library
     @Environment(Account.self) private var account
     @Environment(Router.self) private var router
@@ -10,29 +33,30 @@ struct FollowingView: View {
     @State private var loaded: Set<String>?
     @State private var place = ScrollPosition(edge: .top)
 
-    /// Channels followed on this phone only, so not among your subscriptions.
-    private var onlyHere: [Channel] { library.following.filter { !account.channels.contains($0) } }
-    private var channels: [Channel] { account.channels + onlyHere }
+    /// Also the blocked ones, so that taking a block back needs no loading: the list itself hides their videos.
+    private var followed: [Channel] { library.following(with: account.channels).filter { group?.channels.contains($0.id) ?? true } }
+    private var channels: [Channel] { followed.filter { !library.rules.blocks($0) } }
 
     var body: some View {
         ScrollView {
-            if channels.isEmpty && !account.isSignedIn {
+            if let group, followed.isEmpty {
+                if group.channels.isEmpty || !account.isSignedIn || account.knowsChannels {
+                    ScreenNote(title: "No channels in this group", icon: "folder", share: 0.8) { Button("Add channels") { router.editsGroup = group }.buttonStyle(.borderedProminent) }
+                } else if let problem = account.listsProblem {
+                    ScreenNote(title: "Can't load your channels", icon: "exclamationmark.triangle", text: problem, share: 0.8) { RetryButton(isBusy: false) { Task { await account.refresh() } } }
+                } else { LoadingShapes(kind: .cards).padding(.top, 8) }
+            } else if followed.isEmpty && !account.isSignedIn {
                 ScreenNote(title: "No channels yet", icon: "person.2", text: "Tap Follow on a channel or under a video. Its new videos appear here.", share: 0.8)
             } else {
                 ScrollView(.horizontal) {
                     LazyHStack(alignment: .top, spacing: 16) {
+                        if let group {
+                            tile("Edit") { Image(systemName: "pencil").font(.title3).frame(width: 60, height: 60).background(Color(.secondarySystemFill), in: .circle) } action: { router.editsGroup = group }
+                                .accessibilityLabel("Edit group")
+                        }
                         ForEach(channels) { channel in
-                            Button { router.open(.channel(channel)) } label: {
-                                VStack(spacing: 6) {
-                                    Avatar(url: channel.avatar, size: 60)
-                                    Text(channel.name).font(.caption).lineLimit(size.isAccessibilitySize ? 2 : 1)
-                                }
-                                .frame(width: size.isAccessibilitySize ? 130 : 70)
-                            }
-                            .buttonStyle(.plain)
-                            .contextMenu {
-                                if onlyHere.contains(channel) { Button("Stop following", systemImage: "person.badge.minus") { library.toggleFollow(channel) }.tint(.primary) }
-                            }
+                            tile(channel.name) { Avatar(url: channel.avatar, size: 60) } action: { router.open(.channel(channel)) }
+                                .contextMenu { ChannelActions(channel: channel).tint(.primary) }
                         }
                     }
                     .padding(.horizontal).padding(.vertical, 8)
@@ -42,16 +66,26 @@ struct FollowingView: View {
             }
         }
         .scrollPosition($place)
-        .floatingTop()
+        .slidesTop($showsChips, isActive: isShown)
         .refreshable { await account.refresh(); await load(keepOld: true) }
         .keepsAlive(feed, renews: true) { place.scrollTo(edge: .top); await load(keepOld: true) }
-        .task(id: channels.map(\.id)) { if loaded != Set(channels.map(\.id)) { await load(keepOld: true) } }
+        .task(id: followed.map(\.id)) { if loaded != Set(followed.map(\.id)) { await load(keepOld: true) } }
+    }
+
+    private func tile(_ name: String, @ViewBuilder picture: () -> some View, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) { picture(); Text(name).font(.caption).lineLimit(size.isAccessibilitySize ? 2 : 1, reservesSpace: true) }
+                .frame(width: size.isAccessibilitySize ? 130 : 70)
+        }
+        .buttonStyle(.plain)
     }
 
     private func load(keepOld: Bool = false) async {
-        loaded = Set(channels.map(\.id))
-        if account.isSignedIn { return await loadSubscriptions(keepOld: keepOld) }
-        let channels = library.following
+        loaded = Set(followed.map(\.id))
+        // Channels that left the group take their videos along at once.
+        if group != nil, let loaded { feed.remove { $0.video?.channelID.map { !loaded.contains($0) } ?? false } }
+        if account.isSignedIn && group == nil { return await loadSubscriptions(keepOld: keepOld) }
+        let channels = followed
         guard !channels.isEmpty else { return }
         await feed.start(keepOld: keepOld) {
             var seen = Set<String>()
@@ -67,7 +101,7 @@ struct FollowingView: View {
 
     /// YouTube already puts your subscriptions together. Channels followed only here are added in between.
     private func loadSubscriptions(keepOld: Bool) async {
-        let others = onlyHere
+        let others = followed.filter { !account.channels.contains($0) }
         await feed.start(keepOld: keepOld) {
             async let extra = others.isEmpty ? [] : (try? await YouTube.latest(from: others))?.videos ?? []
             var page = try await YouTube.newFromMyChannels()
@@ -86,7 +120,7 @@ struct FollowingView: View {
     private func withPictures(_ items: [FeedItem]) -> [FeedItem] {
         items.map { item in
             guard var video = item.video, video.avatar == nil,
-                  let channel = channels.first(where: { $0.id == video.channelID }) ?? channels.first(where: { $0.name == video.channel }) else { return item }
+                  let channel = followed.first(where: { $0.id == video.channelID }) ?? followed.first(where: { $0.name == video.channel }) else { return item }
             video.avatar = channel.avatar
             video.channelID = channel.id
             return .video(video)
@@ -114,6 +148,7 @@ struct YouView: View {
 
     @Environment(Library.self) private var library
     @Environment(Account.self) private var account
+    @Environment(Router.self) private var router
     @State private var asksToClear = false
     @State private var opensAccount = false
     @State private var opensCar = false
@@ -171,12 +206,13 @@ struct YouView: View {
             Menu {
                 Group {
                     Button(account.isSignedIn ? "YouTube account" : "Sign in to YouTube", systemImage: "person.crop.circle") { opensAccount = true }
+                    Button("Your rules", systemImage: "line.3.horizontal.decrease.circle") { router.showsRules = true }
                     Button("In the car", systemImage: "car") { opensCar = true }
                     if !library.watched.isEmpty { Button("Clear history", systemImage: "trash", role: .destructive) { asksToClear = true } }
                 }
                 .tint(.primary)
             } label: { Image(systemName: "ellipsis").font(.body.weight(.medium)).frame(width: 22, height: 26) }
-                .buttonStyle(.glass).buttonBorderShape(.circle).tint(.primary).accessibilityLabel("Account and history")
+                .buttonStyle(.glass).buttonBorderShape(.circle).tint(.primary).accessibilityLabel("More")
                 .confirmationDialog("Clear the history on this iPhone?", isPresented: $asksToClear, titleVisibility: .visible) {
                     Button("Clear history", role: .destructive) { library.forgetAllWatched() }
                 }
