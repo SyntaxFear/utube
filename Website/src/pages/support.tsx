@@ -16,6 +16,7 @@ const questions = [
   ['How do I make a group of channels?', 'Open Following and tap + on top. Give the group a name and tick its channels.'],
   ['How do I use it in the car?', 'Open You, then ⋯, then In the car, and follow the steps once. It works with CarPlay and with Bluetooth. During a call it waits until you hang up. This part is new: tell us how it does in your car.'],
   ['How do I add my own music?', 'Open the Offline tab, tap + and choose files from your iPhone. They play without internet.'],
+  ['What does Auto-download do?', 'From version 3.13 it saves the sound of videos you watch, so you can listen without internet. It is on at first, works only on Wi‑Fi and keeps the newest 200. To change it or switch it off, open Offline and tap the arrow on top.'],
   ['How do I add the widget?', 'Hold an empty place on the Home Screen, tap Edit, then Add Widget, and search for UTube.'],
   ['How do I stop the music at night?', 'Tap Sleep under the video, or the moon in the music player, and choose a time.'],
   ['What can I do with taps?', 'Tap twice on a side of the video for 10 seconds back or ahead. Hold the video for double speed. Swipe it up for full screen, and down to make it small.'],

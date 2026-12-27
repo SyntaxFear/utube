@@ -3,7 +3,7 @@ import { Fragment } from 'react'
 import { features, waiting } from '../features.json'
 import { LiquidInk } from './liquid-ink'
 
-export type FeatureId = 'locked' | 'skipped' | 'block' | 'rules' | 'groups' | 'keep' | 'car' | 'sleep' | 'offline' | 'equalizer' | 'widget' | 'classic'
+export type FeatureId = 'locked' | 'skipped' | 'block' | 'rules' | 'groups' | 'keep' | 'car' | 'sleep' | 'auto' | 'offline' | 'equalizer' | 'widget' | 'classic'
 export const featureOf = (id: FeatureId) => features.find((feature) => feature.id === id)!
 
 /** Where to tap, step by step. */

@@ -19,7 +19,7 @@ Without ads, and it plays on when you lock the phone.</p>
 
 Think of a radio that plays exactly what you want and never interrupts you. Search for a video or a song, press play, put the phone in your pocket, and it keeps going.
 
-The pictures show the real app. The videos in them are made up, and the play buttons on the Lock Screen were added by hand: Apple's simulated iPhone leaves them out, a real one shows them.
+The pictures show the real app. The videos in them are made up, and the play buttons on the Lock Screen were added by hand: Apple's simulated iPhone leaves them out, a real one shows them. 🆕 means: [new in 3.13](#get-the-app).
 
 ### Made for listening
 
@@ -58,6 +58,9 @@ The pictures show the real app. The videos in them are made up, and the play but
 <td width="50%" valign="top"><img src="docs/features/widget.jpg" alt="UTube widget with play buttons, sleep timer and speed"><br><b>Press play from Home</b><br>Pause, skip, sleep timer and speed, without opening the app.<br><sub><b>How:</b> Hold an empty spot → Edit → Add Widget → UTube</sub></td>
 <td width="50%" valign="top"><img src="docs/features/classic.jpg" alt="UTube widget with a small screen and a click wheel"><br><b>The click wheel is back</b><br>A second widget that looks and works like an old music player.<br><sub><b>How:</b> Hold an empty spot → Edit → Add Widget → UTube</sub></td>
 </tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/features/auto.jpg" alt="Auto-download is on and keeps 200 videos, only on Wi‑Fi"><br><b>Heard once, there offline</b> 🆕<br>The sound of videos you watch is saved by itself, on Wi‑Fi. The newest 200 stay, or fewer if you like.<br><sub><b>How:</b> Offline → Auto-download</sub></td>
+</tr>
 </table>
 
 ## UTube or the YouTube app?
@@ -93,7 +96,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 3. Tap **Accept**, then **Install**.
 
 > [!NOTE]
-> TestFlight gives you version **3.12**, with everything on this page. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
+> Right now TestFlight gives you version **3.12**. Everything marked 🆕 on this page comes with 3.13, as soon as Apple has checked it. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
 
 ## First steps
 
@@ -142,6 +145,7 @@ You decide what you see, not YouTube. Your choices are under **You → ⋯ → Y
 - **Shuffle**, repeat all or one song, speed, and a button to choose the speaker
 - **Sort** by newest, title or artist, and share or delete songs
 - **Download** under a video keeps its sound for offline. It is still experimental and may fail for some videos
+- 🆕 **Auto-download** saves the sound of videos you watch, once you heard a minute and a fifth of it, or its end. It is on at first, waits for Wi‑Fi and keeps the newest 200. Change it or switch it off with the arrow in **Offline**. What you downloaded yourself is never removed by it
 
 ### 📱 Widgets
 Two styles for the Home Screen. The buttons work without opening the app.
@@ -231,6 +235,7 @@ Only one thing plays at a time: a video or your own music.
 
 - UTube has **no server of its own**, no tracking and no ads.
 - Your history, searches, followed channels and music stay **on the iPhone**.
+- 🆕 **Auto-download** asks YouTube for the sound of videos you watched, without your account, and keeps it **on the iPhone**. You can switch it off.
 - You type your password only on **Google's own page**. UTube never sees or stores it.
 - YouTube knows which videos are played, as on its website. If you sign in, they also count in your YouTube history.
 - SponsorBlock gets only a small scrambled piece of the video's name, so it can't tell which video you play.
@@ -262,7 +267,7 @@ More on the [privacy page](https://utube-player.vercel.app/privacy).
 ## Is it tested?
 
 Yes, before every version:
-- **223 automatic checks** of what the app decides: what to skip, what to hide, when to start in the car, and so on
+- **247 automatic checks** of what the app decides: what to skip, what to hide, when to start in the car, and so on
 - **21 walks through the app** in a simulated iPhone, which tap like a person and take a picture of every step
 - **Each version is installed and opened on a real iPhone** before it is shared
 

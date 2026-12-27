@@ -48,6 +48,10 @@ import XCTest
         openRules(); wait(0.8); shot("rules")
         app.swipeUp(); wait(0.8); shot("rules-below")
     }
+    func testAuto() {
+        show(["QT_SHOW": "offline"])
+        see(button("Auto-download")).tap(); see(app.navigationBars["Auto-download"]); wait(0.8); shot("auto")
+    }
     func testCar() {
         show([:])
         see(button("You")).tap(); see(button("More")).tap(); see(button("In the car")).tap()

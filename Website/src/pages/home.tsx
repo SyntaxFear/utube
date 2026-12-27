@@ -113,7 +113,7 @@ function Screens() {
 }
 
 const parts: { title: string; ids: FeatureId[] }[] = [
-  { title: 'Made for listening', ids: ['locked', 'skipped', 'car', 'sleep'] },
+  { title: 'Made for listening', ids: ['locked', 'skipped', 'auto', 'offline', 'car', 'sleep'] },
   { title: 'You decide what you see', ids: ['block', 'rules', 'groups', 'keep'] },
 ]
 const small = [
