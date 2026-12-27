@@ -58,6 +58,11 @@ struct UTubeApp: App {
         if let last = Latest.load() { card.standBy(.init(title: last.title, artist: last.subtitle, length: last.length ?? 0, position: last.position ?? 0, picture: last.picture)) }
         InTheCar.shared.isPlaying = { remote.plays }
         InTheCar.shared.goOn = { await remote.playLast() }
+        InTheCar.shared.hold = { card.hold() }
+        InTheCar.shared.letGo = { card.endHold(); player.offerCard() }
+        InTheCar.shared.callOff = { if player.video != nil && !player.isPaused { player.pause() } }
+        player.waitsForCall = { InTheCar.shared.pressedInACall() }
+        songs.waitsForCall = { InTheCar.shared.pressedInACall() }
         InTheCar.shared.answered = { if $0 != .cancel { remote.goOn(again: $0 == .again) } }
         InTheCar.shared.start()
         LatestNote.current = { remote.facts(for: $0) }

@@ -16,8 +16,8 @@ struct CarView: View {
         if isRefused { return "Notifications are off for UTube. Turn them on in the Settings app, under Apps > UTube." }
         return switch choice {
         case .off: "Nothing starts by itself. Press Play in the car to go on."
-        case .ask: "UTube asks: Continue, Start again or Not now. Music that is already playing just goes on."
-        case .play: "Your last video or song goes on by itself. If it can't start, UTube asks."
+        case .ask: "UTube asks: Continue, Start again or Not now. Music that is already playing just goes on. During a call it waits until you hang up."
+        case .play: "Your last video or song goes on by itself. During a call it waits until you hang up. If it can't start, UTube asks."
         }
     }
 

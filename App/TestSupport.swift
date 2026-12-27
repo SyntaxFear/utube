@@ -52,6 +52,13 @@ enum TestSupport {
         #endif
     }
 
+    /// QT_CALL="6-20" pretends a phone call from second 6 to 20 after opening, and QT_CAR=1 that the sound goes to a car.
+    static var pretendsCall: Bool {
+        guard let times = env["QT_CALL"]?.split(separator: "-").compactMap({ Double($0) }), times.count == 2 else { return false }
+        return times[0]...times[1] ~= Date().timeIntervalSince(opened)
+    }
+    static var pretendsCar: Bool { env["QT_CAR"] == "1" }
+
     /// QT_LIBRARY is what the app remembers, written as in library.json. It replaces what is there.
     static func writeLibrary() {
         guard let text = env["QT_LIBRARY"] else { return }

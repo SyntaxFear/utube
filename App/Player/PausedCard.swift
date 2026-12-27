@@ -21,12 +21,15 @@ import UIKit
     private(set) var isOurs = false
     private var isShared = false
     private var isSilencing = false
+    private var isHolding = false
+    private var hasBeenRefused = false
     private var buttons: [(MPRemoteCommand, Any)] = []
     private var task: Task<Void, Never>?
     private var last = Facts()
 
     /// Paused away from the app.
     func take(_ facts: Facts) {
+        guard !isHolding else { return } // On the phone: the app must not take the sound for itself.
         if !isOurs { takeButtons() }
         isOurs = true
         last = facts
@@ -38,7 +41,7 @@ import UIKit
             // The page may need a moment to let go of the sound.
             for wait in [0.2, 0.5, 1, 2, 3, 4] {
                 try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled, isOurs else { return }
+                guard !Task.isCancelled, isOurs, !isHolding else { return }
                 guard haveSound(), silence?.play() == true else { continue }
                 Timings.note("the app has the buttons")
                 show(last, isPlaying: true)
@@ -83,17 +86,39 @@ import UIKit
         endSilence()
         guard !isShared else { return }
         isShared = true
+        do { try mix() } catch { Timings.note("the sound could not be shared: \((error as NSError).code)") }
+    }
+    private func mix() throws {
+        try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: .mixWithOthers)
+        try AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    /// The music waits for the end of a call. A silence beside the call keeps the app awake until then, and takes
+    /// nothing away from it. Said again and again, because a second call can stop the silence.
+    func hold() -> Bool {
+        if isHolding && silence?.isPlaying == true { return true }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: .mixWithOthers)
-            try AVAudioSession.sharedInstance().setActive(true)
-        } catch { Timings.note("the sound could not be shared: \((error as NSError).code)") }
+            try mix()
+            isShared = true
+            isHolding = silence?.play() == true
+        } catch {
+            if !hasBeenRefused { Timings.note("the app can't stay awake during the call: \((error as NSError).code)") }
+            (hasBeenRefused, isHolding) = (true, false)
+        }
+        return isHolding
+    }
+    func endHold() {
+        hasBeenRefused = false
+        guard isHolding else { return }
+        (isHolding, isShared) = (false, false)
+        if !isSilencing { silence?.pause() }
     }
 
     /// Your own music takes over and has its own way with the sound.
     func forget() {
         task?.cancel()
         endSilence()
-        isShared = false
+        (isShared, isHolding) = (false, false)
         give()
     }
     private func endSilence() {
