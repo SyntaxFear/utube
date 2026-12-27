@@ -9,6 +9,8 @@ import XCTest
     override func run(_ code: String) { asked.append(code) }
     override func open(_ id: String) { opened.append(id); isReady = false; hasFailed = false }
     override func warmUp(with id: String) {}
+    var qualities: [String] = [], captions: [String] = []
+    override func options() async -> Any? { ["qualities": qualities, "captions": ["list": captions.map { ["code": $0, "name": $0] }, "current": ""]] }
     override func tellPage(_ code: String) {}
     override func stayAwake() {}
     override func wakeUp(then run: @escaping () -> Void) { run() }
@@ -28,6 +30,17 @@ import XCTest
     private var info = WatchInfo()
     private var internet = true
     private var sponsors: [Sponsors.Part] = []
+    private var sponsorQuestions = 0
+    private func countSponsors() { sponsorQuestions += 1 }
+    private var labels: Labels!
+    private actor Labels {
+        private var slow = false
+        func isSlow(_ on: Bool) { slow = on }
+        func answer(_ id: String) async -> Bool {
+            while slow { try? await Task.sleep(for: .milliseconds(20)) }
+            return id.hasPrefix("ai")
+        }
+    }
 
     override func setUp() async throws {
         page = FakePage()
@@ -40,18 +53,22 @@ import XCTest
             .video(video("s1")), .video(video("s2")),
         ])
         internet = true
-        player = Player(library: library, page: page) { [unowned self] _ in
+        labels = Labels()
+        let answers = labels!
+        player = Player(library: library, page: page, sieve: Sieve(library: library, labels: AILabels(folder: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)) { await answers.answer($0) })) { [unowned self] _ in
             guard await self.internet else { throw URLError(.notConnectedToInternet) }
             return await self.info
-        } askSponsors: { [unowned self] _ in await self.sponsors }
+        } askSponsors: { [unowned self] _ in await self.countSponsors(); return await self.sponsors }
         player.autoplay = true
+        library.hidesChanged = { [unowned self] in player.hidesChanged() }
+        player.skips = [.sponsor]
     }
 
     private func video(_ id: String) -> Video { Video(id: id, title: id, channel: "c", length: "3:20") }
 
     func testSponsorsAreSentShownAndCanBeUndone() async {
         sponsors = [Sponsors.Part(from: 10, until: 40, length: 200)]
-        player.skipsSponsors = true
+        player.skips = [.sponsor]
         player.play(video("a"))
         await settle()
         XCTAssertTrue(page.asked.contains { $0.contains(#"sponsors("a", [{from:10.0,until:40.0,length:200.0}])"#) })
@@ -60,9 +77,335 @@ import XCTest
         player.playSkippedPart()
         XCTAssertTrue(page.asked.last?.contains("seek(10") ?? false)
         XCTAssertNil(player.skippedPart)
-        player.skipsSponsors = false
-        XCTAssertTrue(page.asked.last?.contains(#"sponsors("", [])"#) ?? false, "switched off at once")
-        player.skipsSponsors = true
+        player.skips = []
+        XCTAssertTrue(page.asked.last?.contains(#"sponsors("a", [])"#) ?? false, "switched off at once")
+        player.skips = [.sponsor]
+    }
+
+    // MARK: Your rules
+
+    private let one = Channel(id: "UC1", name: "One"), two = Channel(id: "UC2", name: "Two")
+    private func video(_ id: String, by channel: Channel, title: String? = nil) -> Video { Video(id: id, title: title ?? id, channel: channel.name, channelID: channel.id, length: "3:20") }
+    private func offer(_ videos: [Video], mix: [Video] = []) { info.related = Page(items: videos.map(FeedItem.video)); info.mix = mix }
+    private func begins(_ video: Video) async { player.play(video, open: false); page.plays(video.id, at: 1); await settle() }
+
+    func testWhatIsBlockedNeverPlaysByItself() async { // B4
+        offer([video("a", by: one), video("b", by: two), video("c", by: two, title: "Best pranks")], mix: [video("m", by: one)])
+        await begins(video("now", by: one))
+        XCTAssertEqual(player.upcoming.map(\.id), ["m", "a", "b", "c"])
+        library.change { $0.block(one); $0.block(words: "pranks") }
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+        XCTAssertTrue(page.lastNeighbours.contains("{id:\"b\"") && !page.lastNeighbours.contains("{id:\"m\""), "the page moves on by itself on a locked phone, so it has to know")
+        XCTAssertEqual(player.similar, [])
+        XCTAssertEqual(player.video?.id, "now")
+        XCTAssertFalse(player.isPaused, "what plays now plays on")
+        library.change { $0.unblock(one) }
+        XCTAssertEqual(player.upcoming.map(\.id), ["m", "a", "b"])
+    }
+    func testWhatYouQueuedStays() async { // B6
+        offer([])
+        await begins(video("now", by: two))
+        player.playNext(video("mine", by: one))
+        library.change { $0.block(one) }
+        XCTAssertEqual(player.upcoming.map(\.id), ["mine"])
+    }
+    func testAIVideosDoNotPlayByThemselves() async { // A8
+        offer([video("ai1", by: one), video("b", by: one)], mix: [video("ai2", by: one)])
+        library.change { $0.hidesAI = true }
+        await begins(video("now", by: one))
+        await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+        library.change { $0.hidesAI = false }
+        XCTAssertEqual(player.upcoming.map(\.id), ["ai2", "ai1", "b"])
+    }
+    func testSwitchingOnWhileItPlays() async { // A1, A8
+        offer([video("ai1", by: one), video("b", by: one)])
+        await begins(video("now", by: one))
+        XCTAssertEqual(player.upcoming.map(\.id), ["ai1", "b"])
+        library.change { $0.hidesAI = true }
+        await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+    }
+
+    private func speeds() -> [String] { page.asked.filter { $0.contains("speed(") } }
+    func testSettingsOfAChannel() async { // K1, K2, K3, K4, K7
+        offer([])
+        await begins(video("a", by: one))
+        player.setSpeed(1.5)
+        player.keepSettings(true)
+        XCTAssertTrue(player.keepsSettings)
+        XCTAssertEqual(library.rules.kept(for: "UC1")?.speed, 1.5)
+        await begins(video("b", by: two))
+        XCTAssertEqual(player.options.speed, 1, "your usual speed, as it was before that video")
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.0)")
+        XCTAssertFalse(player.keepsSettings)
+        await begins(video("c", by: one))
+        XCTAssertEqual(player.options.speed, 1.5)
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.5)")
+        player.setSpeed(2)
+        XCTAssertEqual(library.rules.kept(for: "UC1")?.speed, 2, "belongs to this channel")
+        await begins(video("d", by: two))
+        XCTAssertEqual(player.options.speed, 1)
+        player.setSpeed(1.25)
+        await begins(video("e", by: one))
+        XCTAssertEqual(player.options.speed, 2)
+        player.keepSettings(false)
+        XCTAssertEqual(player.options.speed, 2, "this video stays as it is")
+        await begins(video("f", by: one))
+        XCTAssertEqual(player.options.speed, 1.25, "forgotten")
+    }
+    func testCaptionsAndQualityGoBackForTheNextChannel() async { // K1, K3
+        offer([])
+        await begins(video("a", by: one))
+        player.setCaption("en"); player.setQuality("hd1080")
+        player.keepSettings(true)
+        XCTAssertEqual(library.rules.kept(for: "UC1"), KeptSettings(channel: one, caption: "en", quality: "hd1080"))
+        page.asked = []
+        await begins(video("b", by: two))
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.quality("auto")"#))
+        page.asked = []
+        await begins(video("c", by: two))
+        XCTAssertFalse(page.asked.contains { $0.contains("quality") || $0.contains("captions(") }, "only once")
+    }
+    func testYourUsualPictureComesBackToo() async { // K3
+        offer([])
+        await begins(video("a", by: two))
+        player.setQuality("hd1080")
+        await begins(video("b", by: one))
+        player.setQuality("large"); player.setSpeed(1.5)
+        player.keepSettings(true)
+        page.asked = []
+        page.qualities = ["hd1080", "hd720", "large"]
+        await begins(video("c", by: two))
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.quality("hd1080")"#))
+        XCTAssertEqual(player.options.speed, 1)
+        page.asked = []
+        await begins(video("d", by: one))
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.quality("large")"#))
+    }
+    func testKeptByMistake() async { // K7
+        offer([])
+        await begins(video("a", by: one))
+        player.setSpeed(1.5)
+        player.keepSettings(true); player.keepSettings(false)
+        await begins(video("b", by: two))
+        XCTAssertEqual(player.options.speed, 1.5, "as if it was never kept")
+    }
+    func testAPageThatIsLoadedAgainChangesNothing() async { // K7
+        offer([])
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.5)) }
+        await begins(video("a", by: one))
+        player.keepSettings(false)
+        page.says(["crashed": true])
+        page.isReady = true
+        page.plays("a", at: 2); await settle()
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.5)")
+        XCTAssertEqual(player.options.speed, 1.5)
+    }
+    func testAPageThatIsLoadedAgainBeforeItStarted() async { // K2
+        offer([])
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.5, quality: "large")) }
+        page.qualities = ["hd720", "large"]
+        player.play(video("a", by: one), open: false)
+        page.says(["crashed": true]); page.isReady = true
+        page.plays("a", at: 1); await settle()
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.5)")
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.quality("large")"#))
+    }
+    func testChangedBeforeTheChannelIsKnown() async { // K8, K4
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.5)) }
+        offer([]); info.channel = one
+        player.play(Video(id: "a", title: "From a link"), open: false)
+        page.plays("a", at: 1)
+        player.setSpeed(2)
+        await settle()
+        XCTAssertEqual(player.options.speed, 2)
+        XCTAssertEqual(library.rules.kept(for: "UC1")?.speed, 2, "meant for this channel")
+        info.channel = nil
+        await begins(video("b", by: two))
+        XCTAssertEqual(player.options.speed, 1)
+    }
+    func testTheLockedPhoneKnowsTheSpeedOfTheNextOne() async { // K2, K3
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.5)) }
+        offer([video("b", by: two), video("c", by: one)])
+        await begins(video("a", by: one))
+        XCTAssertTrue(page.lastNeighbours.contains(#"{id:"b",start:0.0,speed:1.0},{id:"c",start:0.0,speed:1.5}"#), page.lastNeighbours)
+    }
+    func testWhatAVideoLacksStaysKept() async { // K5, K6
+        offer([])
+        library.change { $0.keep(KeptSettings(channel: one, caption: "ka", quality: "hd1080")) }
+        (page.qualities, page.captions) = (["hd720", "large"], ["en"])
+        await begins(video("a", by: one))
+        XCTAssertEqual(player.options.caption, "")
+        XCTAssertEqual(player.options.quality, "hd720")
+        page.captions = ["en", "ka"]
+        await begins(video("a2", by: one))
+        XCTAssertEqual(player.options.caption, "ka")
+        player.setSpeed(1.5)
+        XCTAssertEqual(library.rules.kept(for: "UC1"), KeptSettings(channel: one, speed: 1.5, caption: "ka", quality: "hd1080"))
+    }
+    func testTheChannelIsKnownLater() async { // K8
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.75)) }
+        offer([])
+        info.channel = one
+        player.play(Video(id: "a", title: "From a link"), open: false)
+        page.plays("a", at: 1)
+        XCTAssertEqual(player.options.speed, 1)
+        await settle()
+        XCTAssertEqual(player.options.speed, 1.75)
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.75)")
+    }
+    func testHoldingForDoubleSpeedIsNotKept() async { // K9
+        offer([])
+        library.change { $0.keep(KeptSettings(channel: one, speed: 1.5)) }
+        await begins(video("a", by: one))
+        player.hurry(true)
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(2.0)")
+        player.hurry(false)
+        XCTAssertEqual(speeds().last, "quietPlayer.speed(1.5)")
+        XCTAssertEqual(library.rules.kept(for: "UC1")?.speed, 1.5)
+    }
+
+    func testSkippingMoreParts() async { // S1, S4, S5, S7, S8
+        offer([video("next", by: two)])
+        player.skips = [.sponsor, .intro]
+        sponsors = [.init(from: 0, until: 12, length: 200, kind: .intro), .init(from: 150, until: 200, length: 200, kind: .ending)]
+        await begins(video("a", by: one))
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.sponsors("a", [{from:0.0,until:12.0,length:200.0}])"#), "only what you want")
+        page.says(["sponsor": 0.0, "until": 12.0, "at": 3.5])
+        XCTAssertEqual(player.skippedPart?.kind.skipped, "Intro skipped")
+        player.playSkippedPart()
+        XCTAssertEqual(page.asked.last, "quietPlayer.seek(3.5)", "where you were")
+        player.skips = [.ending]
+        XCTAssertEqual(page.asked.last, #"quietPlayer.sponsors("a", [{from:150.0,until:200.0,length:200.0}])"#, "at once, and nobody is asked again")
+        XCTAssertEqual(sponsorQuestions, 1)
+        page.says(["sponsor": 150.0, "until": 200.0, "at": 150.1])
+        XCTAssertEqual(player.skippedPart?.kind.skipped, "Ending skipped")
+        page.says(["moved": "next"])
+        XCTAssertEqual(player.video?.id, "next")
+        XCTAssertNil(player.skippedPart, "Undo would jump in the wrong video")
+    }
+    func testNothingToSkipAsksNobody() async { // S6
+        player.skips = []
+        await begins(video("a", by: one))
+        XCTAssertEqual(sponsorQuestions, 0)
+        player.skips = [.intro]
+        await settle()
+        XCTAssertEqual(sponsorQuestions, 1, "now it is needed")
+    }
+    func testUndoAfterTheLastVideo() async { // S4
+        offer([])
+        sponsors = [.init(from: 150, until: 200, length: 200)]
+        await begins(video("a", by: one))
+        page.says(["sponsor": 150.0, "until": 200.0, "at": 150.0]); page.says(["ended": true])
+        XCTAssertTrue(player.isFinished)
+        player.playSkippedPart()
+        XCTAssertFalse(player.isPaused)
+        XCTAssertTrue(page.asked.contains("quietPlayer.resume()"))
+    }
+
+    func testWhatPlayedByItselfDoesNotComeBack() async { // B4
+        offer([video("rick1", by: one), video("b", by: two)])
+        await begins(video("now", by: two))
+        page.says(["moved": "rick1"]); await settle()
+        library.change { $0.block(one) }
+        page.says(["moved": "now", "back": true]); await settle()
+        XCTAssertEqual(player.video?.id, "now")
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+    }
+    func testGoingBackAndThenBlocking() async { // B4
+        offer([video("rick1", by: one), video("b", by: two)])
+        await begins(video("now", by: two))
+        page.says(["moved": "rick1"]); await settle()
+        page.says(["moved": "now", "back": true]); await settle()
+        XCTAssertEqual(player.upcoming.first?.id, "rick1")
+        library.change { $0.block(one) }
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+    }
+    func testAPlaylistStaysCompleteAlsoWithWhatOncePlayedByItself() async { // B6
+        offer([video("x", by: one)])
+        await begins(video("now", by: two))
+        page.says(["moved": "x"]); await settle()
+        player.play(video("p1", by: two), queue: [video("x", by: one), video("p2", by: two)], from: UUID(), open: false)
+        library.change { $0.block(one) }
+        XCTAssertEqual(player.queue.map(\.id), ["x", "p2"])
+    }
+    func testBackAndForthAndThenBlocking() async { // B4
+        offer([video("rick1", by: one), video("b", by: two)])
+        await begins(video("now", by: two))
+        for _ in 0..<2 {
+            page.says(["moved": "rick1"]); await settle()
+            page.says(["moved": "now", "back": true]); await settle()
+        }
+        library.change { $0.block(one) }
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+    }
+    func testAnAIVideoYouWentBackFromIsLookedAtToo() async { // A8
+        offer([video("ai1", by: one), video("b", by: two)])
+        await begins(video("now", by: two))
+        page.says(["moved": "ai1"]); await settle()
+        page.says(["moved": "now", "back": true]); await settle()
+        XCTAssertEqual(player.upcoming.first?.id, "ai1")
+        library.change { $0.hidesAI = true }
+        await settle(0.3)
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
+    }
+    func testKeepsWhatYouChoseNotWhatThisVideoHas() async { // K5, K6
+        offer([])
+        (page.qualities, page.captions) = (["hd1080", "hd720"], ["ka", "en"])
+        await begins(video("a", by: two))
+        player.setQuality("hd1080"); player.setCaption("ka")
+        (page.qualities, page.captions) = (["hd720"], ["en"])
+        await begins(video("b", by: one))
+        XCTAssertEqual(player.options.quality, "hd720")
+        player.keepSettings(true)
+        XCTAssertEqual(library.rules.kept(for: "UC1"), KeptSettings(channel: one, caption: "ka", quality: "hd1080"))
+    }
+    func testCaptionsOfOneChannelAreSwitchedOffForTheNext() async { // K3
+        offer([])
+        page.captions = ["en"]
+        library.change { $0.keep(KeptSettings(channel: one, caption: "en")) }
+        await begins(video("a", by: one))
+        XCTAssertEqual(player.options.caption, "en")
+        page.asked = []
+        await begins(video("b", by: two))
+        XCTAssertTrue(page.asked.contains(#"quietPlayer.captions("")"#), "also if the page says that there are none yet")
+    }
+    func testDraggedToTheEndOnTheLockScreen() async {
+        offer([video("b", by: two)])
+        await begins(video("a", by: one))
+        page.plays("a", at: 100, of: 600); await settle()
+        page.says(["moved": "b", "over": true])
+        XCTAssertEqual(library.progress(of: "a"), 1)
+    }
+    func testUndoAfterTheSleepTimerStillEndsThere() async { // S4
+        offer([video("b", by: two)])
+        sponsors = [.init(from: 150, until: 200, length: 200)]
+        await begins(video("a", by: one))
+        page.says(["sponsor": 150.0, "until": 200.0, "at": 150.0]); page.says(["ended": true, "slept": true])
+        player.playSkippedPart()
+        XCTAssertTrue(page.asked.contains("quietPlayer.sleep(null, true)"))
+    }
+    func testAllNewSuggestionsBlockedUsesTheOnesFromBefore() async { // the music never stops
+        offer([video("x1", by: two), video("x2", by: two), video("x3", by: two)])
+        await begins(video("now", by: two))
+        offer([video("r1", by: one), video("r2", by: one)])
+        library.change { $0.block(one) }
+        page.says(["moved": "x1"]); await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["x2", "x3"])
+    }
+    func testUnlookedSuggestionsWait() async { // A8
+        library.change { $0.hidesAI = true }
+        offer([video("x1", by: two), video("x2", by: two)])
+        await begins(video("now", by: two))
+        await labels.isSlow(true)
+        offer([video("ai1", by: one), video("b", by: one)], mix: [video("ai2", by: one)])
+        page.says(["moved": "x1"]); await settle()
+        XCTAssertEqual(player.upcoming.map(\.id), ["x2"], "the ones from before, until the new ones are known")
+        XCTAssertEqual(player.similar, [])
+        await labels.isSlow(false)
+        await settle(0.4)
+        XCTAssertEqual(player.upcoming.map(\.id), ["b"])
     }
 
     func testTheSleepTimerReachesThePageAndNothingFollows() async {
