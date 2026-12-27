@@ -52,6 +52,9 @@ Made with Swift and SwiftUI for iOS 26.1 or later. No outside libraries.
   `App/Shared/MusicButtons.swift` and `App/WidgetRemote.swift`. The question in the car is in `App/InTheCar.swift`.
 - Buttons outside the app (car, lock screen, headphones): while a video plays they belong to YouTube's page. iOS puts that page to sleep
   soon after a pause and never wakes it for a button, so then the app takes them over (`App/Player/PausedCard.swift`).
+- Nothing starts by itself during a call (`PhoneCalls`, CallKit). When the car connects in a call, `App/InTheCar.swift` waits: a silence
+  beside the call keeps the app awake, because iOS tells a sleeping app nothing about the end of a call. If iOS refuses that, UTube asks
+  with a notification. Try it in the simulator with `QT_CALL=0-40 QT_CAR=1 QT_DO="5 car"`
 - When another app, a call or Siri takes the sound, iOS sends the page a normal Pause first. `App/Web/player.js` tells it from yours, and
   `App/Player/SoundBreak.swift` goes on when the other one is done.
 - Offline plays your own music files with the app's own player and a 10-band equalizer (`App/Offline`). The files are in the

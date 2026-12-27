@@ -115,7 +115,8 @@ Works with **CarPlay** and 🆕 with cars that only have **Bluetooth**. Under **
 | 🆕 **Play by itself** | Your last video or song goes on |
 
 - For the last two, the iPhone's Shortcuts app needs a small automation, made once. UTube gives you the text to paste, and the steps
-- Music that is already playing just goes on
+- Music that is already playing just goes on, also when it comes from another app
+- 🆕 **On the phone?** UTube waits until you hang up, and starts then if you are still in the car. The question waits too
 - 🆕 Play, Next and Previous in the car, on the Lock Screen and on headphones also work after a long pause, or when iOS has closed the app
 - This has not been tried in a real car yet
 

@@ -8,6 +8,7 @@
 - Your speed is right from the first second of the next video, also with the phone locked
 - Previous right after a skipped intro goes to the video before
 - Undo after a skipped part goes back to exactly where you were
+- Fixed: in the car the music started in the middle of a call. Now it waits until you hang up, and stays quiet if you left the car or another app plays
 - Fixed: dragging to the very end of a video, or skipping its last part, stopped the music. Now the next one starts
 
 ## 3.11
