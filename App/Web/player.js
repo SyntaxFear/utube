@@ -18,6 +18,7 @@
   let failedId = null;
   let sleepAt = null; // The time to stop by itself.
   let sleepAtEnd = false;
+  let isOver = false; // Its end was jumped to, so the video is over although it stands before that.
   let sponsors = { id: null, parts: [] }; // { from, until, length, done } in seconds.
 
   const { play } = HTMLMediaElement.prototype;
@@ -76,9 +77,16 @@
     filler?.pause();
   }
 
+  // Heard again from the start, a part is jumped over again.
+  function restart() {
+    if (sponsors.id === wanted) sponsors.parts.forEach((p) => { p.done = false; });
+    seek(0);
+  }
   function load(id, start) {
+    isOver = false;
     taken(false);
     isRunning = false;
+    if (id !== wanted) sponsors = { id: null, parts: [] }; // Its own come from the app, and nothing counts as jumped over yet.
     wanted = id;
     fillGap();
     failedId = null;
@@ -87,33 +95,53 @@
     player.unMute?.();
     player.loadVideoById({ videoId: id, startSeconds: start || 0 });
   }
-  const seek = (seconds) => youTube()?.seekTo(seconds, true);
+  const seek = (seconds) => {
+    const { duration } = video() ?? {};
+    if (wanted && seconds > duration - 0.5 && !youTube().getVideoData().isLive) return jumpToEnd();
+    isOver = false;
+    youTube()?.seekTo(seconds, true);
+  };
+  // Sent to its end, YouTube's player stops without a word, and later starts a video of its own. So it is never sent
+  // there: the video is over here and now.
+  function jumpToEnd() {
+    isOver = true;
+    if (!finish()) { youTube().pauseVideo(); endFiller(); }
+  }
   const resume = () => {
     taken(false);
-    if (video()?.ended) seek(0);
+    if (video()?.ended || isOver) restart();
     youTube()?.playVideo();
   };
+
+  // Channels can have a speed of their own.
+  const hurry = (speed) => { if (speed) youTube()?.setPlaybackRate?.(speed); };
 
   // Moving on happens here and not in the app, because iOS may have put the app to sleep.
   function goNext() {
     const next = after.shift();
     if (!next) return false;
-    const { id, start } = next;
+    const { id, start, speed } = next;
     const wasRefused = failedId === wanted;
     const v = video();
-    if (!wasRefused) before = { id: wanted, start: v && !v.ended && v.duration > 420 ? v.currentTime : 0 };
+    if (!wasRefused) before = { id: wanted, start: v && !v.ended && !isOver && v.duration > 420 ? v.currentTime : 0, speed: v?.playbackRate };
+    const over = isOver;
     load(id, start);
+    hurry(speed);
     skipsFailures = true;
-    tell({ moved: id, skipped: wasRefused });
+    tell({ moved: id, skipped: wasRefused, ...(over && { over }) });
     return true;
   }
   function goBack() {
+    if (isOver) return resume(); // Nothing came after it, so it begins again.
     // Five seconds in, Previous means "from the start". A live stream has no start to go to.
     const isLive = !!youTube()?.getVideoData?.().isLive;
-    if (isLive ? !before : !before || video()?.currentTime > 5) return isLive ? undefined : seek(0);
-    const { id, start } = before;
+    // An opening that was jumped over doesn't count as heard.
+    const opening = sponsors.id === wanted ? sponsors.parts.find((p) => p.done && p.from < 1)?.until ?? 0 : 0;
+    if (isLive ? !before : !before || video()?.currentTime > opening + 5) return isLive ? undefined : restart();
+    const { id, start, speed } = before;
     before = null;
     load(id, start);
+    hurry(speed);
     tell({ moved: id, back: true });
   }
 
@@ -122,9 +150,15 @@
     // If an ad ever gets through, its end is not the end of the video.
     if (!wanted || event.target !== video() || youTube().classList?.contains('ad-showing')) return;
     event.stopImmediatePropagation();
-    if (sleepAtEnd) { sleepAtEnd = false; return tell({ ended: true, slept: true }); }
-    if (!mayMoveOn || !goNext()) tell({ ended: true });
+    finish();
   }, true);
+  // The next one starts, or it stops here. Says whether it goes on.
+  function finish() {
+    if (sleepAtEnd) { sleepAtEnd = false; tell({ ended: true, slept: true }); return false; }
+    if (mayMoveOn && goNext()) return true;
+    tell({ ended: true });
+    return false;
+  }
 
   document.addEventListener('playing', (event) => {
     if (event.target === video()) endFiller();
@@ -150,7 +184,11 @@
     stop: () => { taken(false); youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
     around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
     sleep: (at, atEnd) => { sleepAt = at; sleepAtEnd = atEnd; },
-    sponsors: (id, parts) => { sponsors = { id, parts }; },
+    // What was already jumped over stays done, so that a part you went back to plays.
+    sponsors: (id, parts) => {
+      const old = sponsors.id === id ? sponsors.parts.filter((p) => p.done) : [];
+      sponsors = { id, parts: parts.map((p) => ({ ...p, done: old.some((o) => o.from <= p.from && p.until <= o.until) })) };
+    },
     // Real time and video time together, to see how much sound was lost while leaving or returning.
     clock: () => {
       const v = video();
@@ -233,7 +271,7 @@
     document.addEventListener('playing', install, true);
   }
 
-  // Jumps over ads that are read out inside the video, once each: going back to one plays it.
+  // Jumps over the parts you don't want, such as ads that are read out, once each: going back to one plays it.
   function skipSponsor() {
     const v = video();
     if (sponsors.id !== wanted || !v || v.paused || v.readyState < 3 || youTube().getVideoData().video_id !== wanted) return;
@@ -242,8 +280,8 @@
     part.done = true;
     // A different length means that the video was cut again, and the times are no longer right.
     if (part.length && Math.abs(part.length - v.duration) > 2) return;
-    seek(Math.min(part.until, v.duration));
-    tell({ sponsor: part.from, until: part.until });
+    tell({ sponsor: part.from, until: part.until, at: v.currentTime });
+    if (part.until < v.duration - 1.5) seek(part.until); else jumpToEnd();
   }
 
   // Tells the app what is going on, a few times a second, but only when something changed.

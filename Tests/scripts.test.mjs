@@ -389,9 +389,122 @@ test('sponsor parts are jumped over once, and only in the right video', () => {
   assert.equal(run('v.currentTime'), 50, 'times of another video');
   run(`quietPlayer.sponsors('a', [{ from: 40, until: 80, length: 300 }, { from: 100, until: 120, length: 999 }]); tick()`);
   assert.equal(run('v.currentTime'), 80);
-  assert.ok(run('JSON.stringify(told)').includes('{"sponsor":40,"until":80}'));
+  assert.ok(run('JSON.stringify(told)').includes('{"sponsor":40,"until":80,"at":50}'));
   run(`v.currentTime = 45; tick()`);
   assert.equal(run('v.currentTime'), 45, 'going back plays it');
   run(`v.currentTime = 105; tick()`);
   assert.equal(run('v.currentTime'), 105, 'the video was cut again since');
+});
+
+test('changing what is skipped does not jump over a part you went back to', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 50;
+    quietPlayer.sponsors('a', [{ from: 40, until: 80, length: 300 }]); tick(); v.currentTime = 45;
+    quietPlayer.sponsors('a', [{ from: 40, until: 80, length: 300 }, { from: 200, until: 220, length: 300 }]); tick()`);
+  assert.equal(run('v.currentTime'), 45);
+  run(`v.currentTime = 205; tick()`);
+  assert.equal(run('v.currentTime'), 220, 'the new one is jumped over');
+});
+
+test('jumping over the ending goes on to the next video, because YouTube would only stop', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.paused = false; v.readyState = 4; v.duration = 500; v.currentTime = 480; told = [];
+    quietPlayer.sponsors('a', [{ from: 470, until: 500, length: 500 }]); tick()`);
+  assert.equal(run('id'), 'b');
+  assert.ok(run('JSON.stringify(told)').includes('"sponsor":470') && run('JSON.stringify(told)').includes('"moved":"b"'));
+  run('v.currentTime = 1; handlers.previoustrack()');
+  assert.equal(run('id'), 'a');
+  assert.equal(run('v.currentTime'), 0, 'it was over, so it begins again');
+});
+
+test('jumping over the ending with nothing next stops, and Play starts again', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [], true); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 280; told = [];
+    quietPlayer.sponsors('a', [{ from: 270, until: 300, length: 300 }]); tick()`);
+  assert.ok(run('JSON.stringify(told)').includes('"ended":true'));
+  assert.equal(run('v.paused'), true);
+  run('quietPlayer.resume()');
+  assert.equal(run('v.currentTime'), 0);
+  assert.equal(run('v.paused'), false);
+});
+
+test('Undo after the ending plays it', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [], true); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 280;
+    quietPlayer.sponsors('a', [{ from: 270, until: 300, length: 300 }]); tick(); quietPlayer.seek(280); quietPlayer.resume(); tick()`);
+  assert.equal(run('v.currentTime'), 280);
+  assert.equal(run('v.paused'), false);
+});
+
+test('the sleep timer at the end of the video also counts when the ending is jumped over', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); quietPlayer.sleep(null, true); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 280; told = [];
+    quietPlayer.sponsors('a', [{ from: 270, until: 300, length: 300 }]); tick()`);
+  assert.equal(run('id'), 'a');
+  assert.ok(run('JSON.stringify(told)').includes('"slept":true'));
+  assert.equal(run('v.paused'), true);
+});
+
+test('Previous right after a skipped opening goes to the video before', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around({ id: 'z', start: 0, speed: 1.5 }, []); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 1;
+    quietPlayer.sponsors('a', [{ from: 0, until: 21, length: 300 }]); tick(); v.currentTime = 22; handlers.previoustrack()`);
+  assert.equal(run('id'), 'z');
+});
+
+test('from the start again, the opening is jumped over again', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around({ id: 'z', start: 0 }, []); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 1;
+    quietPlayer.sponsors('a', [{ from: 0, until: 21, length: 300 }]); tick(); v.currentTime = 40; handlers.previoustrack()`);
+  assert.equal(run('id'), 'a');
+  assert.equal(run('v.currentTime'), 0);
+  run('v.currentTime = 1; tick()');
+  assert.equal(run('v.currentTime'), 21);
+});
+
+test('the next video starts at its own speed, also when the app is asleep', () => {
+  const run = playerPage();
+  run(`var speeds = []; tick(); player.setPlaybackRate = (r) => speeds.push(r); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0, speed: 1.5 }], true); end()`);
+  assert.equal(run('id'), 'b');
+  assert.equal(run('speeds.at(-1)'), 1.5);
+});
+
+test('dragged to the very end, the next one starts, but a live stream only goes to now', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.duration = 300; quietPlayer.seek(299.8)`);
+  assert.equal(run('id'), 'b');
+  run(`v.duration = 300; quietPlayer.seek(290)`);
+  assert.equal(run('id + v.currentTime'), 'b290');
+  run(`player.getVideoData = () => ({ video_id: id, isLive: true }); quietPlayer.goLive(); quietPlayer.seek(300)`);
+  assert.equal(run('id + v.currentTime'), 'b300');
+});
+
+test('played a second time, the parts are jumped over again', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 1;
+    quietPlayer.sponsors('a', [{ from: 0, until: 21, length: 300 }]); tick(); handlers.nexttrack(); v.currentTime = 2; handlers.previoustrack(); v.duration = 300; v.currentTime = 1;
+    quietPlayer.sponsors('a', [{ from: 0, until: 21, length: 300 }]); tick()`);
+  assert.equal(run('id'), 'a');
+  assert.equal(run('v.currentTime'), 21);
+});
+
+test('a kind that is switched on inside its part is jumped over, although it touches one that was', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 41;
+    quietPlayer.sponsors('a', [{ from: 40, until: 80, length: 300 }]); tick(); v.currentTime = 85;
+    quietPlayer.sponsors('a', [{ from: 40, until: 120, length: 300 }]); tick()`);
+  assert.equal(run('v.currentTime'), 120);
+});
+
+test('Previous after a skipped ending with nothing next begins again and plays', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around({ id: 'z', start: 0 }, [], true); v.paused = false; v.readyState = 4; v.duration = 300; v.currentTime = 280;
+    quietPlayer.sponsors('a', [{ from: 270, until: 300, length: 300 }]); tick(); handlers.previoustrack()`);
+  assert.equal(run('id + v.currentTime + v.paused'), 'a0false');
+});
+
+test('dragged to the end on the lock screen, the app hears that it is over', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.duration = 600; told = []; handlers.seekto({ seekTime: 600 })`);
+  assert.ok(run('JSON.stringify(told)').includes('"over":true'));
 });
