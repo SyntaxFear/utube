@@ -34,6 +34,13 @@ struct UTubeApp: App {
         let store = SongStore()
         let songs = SongPlayer(store: store, equalizer: Equalizer())
         let youtubeOffline = YouTubeOffline()
+        // Auto-download follows the watch history, and hears about every change to it.
+        youtubeOffline.history = { [weak library] in library?.watched ?? [] }
+        library.noted = { [weak youtubeOffline] in youtubeOffline?.noted($0) }
+        youtubeOffline.autoChanged() // In case something watched before is not on the phone yet.
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak youtubeOffline] _ in
+            MainActor.assumeIsolated { youtubeOffline?.autoChanged() } // Opened again: Wi‑Fi or the internet may be back.
+        }
         // YouTube and your own music never play at the same time.
         player.takesOver = { songs.close() }
         songs.takesOver = { player.standAside() }
@@ -95,7 +102,10 @@ struct UTubeApp: App {
                     Task { await store.add([file]) }
                 }
                 .onChange(of: account.switches) { player.accountChanged() }
-                .onReceive(NotificationCenter.default.publisher(for: .internetIsBack)) { _ in if account.listsProblem != nil { Task { await account.refresh() } } }
+                .onReceive(NotificationCenter.default.publisher(for: .internetIsBack)) { _ in
+                    if account.listsProblem != nil { Task { await account.refresh() } }
+                    youtubeOffline.retryFailed() // And Auto-download tries again what it couldn't save.
+                }
                 .task { TestSupport.start(player: player, library: library, router: router) }
         }
     }

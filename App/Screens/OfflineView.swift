@@ -8,6 +8,7 @@ struct OfflineView: View {
     @Environment(YouTubeOffline.self) private var youtube
     @State private var picksFiles = false
     @State private var opensEqualizer = false
+    @State private var opensAuto = false
     @State private var leaving: Song?
 
     var body: some View {
@@ -65,6 +66,7 @@ struct OfflineView: View {
             if case .success(let files) = result { Task { await store.add(files) } }
         }
         .sheet(isPresented: $opensEqualizer) { EqualizerView() }
+        .sheet(isPresented: $opensAuto) { AutoDownloadView() }
         .confirmationDialog("Delete \u{201C}\(leaving?.title ?? "")\u{201D} from this iPhone?", isPresented: Binding { leaving != nil } set: { if !$0 { leaving = nil } },
                             titleVisibility: .visible, presenting: leaving) { song in
             Button("Delete", role: .destructive) { player.removed(song); withAnimation(.snappy) { store.delete(song) } }
@@ -119,6 +121,7 @@ struct OfflineView: View {
                         } label: { icon("arrow.up.arrow.down") }
                             .accessibilityLabel("Sort")
                     }
+                    Button { opensAuto = true } label: { icon("arrow.down.to.line") }.accessibilityLabel("Auto-download")
                     Button { opensEqualizer = true } label: { icon("slider.vertical.3") }.accessibilityLabel("Equalizer")
                     Button { picksFiles = true } label: { icon("plus") }.accessibilityLabel("Add music")
                 }
@@ -212,7 +215,8 @@ private struct SavedRow: View {
                     }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(saved.title).font(.subheadline.weight(.semibold)).foregroundStyle(isPlaying ? Color.red : .primary).lineLimit(2)
-                    if !saved.channel.isEmpty { Text(saved.channel).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    Text([saved.channel, saved.isAuto == true ? "Auto-download" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Text(clock(saved.seconds)).font(.caption).monospacedDigit().foregroundStyle(.secondary)

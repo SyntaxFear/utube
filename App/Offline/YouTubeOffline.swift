@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import Observation
 import UIKit
 
@@ -16,6 +17,8 @@ final class YouTubeOffline: SongSource {
         var file: String
         var seconds: Double
         var added = Date()
+        /// Saved by Auto-download, which may remove it again. Missing for videos you saved yourself.
+        var isAuto: Bool?
     }
 
     private(set) var videos: [Saved] = []
@@ -29,6 +32,59 @@ final class YouTubeOffline: SongSource {
     @ObservationIgnored private let askAudio: (String) async throws -> YouTube.OfflineAudio
     @ObservationIgnored private let fetch: (YouTube.OfflineAudio) async throws -> Data
     @ObservationIgnored private var tasks: [String: Task<Void, Never>] = [:]
+    /// Each download's ticket. One that wakes up after being stopped leaves the place to a newer one.
+    @ObservationIgnored private var current: [String: UUID] = [:]
+    /// Each download that was started. Waiting ones look at this, so they never wait twice for the same one.
+    @ObservationIgnored private var downloads: [String: UUID] = [:]
+    /// How long to wait before asking again after a refused link. Shorter in tests.
+    @ObservationIgnored var retryDelay = 1.0
+    /// Where the Auto-download choices are remembered. Tests use a place of their own.
+    @ObservationIgnored var settings = UserDefaults.standard
+
+    // MARK: Auto-download
+
+    /// How many watched videos are kept for offline. 0 is off.
+    static let limits = [25, 50, 100, 200]
+    /// What is kept before you choose: on, the newest 200 watched videos.
+    static let defaultLimit = 200
+    /// Chosen under Auto-download. Remembered between launches.
+    var autoLimit: Int {
+        didSet {
+            guard autoLimit != oldValue else { return }
+            settings.set(autoLimit, forKey: "offlineAuto")
+            // A change of mind gets a fresh try at the videos that couldn't be saved.
+            // A video you removed stays away until you watch it again.
+            failed.removeAll()
+            autoChanged()
+        }
+    }
+    /// Save only on Wi‑Fi, not on mobile data. On at first.
+    var wifiOnly: Bool {
+        didSet {
+            guard wifiOnly != oldValue else { return }
+            settings.set(wifiOnly, forKey: "offlineWifiOnly")
+            autoChanged()
+        }
+    }
+    /// The watch history, newest watched first. Given by the library when the app starts.
+    @ObservationIgnored var history: () -> [Library.Watched] = { [] }
+    /// Videos watched while Auto-download was on, newest first. Only these are kept; older history is not touched.
+    @ObservationIgnored private var candidates: [String] = []
+    /// Whether the phone is on Wi‑Fi now. Exchanged in tests.
+    @ObservationIgnored var onWiFi: () -> Bool = { false }
+    /// Videos Auto-download tried and couldn't save, until they are tried again by themselves.
+    @ObservationIgnored private var failed: [String: Date] = [:]
+    /// Videos you removed or stopped. They stay away until you watch them again, also after a restart.
+    @ObservationIgnored private var declined: [String: Date] = [:]
+    /// Auto-download's own downloads that are running now.
+    @ObservationIgnored private var autoSaves: Set<String> = []
+    @ObservationIgnored private var autoRunning = false
+    @ObservationIgnored private var autoAgain = false
+    @ObservationIgnored let wifi = NWPathMonitor(requiredInterfaceType: .wifi)
+    @ObservationIgnored private var wifiIsOn = false
+    /// A video that couldn't be saved is tried again by itself after this long. Shorter in tests.
+    @ObservationIgnored var retryAfter: TimeInterval = 3 * 3600
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
 
     /// No cookies, and nothing is kept between downloads. The audio comes straight from Google's video servers.
     private static let session: URLSession = {
@@ -42,15 +98,37 @@ final class YouTubeOffline: SongSource {
 
     init(folder: URL = .applicationSupportDirectory.appending(path: "YouTubeOffline"),
          askAudio: @escaping (String) async throws -> YouTube.OfflineAudio = YouTube.offlineAudio,
-         fetch: @escaping (YouTube.OfflineAudio) async throws -> Data = YouTubeOffline.download) {
+         fetch: @escaping (YouTube.OfflineAudio) async throws -> Data = YouTubeOffline.download,
+         settings: UserDefaults = .standard) {
         self.folder = folder
         self.askAudio = askAudio
         self.fetch = fetch
+        self.settings = settings
+        // On at first, keeping the newest 200 watched videos, until you choose something else.
+        autoLimit = settings.object(forKey: "offlineAuto") == nil ? YouTubeOffline.defaultLimit : settings.integer(forKey: "offlineAuto")
+        wifiOnly = settings.object(forKey: "offlineWifiOnly") as? Bool ?? true
         pictures = folder.appending(path: "pictures")
         index = folder.appending(path: "videos.json")
         try? FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
         let saved = (try? JSONDecoder().decode([Saved].self, from: Data(contentsOf: index))) ?? []
         videos = saved.filter { FileManager.default.fileExists(atPath: folder.appending(path: $0.file).path(percentEncoded: false)) }
+        if let data = settings.data(forKey: "offlineAutoDeclined"),
+           let old = try? JSONDecoder().decode([String: Date].self, from: data) { declined = old }
+        candidates = settings.stringArray(forKey: "offlineAutoCandidates") ?? []
+        onWiFi = { [weak self] in self?.wifiIsOn ?? false }
+        #if DEBUG
+        if TestSupport.autoWifiExchanged { return } // Tests give their own answer, and need no Wi‑Fi.
+        #endif
+        wifi.pathUpdateHandler = { [weak self] path in
+            let on = path.status == .satisfied
+            Task { @MainActor in
+                guard let self else { return }
+                let was = self.wifiIsOn
+                self.wifiIsOn = on
+                if on && !was { self.autoChanged() } // Wi‑Fi is back: go on with Auto-download.
+            }
+        }
+        wifi.start(queue: .main)
     }
 
     func isSaved(_ id: String) -> Bool { videos.contains { $0.id == id } }
@@ -66,9 +144,17 @@ final class YouTubeOffline: SongSource {
 
     /// Asks YouTube for the best sound, downloads it, and keeps it unchanged.
     /// Google's video servers sometimes refuse a link: then a fresh one is asked for and tried again.
-    func save(_ video: Video) {
+    /// A video you download yourself says so when it can't be saved; Auto-download just passes it over.
+    func save(_ video: Video) { start(video, auto: false) }
+
+    private func start(_ video: Video, auto: Bool) {
         guard !isSaved(video.id), !isSaving(video.id) else { return }
         saving[video.id] = video
+        if auto { autoSaves.insert(video.id) }
+        let pause = retryDelay
+        let ticket = UUID()
+        current[video.id] = ticket
+        downloads[video.id] = ticket
         tasks[video.id] = Task {
             do {
                 var info = try await askAudio(video.id)
@@ -80,8 +166,8 @@ final class YouTubeOffline: SongSource {
                     catch {
                         lastError = error
                         guard !Task.isCancelled else { throw CancellationError() }
-                        try? await Task.sleep(for: .seconds(1))
-                        info = try await askAudio(video.id)
+                        try? await Task.sleep(for: .seconds(pause))
+                        if attempt < 5 { info = try await askAudio(video.id) }
                     }
                 }
                 if let lastError { throw lastError }
@@ -91,25 +177,34 @@ final class YouTubeOffline: SongSource {
                     try info.isOpus ? WebmToOgg.convert(raw, title: info.title, artist: info.channel) : (raw, info.seconds)
                 }.value
                 try Task.checkCancellation()
+                guard !isSaved(video.id) else { throw CancellationError() } // Saved in the meantime, by hand or otherwise.
                 let file = "yt-\(video.id).\(info.isOpus ? "ogg" : "m4a")"
                 try data.write(to: folder.appending(path: file), options: .atomic)
                 let saved = Saved(id: video.id, title: info.title.isEmpty ? video.title : info.title,
                                   channel: info.channel.isEmpty ? video.channel : info.channel,
-                                  file: file, seconds: seconds > 0 ? seconds : info.seconds)
+                                  file: file, seconds: seconds > 0 ? seconds : info.seconds,
+                                  isAuto: auto ? true : nil)
                 videos.insert(saved, at: 0)
                 persist()
+                failed[video.id] = nil
                 // Its picture, for the list and the lock screen. Without it, a music note is shown.
                 if let pictureURL = URL(string: "https://i.ytimg.com/vi/\(video.id)/hqdefault.jpg"),
                    let (image, _) = try? await YouTubeOffline.session.data(from: pictureURL) {
                     try? image.write(to: pictures.appending(path: Self.pictureName(for: file)), options: .atomic)
                 }
+                if auto { trim() } else { autoChanged() }
             } catch is CancellationError {
-                // The user stopped it: say nothing.
+                // The user stopped it: say nothing. Auto-download remembers not to start it again.
             } catch {
-                problem = Self.words(error)
+                if auto { failed[video.id] = Date() } else { problem = Self.words(error) }
             }
-            saving[video.id] = nil
-            tasks[video.id] = nil
+            // A video you stopped yourself is no longer being saved and says nothing.
+            if current[video.id] == ticket {
+                current[video.id] = nil
+                autoSaves.remove(video.id)
+                saving[video.id] = nil
+                tasks[video.id] = nil
+            }
         }
     }
 
@@ -130,20 +225,163 @@ final class YouTubeOffline: SongSource {
     }
 
     func cancel(_ id: String) {
-        tasks[id]?.cancel()
-        tasks[id] = nil
-        saving[id] = nil
+        // A video Auto-download was saving, stopped by you, stays away until you watch it again.
+        if autoSaves.contains(id) {
+            decline(id)
+            tasks[id]?.cancel()
+            tasks[id] = nil
+            saving[id] = nil
+            autoSaves.remove(id)
+            autoChanged() // A place just freed may be taken by the next newest one.
+        } else {
+            // A video you were saving yourself. Its picture, if it was already there, is not left behind.
+            for end in ["ogg", "m4a"] {
+                try? FileManager.default.removeItem(at: pictures.appending(path: Self.pictureName(for: "yt-\(id).\(end)")))
+            }
+            tasks[id]?.cancel()
+            tasks[id] = nil
+            saving[id] = nil
+            if !isSaved(id) { autoChanged() } // The same video may be watched and wanted by Auto-download now.
+        }
     }
 
     func remove(_ id: String) {
         guard let saved = videos.first(where: { $0.id == id }) else { return }
+        if saved.isAuto == true { decline(id) }
+        delete(saved)
+        autoChanged()
+    }
+
+    private func delete(_ saved: Saved) {
         try? FileManager.default.removeItem(at: folder.appending(path: saved.file))
         try? FileManager.default.removeItem(at: pictures.appending(path: Self.pictureName(for: saved.file)))
-        videos.removeAll { $0.id == id }
+        videos.removeAll { $0.id == saved.id }
         persist()
     }
 
     private func persist() { try? JSONEncoder().encode(videos).write(to: index, options: .atomic) }
+
+    // MARK: Auto-download: watched videos kept by themselves
+
+    private func decline(_ id: String) {
+        declined[id] = Date()
+        saveDeclined()
+    }
+
+    private func saveDeclined() {
+        settings.set(try? JSONEncoder().encode(declined), forKey: "offlineAutoDeclined")
+    }
+
+    /// Called by the library when the place in a video changes. Nil means the history itself changed.
+    func noted(_ watched: Library.Watched?) {
+        if let watched {
+            guard watched.keepsOffline, !watched.video.isLive else { return }
+            // Watched while Auto-download is on: from now on it is one of the videos to keep.
+            // What was watched before the feature was on is left alone.
+            if autoLimit > 0 {
+                candidates.removeAll { $0 == watched.video.id }
+                candidates.insert(watched.video.id, at: 0)
+                if candidates.count > 500 { candidates.removeLast(candidates.count - 500) }
+                settings.set(candidates, forKey: "offlineAutoCandidates")
+            }
+            // Watched again: it may be kept again, even if you removed it or it couldn't be saved before.
+            if declined[watched.video.id] != nil { declined[watched.video.id] = nil; saveDeclined() }
+            failed[watched.video.id] = nil
+        } else if !declined.isEmpty || !failed.isEmpty || !candidates.isEmpty {
+            // A video taken out of the history is no longer remembered.
+            let known = Set(history().map(\.id))
+            let before = declined.count
+            for id in declined.keys where !known.contains(id) { declined[id] = nil }
+            if declined.count != before { saveDeclined() }
+            for id in failed.keys where !known.contains(id) { failed[id] = nil }
+            let kept = candidates.filter { known.contains($0) }
+            if kept.count != candidates.count { candidates = kept; settings.set(candidates, forKey: "offlineAutoCandidates") }
+        }
+        autoChanged()
+    }
+
+    /// The videos Auto-download wants on the phone now, newest watched first: the videos watched while it was on,
+    /// without the ones you saved yourself (those are yours and are never counted or removed) and without
+    /// the ones you removed, so the next newest one takes their place. Older history is not included.
+    private var target: [Video] {
+        guard autoLimit > 0 else { return [] }
+        // (Once watched long enough is enough: playing it again from the start doesn't take it away.)
+        let byID = Dictionary(history().map { ($0.id, $0.video) }, uniquingKeysWith: { first, _ in first })
+        let mine = Set(videos.filter { $0.isAuto != true }.map(\.id))
+        let wanted = candidates.compactMap { byID[$0] }.filter { !mine.contains($0.id) && declined[$0.id] == nil }
+        return Array(wanted.prefix(autoLimit))
+    }
+
+    /// Watched, saved, removed, or the settings changed: look again at what should be kept.
+    func autoChanged() {
+        guard autoLimit > 0 else { return }
+        if autoRunning { autoAgain = true; return }
+        autoRunning = true
+        Task { [weak self] in
+            var again = true
+            while again {
+                again = false
+                // Let a burst of changes settle first: five seconds of playing notes the place many times.
+                try? await Task.sleep(for: .milliseconds(300))
+                guard let self, self.autoLimit > 0 else { break }
+                self.autoAgain = false
+                await self.autoWork()
+                again = self.autoAgain && self.autoLimit > 0
+            }
+            self?.autoRunning = false
+        }
+    }
+
+    /// One video at a time, newest first. Removes Auto-download's oldest when they are no longer wanted.
+    /// Stops quietly on mobile data when only Wi‑Fi is allowed; Wi‑Fi coming back starts it again.
+    private func autoWork() async {
+        while autoLimit > 0 {
+            if wifiOnly && !onWiFi() { return }
+            let wanted = target
+            let ids = Set(wanted.map(\.id))
+            for (id, at) in failed where !ids.contains(id) || Date().timeIntervalSince(at) > retryAfter { failed[id] = nil }
+            // Out of the newest ones, or out of the history: removed. Oldest first. Videos you saved stay.
+            while let gone = videos.filter({ $0.isAuto == true && !ids.contains($0.id) }).min(by: { $0.added < $1.added }) {
+                delete(gone)
+            }
+            guard let next = wanted.first(where: { !isSaved($0.id) && !isSaving($0.id) && failed[$0.id] == nil }) else {
+                scheduleRetry(for: wanted)
+                return
+            }
+            start(next, auto: true)
+            let ticket = downloads[next.id] // The one just started. An older one that is still running is not waited for again.
+            // Wait for this one before starting the next.
+            while isSaving(next.id) && downloads[next.id] == ticket { try? await Task.sleep(for: .milliseconds(80)) }
+        }
+    }
+
+    /// Something on the phone was not to blame for a failure (no internet, YouTube busy): try the left-out ones again later.
+    private func scheduleRetry(for wanted: [Video]) {
+        guard retryTask == nil, wanted.contains(where: { failed[$0.id] != nil }) else { return }
+        let after = retryAfter
+        retryTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(after))
+            guard let self, !Task.isCancelled else { return }
+            self.retryTask = nil
+            self.retryFailed()
+        }
+    }
+
+    /// The internet is back, or the wait is over: the videos left out get another go now.
+    func retryFailed() {
+        guard !failed.isEmpty else { return }
+        failed.removeAll()
+        autoChanged()
+    }
+
+    /// Keeps no more Auto-download videos than the chosen number: the oldest go first.
+    private func trim() {
+        guard autoLimit > 0 else { return } // Switched off meanwhile: what is kept stays.
+        while videos.filter({ $0.isAuto == true }).count > autoLimit,
+              let gone = videos.filter({ $0.isAuto == true }).min(by: { $0.added < $1.added }) {
+            delete(gone)
+        }
+    }
 
     private static func words(_ error: Error) -> String {
         if let failure = error as? WebmToOgg.Failure { return failure.message }

@@ -8,8 +8,8 @@ settings:
   base:
     DEVELOPMENT_TEAM: CNH4KYRW44
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "3.12"
-    CURRENT_PROJECT_VERSION: "28"
+    MARKETING_VERSION: "3.13"
+    CURRENT_PROJECT_VERSION: "29"
 targets:
   UTube:
     type: application

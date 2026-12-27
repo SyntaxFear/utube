@@ -15,6 +15,8 @@ enum TestSupport {
     /// QT_SONG=1 plays the first song of your own music when Offline opens (QT_SHOW=offline).
     static var startsASong: Bool { env["QT_SONG"] == "1" }
     nonisolated(unsafe) static var listsAreOffline = ProcessInfo.processInfo.environment["QT_OFFLINE"] == "1"
+    /// Tests say themselves whether the phone is on Wi‑Fi, so no real Wi‑Fi is needed or watched.
+    nonisolated(unsafe) static var autoWifiExchanged = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
     /// The simulator plays through the Mac's speakers, so it is always muted there. QT_SOUND=1 lifts
     /// that for one silent video only, to test playing in the background. It also can't

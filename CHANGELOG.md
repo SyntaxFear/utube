@@ -1,5 +1,9 @@
 # What changed
 
+## 3.13
+- **Auto-download:** the sound of videos you watch stays on the phone for offline. It is on at first, works only on Wi‑Fi and keeps the newest 200. Change it, or switch it off, in Offline with the arrow button
+- What you downloaded yourself is never removed by it, and a video you remove stays away until you watch it again
+
 ## 3.12
 - **Your rules**, a new page under You: block channels and words, and hide videos that YouTube labels as made with AI
 - **Groups** for your channels, on top of Following
