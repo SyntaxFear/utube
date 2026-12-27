@@ -10,6 +10,8 @@ final class Account {
     private(set) var switches = 0
     private(set) var playlists: [Playlist] = []
     private(set) var channels: [Channel] = []
+    /// False until they were loaded once. Before that, none only means "not known yet".
+    private(set) var knowsChannels = false
     /// Your playlists or channels couldn't be loaded.
     private(set) var listsProblem: String?
     /// The video whose playlists are being chosen.
@@ -54,7 +56,7 @@ final class Account {
         guard signedIn != isSignedIn else { return }
         isSignedIn = signedIn
         if hasChecked { switches += 1 }
-        (playlists, channels, ratings, subscribed, kept, put, listsProblem) = ([], [], [:], [:], [:], [:], nil)
+        (playlists, channels, ratings, subscribed, kept, put, listsProblem, knowsChannels) = ([], [], [:], [:], [:], [:], nil, false)
         if signedIn { Task { await refresh() } }
     }
 
@@ -75,7 +77,7 @@ final class Account {
         } catch { problem = plainWords(error) }
         do {
             let list = try await newChannels
-            if turn == switches { channels = update(\.subscribed, with: list, old: channels) }
+            if turn == switches { channels = update(\.subscribed, with: list, old: channels); knowsChannels = true }
         } catch { problem = plainWords(error) }
         if turn == switches { listsProblem = problem }
     }
@@ -153,6 +155,7 @@ final class Account {
         playlists = [("Morning", "24 videos"), ("Georgian songs", "61 videos"), ("Work focus", "12 videos")].enumerated()
             .map { Playlist(id: "PL\($0)", title: $1.0, channel: "Private", count: $1.1, picture: URL(string: "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg")) }
         channels = [Channel(id: "UCuAXFkgsw1L7xaCfnd5JJOw", name: "Rick Astley")]
+        knowsChannels = true
     }
     #endif
 

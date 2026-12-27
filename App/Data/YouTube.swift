@@ -48,12 +48,14 @@ enum YouTube {
         }
     }
 
-    static func ask(_ what: String, _ question: [String: Any], patience: TimeInterval, account: [String: String]) async throws -> JSON {
+    /// `only` asks for one part of the answer, as the big site has it, and without the visitor name.
+    static func ask(_ what: String, _ question: [String: Any], patience: TimeInterval, account: [String: String], only part: String? = nil) async throws -> JSON {
+        let visitor = part == nil ? visitor : nil
         // English answers, because the app sorts by phrases like "3 hours ago".
-        var client: [String: Any] = ["clientName": "MWEB", "clientVersion": siteVersion, "hl": "en",
+        var client: [String: Any] = ["clientName": part == nil ? "MWEB" : "WEB", "clientVersion": siteVersion, "hl": "en",
                                      "gl": Locale.current.region?.identifier ?? "US"]
         client["visitorData"] = visitor
-        var request = URLRequest(url: URL(string: "https://m.youtube.com/youtubei/v1/\(what)?prettyPrint=false")!)
+        var request = URLRequest(url: URL(string: "https://m.youtube.com/youtubei/v1/\(what)?prettyPrint=false\(part.map { "&fields=" + $0 } ?? "")")!)
         request.httpMethod = "POST"
         request.timeoutInterval = patience
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -96,6 +98,13 @@ enum YouTube {
         let info = Reader.watch(try await ask("next", ["videoId": id, "playlistId": "RD" + id]))
         if info.title.isEmpty && info.related.items.isEmpty { throw Problem.unreadable }
         return info
+    }
+
+    /// Whether YouTube labels this video as made with AI. Lists don't say it, only the video's own page does, so this asks
+    /// for just that line. Without your account and visitor name, because looking is not watching.
+    static func isMadeWithAI(_ id: String) async throws -> Bool {
+        let line = "engagementPanels.engagementPanelSectionListRenderer.content.structuredDescriptionContentRenderer.items.howThisWasMadeSectionViewModel.bodyHeader.content"
+        return Reader.isMadeWithAI(try await ask("next", ["videoId": id], patience: 6, account: [:], only: line))
     }
 
     static func moreRelated(_ key: String) async throws -> Page {
