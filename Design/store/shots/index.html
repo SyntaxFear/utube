@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>UTube store pictures</title>
-<!-- Drawn by render.cjs. ?s=1…7 is a picture, ?s=search the search picture. Real screens of the app (../screens) with demo songs. -->
+<!-- Drawn by render.cjs and features.cjs. ?s=1…7 is a picture, ?s=search the search picture. Real screens of the app (../screens) with demo songs. -->
 <style>
 @font-face { font-family: Onest; src: url(/Website/public/onest.woff2) format('woff2'); font-weight: 100 900 }
 * { box-sizing: border-box; margin: 0 }
@@ -112,12 +112,25 @@ noise</h1></div>
   <div data-layer="pod" style="position:absolute;inset:0;perspective:calc(3600*var(--u))"><div class="card" data-crop="classic" data-rect="94,283,1131,1831" data-w="430" style="left:calc(1400*var(--u));top:calc(330*var(--u));border-radius:calc(50*var(--u));transform:rotateY(-12deg) rotateX(7deg) rotate(5deg)"></div></div>
 </section>
 
+<!-- One feature, for the README: ?s=f-<id>, its words and colours from Website/src/features.json. -->
+<section class="slide" id="sfeature" style="--u:calc(100vw/1600)">
+  <h1 style="left:calc(96*var(--u));right:auto;width:calc(836*var(--u));top:0;height:100%;display:flex;align-items:center;font-size:calc(128*var(--u));line-height:.98;white-space:pre-line;text-wrap:balance"></h1>
+</section>
+
 <script type="module">
 import { ink } from './ink.js'
 import { covers } from './covers.js'
 import { screens } from './screens.js'
 const q = new URLSearchParams(location.search), s = q.get('s') ?? '1'
-document.getElementById('s' + s)?.classList.add('on')
+const feature = s.startsWith('f-') && (await (await fetch('/Website/src/features.json')).json()).features.find((f) => f.id === s.slice(2))
+document.getElementById(feature ? 'sfeature' : 's' + s)?.classList.add('on')
+if (feature) {
+  const place = { top: 'top:calc(96*var(--u));--w:590', bottom: 'bottom:calc(96*var(--u));--w:590' }[feature.from]
+  document.querySelector('#sfeature h1').textContent = feature.title.replace('. ', '.\n')
+  document.getElementById('sfeature').insertAdjacentHTML('beforeend', place
+    ? `<div class="phone" data-screen="${feature.id}" style="left:calc(934*var(--u));${place}"></div>`
+    : `<div class="card" data-crop="${feature.id}" data-rect="94,283,1131,1831" data-w="516" style="left:calc(972*var(--u));top:calc(82*var(--u));border-radius:calc(60*var(--u))"></div>`)
+}
 const INK = {
   1: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
   2: [['#eef3f8', '#c3d8ee', '#f3d9e4', '#8fb4dc'], 8.2],
@@ -129,7 +142,7 @@ const INK = {
   header: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
   search: [['#fff1dc', '#ffc08a', '#ff7a66', '#a9cff3'], 3.4],
 }
-const [colors, time] = INK[s]
+const [colors, time] = feature ? [feature.colors, feature.seed] : INK[s]
 const size = (el) => { const r = el.getBoundingClientRect(); el.width = Math.round(r.width * devicePixelRatio); el.height = Math.round(r.height * devicePixelRatio) }
 const back = document.getElementById('ink'); size(back)
 ink(back, { colors, time: +(q.get('t') ?? time), calm: s > 0 ? .72 : 0, middle: s > 0 ? [.5, .34] : [.5, .5] })
@@ -144,7 +157,7 @@ for (const el of document.querySelectorAll('.slide.on .phone')) {
   if ('veil' in el.dataset) el.querySelector('.in').insertAdjacentHTML('beforeend', '<div class="veil"></div>')
 }
 for (const el of document.querySelectorAll('.slide.on [data-crop]')) {
-  const [x, y, w, h] = el.dataset.rect.split(',').map(Number), k = innerWidth / (s > 0 ? 440 : 1920) * el.dataset.w / w
+  const [x, y, w, h] = el.dataset.rect.split(',').map(Number), k = innerWidth / (feature ? 1600 : s > 0 ? 440 : 1920) * el.dataset.w / w
   const pad = (el.dataset.pad ?? 0) * innerWidth / 440
   el.style.width = w * k + 'px'; el.style.height = h * k + pad + 'px'
   // (As an image: a canvas that is turned in space gets rough edges.)
