@@ -3,7 +3,7 @@
 <p align="center"><b>YouTube and your own music on your iPhone.</b><br>
 Without ads, and it plays on when you lock the phone.</p>
 
-<p align="center"><a href="https://testflight.apple.com/join/z14XV5EZ"><img src="https://img.shields.io/badge/Get_UTube_on_TestFlight-e3131c?style=for-the-badge&logo=apple&logoColor=white" height="52" alt="Get UTube on TestFlight"></a></p>
+<p align="center"><a href="https://testflight.apple.com/join/z14XV5EZ"><img src="docs/media/get.png" width="330" alt="Get UTube on TestFlight"></a></p>
 <p align="center">Free · iPhone with iOS 26.1 or later · version 3.12</p>
 <p align="center"><a href="https://utube-player.vercel.app">Website</a> · <a href="https://utube-player.vercel.app/support">Help</a> · <a href="CHANGELOG.md">What changed</a></p>
 
@@ -93,7 +93,7 @@ You need an iPhone with **iOS 26.1 or later**. It's free.
 3. Tap **Accept**, then **Install**.
 
 > [!NOTE]
-> Right now TestFlight gives you version **3.9**. Everything marked 🆕 below was made after it and comes with the next test versions. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
+> Right now TestFlight gives you version **3.9**. Everything marked 🆕 on this page was made after it and comes with the next test versions. A test version works for 90 days; TestFlight then offers a newer one, if there is one.
 
 ## First steps
 
