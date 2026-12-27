@@ -196,7 +196,7 @@ import XCTest
         if !button("Make small").isHittable { app.coordinate(withNormalizedOffset: .init(dx: 0.3, dy: 0.18)).tap() }
         see(button("Make small")).tap(); wait(1)
         openRules(); app.swipeUp(); app.swipeUp()
-        see(app.staticTexts["1.5× · Normal"].exists ? app.staticTexts["1.5× · Normal"] : app.staticTexts["1.5×"])
+        see(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1.5×'")).firstMatch) // (YouTube may have captions on: they are kept too.)
         wait(0.4); shot("K10-in-your-rules")
     }
     func testNextOfTheChannelAndOfAnother() {
