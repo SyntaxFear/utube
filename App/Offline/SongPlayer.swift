@@ -48,6 +48,8 @@ final class SongPlayer {
     @ObservationIgnored private var turn = 0
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored let soundBreak = SoundBreak()
+    /// A button in the car during a call. True when the music waits for the end.
+    @ObservationIgnored var waitsForCall: () -> Bool = { false }
     @ObservationIgnored private var buttons: [(MPRemoteCommand, Any)] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -321,11 +323,13 @@ final class SongPlayer {
                 }
             }))
         }
-        on(center.playCommand) { player, _ in player.resume() }
+        /// Only what would start the sound can have to wait.
+        func waits(_ player: SongPlayer) -> Bool { player.isPaused && player.waitsForCall() }
+        on(center.playCommand) { player, _ in if !waits(player) { player.resume() } }
         on(center.pauseCommand) { player, _ in player.pause() }
-        on(center.togglePlayPauseCommand) { player, _ in player.togglePlay() }
-        on(center.nextTrackCommand) { player, _ in player.next() }
-        on(center.previousTrackCommand) { player, _ in player.previous() }
+        on(center.togglePlayPauseCommand) { player, _ in if !waits(player) { player.togglePlay() } }
+        on(center.nextTrackCommand) { player, _ in if !waits(player) { player.next() } }
+        on(center.previousTrackCommand) { player, _ in if !waits(player) { player.previous() } }
         on(center.changePlaybackPositionCommand) { player, event in
             if let place = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime { player.seek(to: place) }
         }

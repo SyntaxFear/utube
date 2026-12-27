@@ -104,6 +104,10 @@ final class Player {
     /// The music buttons outside the app, while paused.
     @ObservationIgnored var card: PausedCard?
     @ObservationIgnored let soundBreak = SoundBreak()
+    /// You pressed Play while on the phone, so you want to hear it now.
+    @ObservationIgnored private var wantsInCall = false
+    /// Play was pressed in the car during a call. True when it waits for the end.
+    @ObservationIgnored var waitsForCall: () -> Bool = { false }
     @ObservationIgnored private var pausedAt = Date.distantPast
     /// Exchanged in tests.
     @ObservationIgnored var isAway: () -> Bool = { UIApplication.shared.applicationState == .background }
@@ -190,6 +194,7 @@ final class Player {
     /// `before` are the ones above it in a playlist, so Previous goes there.
     func play(_ new: Video, before: [Video] = [], queue: [Video] = [], from list: UUID? = nil, at place: Double? = nil, open: Bool = true) {
         if video == nil { takesOver() }
+        wantsInCall = soundBreak.isCalling()
         if open { isOpen = true }
         // What you put in line yourself with "Play next" stays in line.
         let mine = self.queue.filter { $0.id != new.id }
@@ -254,6 +259,7 @@ final class Player {
     func jump(to index: Int) {
         guard queue.indices.contains(index) else { return }
         let new = queue[index]
+        wantsInCall = soundBreak.isCalling()
         queue.removeFirst(index)
         prepareNeighbours()
         advance(to: new, skipped: problem?.isRefused == true)
@@ -265,6 +271,7 @@ final class Player {
     func togglePlay() { problem != nil ? tryAgain() : isPaused || isFinished ? resume() : pause() }
     func resume() {
         soundBreak.end()
+        wantsInCall = soundBreak.isCalling()
         let start = isFinished ? 0 : time
         isPaused = false
         isFinished = false
@@ -288,12 +295,17 @@ final class Player {
     var hasNext: Bool { !upcoming.isEmpty }
 
     func next() {
+        wantsInCall = soundBreak.isCalling()
+        moveOn()
+    }
+    private func moveOn() {
         if page.isReady { return page.run("quietPlayer.goNext()") }
         guard let new = upcoming.first else { return }
         advance(to: new, skipped: problem?.isRefused == true)
         load(from: library.resumePoint(for: new.id))
     }
     func previous() {
+        wantsInCall = soundBreak.isCalling()
         if page.isReady { return page.run("quietPlayer.goBack()") }
         guard let old = earlier.last else { return }
         goBack(to: old)
@@ -304,6 +316,7 @@ final class Player {
 
     /// Away from the app, a paused video leaves the buttons to the app, because its page falls asleep. Not while
     /// another app has the sound: that would take it away from there.
+    func offerCard() { offerCard(isAway: isAway()) }
     private func offerCard(isAway: Bool) {
         guard isAway, let card, let video, isPaused || problem != nil, soundBreak.began == nil else { return }
         let last = Latest.load()
@@ -314,9 +327,9 @@ final class Player {
         Timings.note("\(press) pressed outside the app, heard by the app (\(whereabouts))")
         switch press {
         case .pause: break
-        case .play: goOnFromOutside()
-        case .next: if hasNext { wake { $0.next() } }
-        case .previous: wake { $0.previous(); $0.resume() }
+        case .play: if !waitsForCall() { goOnFromOutside() }
+        case .next: if hasNext && !waitsForCall() { wake { $0.next() } }
+        case .previous: if !waitsForCall() { wake { $0.previous(); $0.resume() } }
         case .seek(let place): seek(to: place); offerCard(isAway: isAway())
         }
     }
@@ -324,13 +337,17 @@ final class Player {
     /// `update` gives it the buttons back.
     private func wake(then run: @escaping (Player) -> Void) {
         askForTime()
-        guard isAway() else { return run(self) }
+        // Asked now, because the page needs a moment to wake up, and a call can come in between.
+        let inCall = soundBreak.isCalling()
+        guard isAway() else { run(self); wantsInCall = inCall; return }
         card?.playSilence()
         card?.give()
         page.wakeUp { [weak self] in
             guard let self else { return }
             card?.share()
+            if soundBreak.isCalling() && !inCall { return stopForCall() }
             run(self)
+            wantsInCall = inCall
             page.run("quietPlayer.beginAfresh()") // After it, because loading a video forgets what was still waiting.
         }
     }
@@ -377,6 +394,7 @@ final class Player {
     /// The button. From here the app also keeps trying by itself again.
     func tryAgain() {
         retries = 0
+        wantsInCall = soundBreak.isCalling()
         startAgain()
     }
 
@@ -810,7 +828,7 @@ final class Player {
 
     /// On a locked phone: the chosen video was refused before it was known what comes next.
     private func leaveRefused() {
-        if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { next() }
+        if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { moveOn() }
     }
 
     /// Only now it is known whose video this is. A change made before that was meant for this channel.
@@ -969,7 +987,12 @@ final class Player {
         isWaiting = state["waiting"] as? Bool ?? false
         isLive = state["live"] as? Bool ?? false
         isBehind = state["behind"] as? Bool ?? false
-        if !hasStarted && !paused && !isWaiting && now > 0 { started() }
+        if !hasStarted && !paused && !isWaiting && now > 0 {
+            started()
+            // The call came while it was loading. Like music that was playing, it goes on after the call.
+            if soundBreak.isCalling() && !wantsInCall { return stopForCall() }
+            if !soundBreak.isCalling() { wantsInCall = false }
+        }
         guard hasStarted else { return }
         if !isWaiting && !paused { endAskedTime(); soundBreak.end(); card?.give(); card?.share() }
         time = now
@@ -1004,6 +1027,10 @@ final class Player {
             note()
             endAskedTime()
             offerCard(isAway: isAway())
+        } else if waitsForCall() {
+            isPaused = true
+            pausedAt = Date()
+            page.run("quietPlayer.pause()")
         } else if problem != nil || mustReload {
             togglePlay()
         } else {
@@ -1011,6 +1038,15 @@ final class Player {
             isFinished = false
             if !hasStarted { attempt = 0; watchStart(from: time) }
         }
+    }
+
+    private func stopForCall() {
+        Timings.note("a call came first (\(whereabouts))")
+        isPaused = true
+        pausedAt = Date()
+        page.run("quietPlayer.pause()")
+        endAskedTime()
+        soundBreak.begin()
     }
 
     private func moved(to id: String, skipped: Bool, back: Bool) {
@@ -1062,6 +1098,6 @@ final class Player {
         // Without internet (no info either) every next one would fail as well.
         // Nor does it help to go on forever when YouTube refuses everything.
         if new.isRefused { refusals += 1 }
-        if UIApplication.shared.applicationState != .active && hasNext && info != nil && refusals < 5 { next() }
+        if UIApplication.shared.applicationState != .active && hasNext && info != nil && refusals < 5 { moveOn() }
     }
 }

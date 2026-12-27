@@ -27,13 +27,13 @@ import UIKit
 
     /// Play in the car, on the lock screen or on headphones, after iOS had closed the app.
     func pressedWithNothingLoaded(_ press: PausedCard.Press) {
-        guard press != .pause else { return }
+        guard press != .pause, !player.waitsForCall() else { return }
         Timings.note("play pressed outside the app, nothing loaded")
-        Task { if await !playLast() { player.pause() } }
+        Task { if await !playLast(), player.soundBreak.began == nil { player.pause() } }
     }
     /// The last song or video, without the app on screen. False when that didn't work.
     func playLast() async -> Bool {
-        if plays { return true }
+        if plays { return songs.song != nil ? true : await starts({ true }) }
         if songs.song != nil { songs.resume(); return !songs.isPaused }
         if player.video != nil {
             let time = player.time
@@ -125,8 +125,8 @@ import UIKit
             return true
         }
         if await start.value { return true }
-        // It didn't start in the background. Paused, so that opening the app starts it.
-        player.pause()
+        // It didn't start in the background. Paused, so that opening the app starts it. Unless a call came first.
+        if player.soundBreak.began == nil { player.pause() }
         return false
     }
 
@@ -134,10 +134,12 @@ import UIKit
     private func starts(_ changed: () -> Bool, within seconds: Double = 7) async -> Bool {
         let awake = UIApplication.shared.beginBackgroundTask()
         defer { UIApplication.shared.endBackgroundTask(awake) }
-        let end = Date().addingTimeInterval(seconds)
+        let (end, old) = (Date().addingTimeInterval(seconds), player.soundBreak.began)
         while Date() < end {
             if changed() && player.hasStarted && !player.isPaused && !player.isWaiting { return true }
-            if player.problem != nil { return false }
+            // A call or another app came first.
+            let new = player.soundBreak.began
+            if player.problem != nil || (new != nil && new != old) { return false }
             try? await Task.sleep(for: .milliseconds(60))
         }
         return false
