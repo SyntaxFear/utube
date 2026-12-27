@@ -39,8 +39,20 @@ final class Player {
     /// What plays next, in order: your list first, then YouTube's suggestions.
     private(set) var upcoming: [Video] = []
     private(set) var hasEarlier = false
-    /// Your speed stays for the next videos too, as in YouTube's own app.
-    @ObservationIgnored private var speed = 1.0
+    struct Choice: Equatable { var speed = 1.0, caption = "", quality = "auto" }
+    /// Yours for all channels. It stays for the next videos too, as in YouTube's own app. Channels with settings of
+    /// their own don't change it.
+    @ObservationIgnored private var usual = Choice()
+    /// As it was before this video, in case a change turns out to be only for this channel.
+    @ObservationIgnored private var usualBefore = Choice()
+    /// As it was when this channel's settings were kept, in case that is taken back.
+    @ObservationIgnored private var usualAtKeep: Choice?
+    /// The page has captions or a quality from the app, and must lose them when the next video is for others.
+    @ObservationIgnored private var pageIsSet = false
+    /// The video that already got its settings. Loaded again, it gets back what it had.
+    @ObservationIgnored private var settled: String?
+    /// The app set this video's captions, so it knows them better than the page's answers from before that.
+    @ObservationIgnored private var knowsCaption = false
 
     /// The big player is open. When it is not, the small one above the tabs shows the picture.
     var isOpen = false { didSet { if isOpen != oldValue { ScreenTurning.allow(isOpen); keepScreenOn() } } }
@@ -51,6 +63,8 @@ final class Player {
     @ObservationIgnored let page: PlayerPage
     @ObservationIgnored private let askYouTube: (String) async throws -> WatchInfo
     @ObservationIgnored private let library: Library
+    /// Your rules, for what YouTube offers and what plays next by itself. What you chose yourself always plays.
+    @ObservationIgnored private let sieve: Sieve?
     @ObservationIgnored private var earlier: [Video] = []
     /// Suggestions of the video before. They are used until the new ones arrive, so a weak connection
     /// or a video that can't be played never stops the sound on a locked phone.
@@ -60,6 +74,12 @@ final class Player {
     @ObservationIgnored private var listed: Set<String> = []
     @ObservationIgnored private var chosenIDs: Set<String> = []
     @ObservationIgnored private var lastIDs: Set<String> = []
+    /// Came by themselves. Going back puts them in the queue, but nobody chose them, so your rules still count.
+    @ObservationIgnored private var suggestedIDs: Set<String> = []
+    /// While AI videos are hidden, new suggestions wait until they were looked at. The ones from before fill in.
+    private var isLooking = false
+    /// The AI videos among this video's suggestions.
+    private var ai: Set<String> = []
     @ObservationIgnored private var infoTask: Task<Void, Never>?
     @ObservationIgnored private var stallTask: Task<Void, Never>?
     @ObservationIgnored private var retryTask: Task<Void, Never>?
@@ -92,10 +112,11 @@ final class Player {
     // recommendations on it, so it is a popular song and not something odd.
     private static let placeholder = "kJQP7kiw5Fk"
 
-    init(library: Library, page: PlayerPage? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch,
+    init(library: Library, page: PlayerPage? = nil, sieve: Sieve? = nil, askYouTube: @escaping (String) async throws -> WatchInfo = YouTube.watch,
          askSponsors: @escaping (String) async -> [Sponsors.Part] = Sponsors.parts) {
         self.askSponsors = askSponsors
         self.library = library
+        self.sieve = sieve
         self.page = page ?? PlayerPage()
         self.askYouTube = askYouTube
         let page = self.page
@@ -175,6 +196,7 @@ final class Player {
         self.queue = mine.filter { chosenIDs.contains($0.id) }
             + queue.filter { !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) }
             + mine.filter { lastIDs.contains($0.id) }
+        suggestedIDs.subtract([new.id] + queue.map(\.id)) // Chosen now.
         listID = list
         listed = Set((before + [new] + queue).map(\.id))
         if new.id == video?.id && problem == nil {
@@ -209,6 +231,7 @@ final class Player {
 
     func playNext(_ new: Video) {
         if video == nil { return play(new) }
+        suggestedIDs.remove(new.id)
         queue.removeAll { $0.id == new.id }
         queue.insert(new, at: 0)
         chosenIDs.insert(new.id)
@@ -218,6 +241,7 @@ final class Player {
 
     func playLast(_ new: Video) {
         if video == nil { return play(new) }
+        suggestedIDs.remove(new.id)
         queue.removeAll { $0.id == new.id }
         chosenIDs.remove(new.id)
         queue.append(new)
@@ -283,7 +307,7 @@ final class Player {
     private func offerCard(isAway: Bool) {
         guard isAway, let card, let video, isPaused || problem != nil, soundBreak.began == nil else { return }
         let last = Latest.load()
-        card.take(.init(title: video.title, artist: video.channel, length: isLive ? 0 : length, position: isFinished ? 0 : time, speed: speed,
+        card.take(.init(title: video.title, artist: video.channel, length: isLive ? 0 : length, position: isFinished ? 0 : time, speed: options.speed,
                         picture: last?.title == video.title ? last?.picture : nil))
     }
     func pressed(_ press: PausedCard.Press) {
@@ -407,6 +431,7 @@ final class Player {
         isUpright = false
         chosenIDs = []
         lastIDs = []
+        suggestedIDs = []
         problem = nil
     }
 
@@ -422,21 +447,99 @@ final class Player {
     private(set) var options = Options()
 
     func loadOptions() async {
-        guard page.isReady, let answer = try? await page.webView.evaluateJavaScript("quietPlayer.options()") else { return }
+        guard page.isReady, let answer = await page.options() else { return }
         let json = JSON(answer)
         options.captions = json["captions"]["list"].array.compactMap {
             guard let code = $0["code"].string else { return nil }
             return (code, $0["name"].string ?? code)
         }
-        options.caption = json["captions"]["current"].string ?? ""
+        if !knowsCaption { options.caption = json["captions"]["current"].string ?? "" }
         options.qualities = json["qualities"].array.compactMap(\.string)
     }
-    func setSpeed(_ rate: Double) { speed = rate; options.speed = rate; page.run("quietPlayer.speed(\(rate))") }
-    func setCaption(_ code: String) { options.caption = code; page.run("quietPlayer.captions(\(Self.quoted(code)))") }
+    func setSpeed(_ rate: Double) {
+        if keepsSettings { keep { $0.speed = rate } } else { usual.speed = rate }
+        showSpeed(rate)
+        prepareNeighbours() // They start with it.
+    }
+    private func showSpeed(_ rate: Double) { options.speed = rate; page.run("quietPlayer.speed(\(rate))") }
+    func setCaption(_ code: String) {
+        if keepsSettings { keep { $0.caption = code } } else { usual.caption = code }
+        showCaption(code)
+    }
+    private func showCaption(_ code: String) {
+        (options.caption, knowsCaption, pageIsSet) = (code, true, true)
+        page.run("quietPlayer.captions(\(Self.quoted(code)))")
+    }
     /// The picture fills the whole screen, and its edges are cut off.
     var fills = false { didSet { if fills != oldValue { page.run("quietPlayer.fill(\(fills))") } } }
     func hurry(_ on: Bool) { page.run("quietPlayer.speed(\(on ? 2 : options.speed))") }
-    func setQuality(_ name: String) { options.quality = name; page.run("quietPlayer.quality(\(Self.quoted(name)))") }
+    func setQuality(_ name: String) {
+        if keepsSettings { keep { $0.quality = name } } else { usual.quality = name }
+        showQuality(name)
+    }
+    private func showQuality(_ name: String) {
+        (options.quality, pageIsSet) = (name, true)
+        page.run("quietPlayer.quality(\(Self.quoted(name)))")
+    }
+
+    // MARK: Settings kept for a channel
+
+    /// The channel of this video, as soon as it is known.
+    var channel: Channel? { video?.channelLink ?? info?.channel }
+    private var kept: KeptSettings? { library.rules.kept(for: channel?.id) }
+    var keepsSettings: Bool { kept != nil }
+    func keepSettings(_ on: Bool) {
+        guard let channel, on != keepsSettings else { return }
+        if on {
+            // What you chose, also where this video only has something close to it.
+            let caption = options.caption.isEmpty ? usual.caption : options.caption
+            let quality = options.quality == Self.best(usual.quality, of: options.qualities) ? usual.quality : options.quality
+            library.change { $0.keep(KeptSettings(channel: channel, speed: options.speed, caption: caption, quality: quality)) }
+            // What you chose in this video is now this channel's, and the others go on as before.
+            (usualAtKeep, usual) = (usual, usualBefore)
+        } else {
+            library.change { $0.forgetSettings(of: channel.id) }
+            if let usualAtKeep { usual = usualAtKeep }
+        }
+        prepareNeighbours()
+    }
+    /// A change while they are kept belongs to this channel only.
+    private func keep(_ change: (inout KeptSettings) -> Void) {
+        guard var kept else { return }
+        change(&kept)
+        library.change { $0.keep(kept) }
+    }
+    private func choice(for channel: String?) -> Choice {
+        library.rules.kept(for: channel).map { Choice(speed: $0.speed, caption: $0.caption, quality: $0.quality) } ?? usual
+    }
+
+    /// Gives a video that just started its channel's settings, or yours for all channels.
+    private func settle() {
+        guard hasStarted, let id = video?.id else { return }
+        settled = id
+        let mine = choice(for: channel?.id)
+        showSpeed(mine.speed)
+        // Nothing was ever chosen: then YouTube decides about the picture.
+        guard keepsSettings || pageIsSet || Choice(speed: mine.speed) != mine else { return }
+        Task {
+            // What this video has to offer is only known now. What it lacks stays chosen for the others.
+            await loadOptions()
+            guard video?.id == id else { return }
+            let mine = choice(for: channel?.id)
+            let wasSet = pageIsSet
+            showQuality(Self.best(mine.quality, of: options.qualities))
+            let caption = options.captions.contains { $0.code == mine.caption } ? mine.caption : ""
+            // The page may bring back the ones of the video before a moment later.
+            if caption != options.caption || wasSet { showCaption(caption) }
+            pageIsSet = Choice(speed: mine.speed) != mine
+        }
+    }
+    /// The same quality, or the next lower one that this video has.
+    static func best(_ wanted: String, of offered: [String]) -> String {
+        let all = ["highres", "hd2160", "hd1440", "hd1080", "hd720", "large", "medium", "small", "tiny"]
+        guard let place = all.firstIndex(of: wanted) else { return "auto" }
+        return all[place...].first(where: offered.contains) ?? all.last(where: offered.contains) ?? "auto"
+    }
 
     #if DEBUG
     /// Puts these in line, also the one that is playing. For testing the way from one video to the next.
@@ -454,11 +557,26 @@ final class Player {
         if page.isReady { page.run(sleepCode) }
     }
 
-    var skipsSponsors = UserDefaults.standard.object(forKey: "skipsSponsors") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(skipsSponsors, forKey: "skipsSponsors"); findSponsors() }
+    /// Which parts of videos are jumped over.
+    var skips = Player.savedSkips() {
+        didSet {
+            guard skips != oldValue else { return }
+            UserDefaults.standard.set(skips.map(\.rawValue).sorted(), forKey: "skips")
+            if sponsors.id == video?.id { sendSponsors() } else { findSponsors() }
+        }
+    }
+    /// Older versions only had sponsors, on or off.
+    static func savedSkips(in store: UserDefaults = .standard) -> Set<Sponsors.Kind> {
+        if let saved = store.stringArray(forKey: "skips") { return Set(saved.compactMap(Sponsors.Kind.init)) }
+        return store.object(forKey: "skipsSponsors") as? Bool ?? true ? [.sponsor] : []
     }
     /// The part that was just jumped over, for a few seconds, so that you can go back to it.
     private(set) var skippedPart: Sponsors.Part?
+    /// The sleep timer stopped at the end of this video.
+    @ObservationIgnored private var hasSlept = false
+    /// Where you were just before.
+    @ObservationIgnored private var skippedAt = 0.0
+    /// All kinds of this video, so that a change needs no new question.
     @ObservationIgnored private var sponsors: (id: String, parts: [Sponsors.Part]) = ("", [])
     @ObservationIgnored private var sponsorTask: Task<Void, Never>?
     @ObservationIgnored private let askSponsors: (String) async -> [Sponsors.Part]
@@ -467,7 +585,7 @@ final class Player {
         sponsorTask?.cancel()
         sponsors = ("", [])
         guard let id = video?.id else { return }
-        guard skipsSponsors else { return sendSponsors() }
+        guard !skips.isEmpty else { return sendSponsors() }
         sponsorTask = Task {
             let parts = await askSponsors(id)
             guard !Task.isCancelled, video?.id == id, !parts.isEmpty else { return }
@@ -475,22 +593,28 @@ final class Player {
             sendSponsors()
         }
     }
+    private var wantedParts: [Sponsors.Part] { Sponsors.joined(sponsors.parts.filter { skips.contains($0.kind) }) }
     private func sendSponsors() {
-        let parts = sponsors.parts.map { "{from:\($0.from),until:\($0.until),length:\($0.length)}" }.joined(separator: ",")
+        let parts = wantedParts.map { "{from:\($0.from),until:\($0.until),length:\($0.length)}" }.joined(separator: ",")
         page.run("quietPlayer.sponsors(\(Self.quoted(sponsors.id)), [\(parts)])")
     }
-    private func skipped(_ part: Sponsors.Part) {
-        Timings.note("skipped a sponsor of \(Int(part.until - part.from)) s")
-        skippedPart = part
+    private func skipped(from: Double, until: Double, at place: Double) {
+        let part = wantedParts.first { $0.from == from } ?? Sponsors.Part(from: from, until: until, length: 0)
+        Timings.note("skipped a part (\(part.kind)) of \(Int(until - from)) s")
+        (skippedPart, skippedAt) = (part, place)
+        time = min(until, length) // If that was the end, it counts as watched.
         Task {
-            try? await Task.sleep(for: .seconds(5))
+            await UndoPill.stay(part.kind.skipped)
             if skippedPart == part { skippedPart = nil }
         }
     }
     func playSkippedPart() {
-        guard let part = skippedPart else { return }
+        guard skippedPart != nil else { return }
         skippedPart = nil
-        seek(to: part.from)
+        let wasLast = isFinished
+        seek(to: skippedAt)
+        if hasSlept { page.run("quietPlayer.sleep(null, true)") } // Its end is still the end for today.
+        if wasLast { resume() }
     }
 
     // MARK: Inside
@@ -522,7 +646,9 @@ final class Player {
         attempt = 0
         mustReload = false
         mustRestore = false
-        options = Options(speed: speed)
+        (usualBefore, usualAtKeep, settled, knowsCaption) = (usual, nil, nil, false)
+        (isLooking, ai, hasSlept) = (false, [], false)
+        options = Options(speed: choice(for: new.channelID).speed)
         if !goingBack, let place = queue.firstIndex(where: { $0.id == new.id }) { queue.removeFirst(place + 1) }
         chosenIDs.formIntersection(queue.map(\.id))
         lastIDs.formIntersection(queue.map(\.id))
@@ -536,12 +662,14 @@ final class Player {
     }
 
     private func advance(to new: Video, skipped: Bool) {
+        if !queue.contains(where: { $0.id == new.id }) { suggestedIDs.insert(new.id) }
         if let place = upcoming.firstIndex(where: { $0.id == new.id }) { fallback = Array(upcoming.dropFirst(place + 1)) }
         if let video { if skipped { library.forgetUnplayed(video.id) } else { earlier.append(video) } }
         show(new)
     }
     private func goBack(to old: Video) {
         if let video { queue.insert(video, at: 0) }
+        dropUnwanted()
         earlier.removeLast()
         show(old, goingBack: true)
     }
@@ -659,32 +787,87 @@ final class Player {
                 continue
             }
             guard !Task.isCancelled, self.video?.id == video.id else { return }
+            isLooking = sieve?.hidesAI ?? false
             self.info = info
             infoFailed = false
             internetIsBack()
-            // On a locked phone: the chosen video was refused before it was known what comes next.
-            defer { if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { next() } }
+            defer { leaveRefused() }
             // Videos opened from a channel's own page come without its name.
             if video.channel.isEmpty, let channel = info.channel {
                 self.video?.channel = channel.name
                 self.video?.channelID = channel.id
                 self.video?.avatar = channel.avatar
             }
+            if video.channelID == nil { channelIsKnown() }
             // And ones opened from a link in a description come without anything.
             if video.title.isEmpty { self.video?.title = info.title }
             if let full = self.video, full != video { library.remember(full) }
             prepareNeighbours()
+            lookAhead()
             return
         }
     }
+
+    /// On a locked phone: the chosen video was refused before it was known what comes next.
+    private func leaveRefused() {
+        if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { next() }
+    }
+
+    /// Only now it is known whose video this is. A change made before that was meant for this channel.
+    private func channelIsKnown() {
+        guard keepsSettings else { return }
+        let (new, old) = (usual, usualBefore)
+        keep {
+            if new.speed != old.speed { $0.speed = new.speed }
+            if new.caption != old.caption { $0.caption = new.caption }
+            if new.quality != old.quality { $0.quality = new.quality }
+        }
+        usual = old
+        settle()
+    }
+
+    // MARK: Your rules
+
+    /// Finds the AI videos among the first suggestions, before their turn comes.
+    private func lookAhead() {
+        guard let sieve, sieve.hidesAI, let id = video?.id, let info else { isLooking = false; return }
+        let wentBackFrom = queue.filter { suggestedIDs.contains($0.id) }
+        Task {
+            let found = await sieve.look(at: wentBackFrom + (info.mix + info.related.videos).prefix(Self.lookedAt))
+            guard video?.id == id else { return }
+            (ai, isLooking) = (ai.union(found), false)
+            dropUnwanted()
+            prepareNeighbours()
+            leaveRefused()
+        }
+    }
+    private static let lookedAt = 25
+    /// Other videos may be seen now. What plays now plays on.
+    func hidesChanged() {
+        dropUnwanted()
+        prepareNeighbours()
+        lookAhead()
+    }
+    private func allowed(_ videos: [Video]) -> [Video] {
+        guard let sieve else { return videos }
+        let hidesAI = sieve.hidesAI
+        return videos.filter { sieve.allows($0) && !(hidesAI && ai.contains($0.id)) }
+    }
+    private func dropUnwanted() {
+        queue.removeAll { suggestedIDs.contains($0.id) && !chosenIDs.contains($0.id) && !lastIDs.contains($0.id) && allowed([$0]).isEmpty }
+    }
+    /// Songs that go on in the same style, as far as your rules allow.
+    var similar: [Video] { isLooking ? [] : allowed(info?.mix ?? []) }
 
     /// Tells the page what comes before and after, so it can move on by itself on the lock screen.
     private func prepareNeighbours() {
         guard video != nil else { return }
         var heard = Set(earlier.suffix(20).map(\.id) + queue.map(\.id) + [video!.id])
         // Live and coming videos never end or can't start yet, so they are never chosen automatically.
-        let offered = info.map { $0.mix + $0.related.videos } ?? []
-        let suggested = (offered.isEmpty ? fallback : offered)
+        // While AI videos are hidden, only the ones that were looked at.
+        let new = isLooking ? [] : info.map { ($0.mix + $0.related.videos).prefix(sieve?.hidesAI == true ? Self.lookedAt : 1000) } ?? []
+        let offered = allowed(Array(new))
+        let suggested = (offered.isEmpty ? allowed(fallback) : offered)
             .filter { !$0.isLive && !$0.length.isEmpty && heard.insert($0.id).inserted }
         hasEarlier = !earlier.isEmpty
         sentBefore = upcoming
@@ -695,9 +878,9 @@ final class Player {
         page.run("quietPlayer.around(\(earlier.last.map(place) ?? "null"), [\(next)], \(autoplay || hasOwnList))")
     }
 
-    /// A video and the second where it goes on, for the page.
+    /// A video, the second where it goes on and its speed, for the page: on a locked phone the app may be asleep by then.
     private func place(_ video: Video) -> String {
-        "{id:\(Self.quoted(video.id)),start:\(library.resumePoint(for: video.id))}"
+        "{id:\(Self.quoted(video.id)),start:\(library.resumePoint(for: video.id)),speed:\(choice(for: video.channelID).speed)}"
     }
 
     /// Until a video plays there is no sound, and iOS puts silent apps to sleep on a locked phone.
@@ -732,6 +915,7 @@ final class Player {
         } else if let state = message["state"] as? [String: Any] {
             update(state)
         } else if let id = message["moved"] as? String {
+            if message["over"] != nil { time = length } // Dragged to its end on the lock screen: it counts as watched.
             moved(to: id, skipped: message["skipped"] as? Bool ?? false, back: message["back"] as? Bool ?? false)
         } else if let refusal = message["refused"] as? String {
             Timings.note("iOS did not let it play (\(whereabouts)): \(refusal)")
@@ -746,7 +930,7 @@ final class Player {
             endAskedTime()
             soundBreak.begin()
         } else if let from = message["sponsor"] as? Double, let until = message["until"] as? Double {
-            skipped(Sponsors.Part(from: from, until: until, length: 0))
+            skipped(from: from, until: until, at: message["at"] as? Double ?? from)
         } else if message["slept"] != nil && message["ended"] == nil {
             isPaused = true
             note()
@@ -754,7 +938,8 @@ final class Player {
             offerCard(isAway: isAway())
             slept()
         } else if message["ended"] != nil {
-            if message["slept"] != nil { slept() }
+            hasSlept = message["slept"] != nil
+            if hasSlept { slept() }
             Timings.note("ended, nothing next (\(whereabouts))")
             isFinished = true
             isPaused = true
@@ -799,12 +984,12 @@ final class Player {
         retries = 0
         refusals = 0
         endAskedTime()
-        setSpeed(speed)
-        if mustRestore {
-            mustRestore = false
-            if options.quality != "auto" { setQuality(options.quality) }
-            if !options.caption.isEmpty { setCaption(options.caption) }
-        }
+        if mustRestore && settled == video?.id {
+            showSpeed(options.speed)
+            if options.quality != "auto" { showQuality(options.quality) }
+            if !options.caption.isEmpty { showCaption(options.caption) }
+        } else { settle() }
+        mustRestore = false
         if let video { playsNow(video) }
         Timings.note("video started after \(Timings.milliseconds(since: askedAt)) ms, try \(attempt), \(whereabouts)")
     }

@@ -79,6 +79,8 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         webView.loadHTMLString("", baseURL: nil)
     }
 
+    /// Captions and qualities of the current video.
+    func options() async -> Any? { try? await webView.evaluateJavaScript("quietPlayer.options()") }
     func run(_ code: String) {
         guard isReady else { waiting.append(code); return }
         webView.evaluateJavaScript(code) { _, problem in
