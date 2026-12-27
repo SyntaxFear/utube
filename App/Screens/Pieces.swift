@@ -210,7 +210,6 @@ private extension View {
 
 struct VideoMenu: View {
     @Environment(Player.self) private var player
-    @Environment(Library.self) private var library
     @Environment(Router.self) private var router
     @Environment(Account.self) private var account
     @Environment(YouTubeOffline.self) private var youtubeOffline
@@ -240,20 +239,14 @@ struct VideoMenu: View {
         }
         if let channel = video.channelLink {
             Button("Go to channel", systemImage: "person.crop.circle") { player.isOpen = false; router.open(.channel(channel)) }
-            if account.isSignedIn {
-                let isOn = account.isSubscribed(to: channel)
-                // Whether you are subscribed is only sure once your channels are loaded; the channel's page always knows.
-                if !isOn { Button("Subscribe", systemImage: "person.badge.plus") { account.subscribe(to: channel, true) } }
-            } else {
-                Button(library.follows(channel) ? "Stop following" : "Follow channel",
-                       systemImage: library.follows(channel) ? "person.badge.minus" : "person.badge.plus") { library.toggleFollow(channel) }
-            }
+            ChannelActions(channel: channel)
         }
         ShareLink(item: video.link)
     }
 }
 
-/// Subscribes on YouTube when you are signed in. Otherwise it follows on this phone only.
+/// Subscribes on YouTube when you are signed in. Otherwise it follows on this phone only. A blocked channel is
+/// unblocked first.
 struct FollowButton: View {
     @Environment(Library.self) private var library
     @Environment(Account.self) private var account
@@ -263,14 +256,15 @@ struct FollowButton: View {
     @State private var asksToStop = false
 
     var body: some View {
+        let isBlocked = library.rules.blocks(channel)
         let mine = account.isSignedIn
-        let follows = mine ? account.isSubscribed(to: channel, known: isSubscribed) : library.follows(channel)
+        let follows = isBlocked || (mine ? account.isSubscribed(to: channel, known: isSubscribed) : library.follows(channel))
         Button {
-            if !mine { library.toggleFollow(channel) } else if follows { asksToStop = true } else {
+            if isBlocked { withAnimation(.snappy) { library.change { $0.unblock(channel) } } } else if !mine { library.toggleFollow(channel) } else if follows { asksToStop = true } else {
                 account.subscribe(to: channel, true)
             }
         } label: {
-            Text(mine ? (follows ? "Subscribed" : "Subscribe") : (follows ? "Following" : "Follow")).font(.subheadline.weight(.semibold))
+            Text(isBlocked ? "Unblock" : mine ? (follows ? "Subscribed" : "Subscribe") : (follows ? "Following" : "Follow")).font(.subheadline.weight(.semibold))
                 .foregroundStyle(follows ? Color.primary : Color(.systemBackground))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(follows ? Color(.secondarySystemFill) : .primary, in: .capsule)
@@ -305,7 +299,7 @@ struct ChannelRow: View {
                 }
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.plain).contextMenu { ChannelActions(channel: channel).tint(.primary) }
             FollowButton(channel: channel)
         }
     }

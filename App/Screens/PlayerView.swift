@@ -35,6 +35,7 @@ struct PlayerView: View {
             .persistentSystemOverlays(full ? .hidden : .automatic)
         }
         .savesVideos(isInFront: player.isOpen)
+        .showsRules(isInFront: player.isOpen, undoAbove: 20)
         .background { VStack(spacing: 0) { Color.black.frame(height: 200); Color(.systemBackground) }.ignoresSafeArea() }
     }
 
@@ -77,14 +78,11 @@ struct PlayerControls: View {
                     .frame(maxWidth: .infinity, alignment: jump < 0 ? .leading : .trailing).padding(.horizontal, 40)
                     .allowsHitTesting(false)
             }
-            if player.skippedPart != nil {
-                Button { player.playSkippedPart() } label: {
-                    HStack(spacing: 8) { Text("Sponsor skipped"); Text("Undo").foregroundStyle(.red) }.font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 14).frame(minHeight: 36).background(.black.opacity(0.75), in: .capsule).frame(minHeight: 44).contentShape(.rect)
-                }
-                .buttonStyle(.plain).accessibilityLabel("Sponsor skipped. Undo")
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).padding(.trailing, 14).padding(.bottom, 52)
-                .transition(.opacity).zIndex(1)
+            if let part = player.skippedPart {
+                UndoPill(text: part.kind.skipped) { player.playSkippedPart() }
+                    // In place of the time, so that it covers no button.
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(.leading, 14).padding(.trailing, 56).padding(.bottom, isFull ? 50 : 38)
+                    .zIndex(1)
             }
             if let problem = player.problem { trouble(problem) } else if !visible && player.isWaiting {
                 ProgressView().controlSize(.large).tint(.white)
@@ -219,7 +217,7 @@ struct PlayerControls: View {
                     .accessibilityLabel(player.isBehind ? "Go to live" : "Live")
                 } else {
                     Text("\(clock(dragged ?? player.time)) / \(clock(player.length))").font(.caption.weight(.medium)).monospacedDigit()
-                        .opacity(player.length > 0 ? 1 : 0)
+                        .opacity(player.length > 0 && player.skippedPart == nil ? 1 : 0)
                 }
                 Spacer()
                 Button(action: toggleFull) { icon(isFull ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") }
@@ -282,10 +280,10 @@ func clock(_ seconds: Double) -> String {
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
 }
 
-private let qualityNames = ["highres": "4320p", "hd2160": "2160p", "hd1440": "1440p", "hd1080": "1080p", "hd720": "720p",
+let qualityNames = ["highres": "4320p", "hd2160": "2160p", "hd1440": "1440p", "hd1080": "1080p", "hd720": "720p",
                             "large": "480p", "medium": "360p", "small": "240p", "tiny": "144p", "auto": "Automatic"]
 
-/// Speed, captions, quality and automatic next video.
+/// Speed, captions and quality, for all videos or for one channel, and what happens by itself.
 struct PlayerMenu<Icon: View>: View {
     @Environment(Player.self) private var player
     @ViewBuilder let icon: Icon
@@ -307,8 +305,15 @@ struct PlayerMenu<Icon: View>: View {
                     ForEach(player.options.qualities, id: \.self) { Text(qualityNames[$0] ?? $0).tag($0) }
                 } label: { Label("Quality", systemImage: "slider.horizontal.3") }
             }
+            if player.channel != nil {
+                Toggle(isOn: Binding { player.keepsSettings } set: { player.keepSettings($0) }) {
+                    Label("Keep for channel", systemImage: "pin")
+                    Text("Speed, captions, quality")
+                }
+            }
+            Divider()
             Toggle("Play next automatically", systemImage: "forward.end", isOn: $player.autoplay)
-            Toggle("Skip sponsor parts", systemImage: "forward.frame", isOn: $player.skipsSponsors)
+            Menu("Skip parts", systemImage: "forward.frame") { SkipToggles() }.menuActionDismissBehavior(.disabled)
         } label: { icon }
         .pickerStyle(.menu)
         .accessibilityLabel("Settings")
@@ -367,7 +372,7 @@ struct VideoDetails: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).contextMenu { ChannelActions(channel: channel, isSubscribed: player.info?.isSubscribed ?? false).tint(.primary) }
                         FollowButton(channel: channel, isSubscribed: player.info?.isSubscribed ?? false)
                     }
                 }
@@ -395,7 +400,8 @@ struct VideoDetails: View {
                 section("Up next")
                 VideoRow(video: next, start: { player.next() }).padding(.horizontal)
             }
-            if let mix = player.info?.mix.filter({ $0.id != next?.id }), !mix.isEmpty {
+            let mix = player.similar.filter { $0.id != next?.id }
+            if !mix.isEmpty {
                 section("Similar music")
                 LazyVStack(spacing: 14) { ForEach(mix.prefix(showsAllMix ? 50 : 4)) { VideoRow(video: $0) } }.padding(.horizontal)
                 if !showsAllMix {
@@ -404,7 +410,7 @@ struct VideoDetails: View {
             }
             section("More videos")
             LazyVStack(spacing: 14) {
-                ForEach(related.videos.filter { $0.id != next?.id }) { item in VideoRow(video: item).onAppear { related.reached(.video(item)) } }
+                ForEach(related.shown.compactMap(\.video).filter { $0.id != next?.id }) { item in VideoRow(video: item).onAppear { related.reached(.video(item)) } }
                 if player.info == nil && player.infoFailed {
                     Button("Couldn't load this. Try again") { player.loadInfo() }.frame(minHeight: 80)
                 } else if player.info == nil { LoadingShapes(kind: .rows) } else { FeedEnd(feed: related, emptyText: "No suggestions", shapes: .rows) {} }
@@ -412,7 +418,7 @@ struct VideoDetails: View {
             .padding(.horizontal).padding(.bottom, 30)
         }
         .background(Color(.systemBackground))
-        .onChange(of: isFolded) { if isFolded { showsComments = false; editsQueue = false; account.saving = nil } }
+        .onChange(of: isFolded) { if isFolded { showsComments = false; editsQueue = false; account.saving = nil; router.showsRules = false } }
         .onChange(of: player.info?.related.items.count, initial: true) {
             if let page = player.info?.related { related.use(page) { try await YouTube.moreRelated($0) } }
         }
@@ -490,7 +496,7 @@ private struct QueueEditor: View {
             }
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Up next").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } } }
         }
         .onChange(of: player.queue.isEmpty) { if player.queue.isEmpty { dismiss() } }
     }

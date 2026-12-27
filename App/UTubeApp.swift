@@ -21,12 +21,16 @@ struct UTubeApp: App {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
         GaplessBackground.install()
         URLCache.shared = URLCache(memoryCapacity: 30_000_000, diskCapacity: 200_000_000)
+        TestSupport.writeLibrary()
         let library = Library()
         #if DEBUG
         ShapeCheck.run()
         #endif
         _library = State(initialValue: library)
-        let player = Player(library: library)
+        let sieve = Sieve(library: library, labels: AILabels())
+        Feed.rules = sieve
+        let player = Player(library: library, sieve: sieve)
+        library.hidesChanged = { Feed.hidesChanged(); player.hidesChanged() }
         let store = SongStore()
         let songs = SongPlayer(store: store, equalizer: Equalizer())
         let youtubeOffline = YouTubeOffline()

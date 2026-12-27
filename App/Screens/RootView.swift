@@ -8,6 +8,28 @@ final class Router {
 
     var tab = Tab.home
     var paths: [Tab: [Place]] = [:]
+    /// The group that is open in Following. Nothing means all channels.
+    var group: ChannelGroup.ID?
+    var showsRules = false
+    /// The group that is being made or changed.
+    var editsGroup: ChannelGroup?
+
+    struct Undo {
+        let id = UUID()
+        let text: String
+        let action: () -> Void
+    }
+    /// What was just done and can be taken back, for a few seconds.
+    private(set) var undo: Undo?
+    func offerUndo(_ text: String, _ action: @escaping () -> Void) {
+        let new = Undo(text: text, action: action)
+        undo = new
+        Task {
+            await UndoPill.stay(text)
+            if undo?.id == new.id { undo = nil }
+        }
+    }
+    func takeBack() { undo?.action(); undo = nil }
 
     func open(_ place: Place) {
         if paths[tab]?.last != place { paths[tab, default: []].append(place) }
@@ -43,6 +65,7 @@ struct RootView: View {
         // Opening and closing the big player, by a tap or a swipe.
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.6), trigger: player.isOpen || songs.isOpen)
         .savesVideos(isInFront: !player.isOpen)
+        .showsRules(isInFront: !player.isOpen && !songs.isOpen, undoAbove: player.video != nil || songs.song != nil ? 124 : 66)
         .fullScreenCover(isPresented: $player.isOpen) {
             PlayerView().navigationTransition(.zoom(sourceID: "player", in: space))
         }

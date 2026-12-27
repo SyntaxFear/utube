@@ -52,6 +52,16 @@ enum TestSupport {
         #endif
     }
 
+    /// QT_LIBRARY is what the app remembers, written as in library.json. It replaces what is there.
+    static func writeLibrary() {
+        guard let text = env["QT_LIBRARY"] else { return }
+        try? FileManager.default.createDirectory(at: .applicationSupportDirectory, withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: .applicationSupportDirectory.appending(path: "library.json"))
+        for key in ["skips", "skipsSponsors", "autoplay"] { UserDefaults.standard.removeObject(forKey: key) }
+        // QT_SKIPS="intro,music_offtopic": which parts are jumped over.
+        if let kinds = env["QT_SKIPS"] { UserDefaults.standard.set(kinds.split(separator: ",").map(String.init), forKey: "skips") }
+    }
+
     /// QT_PLAY="id,id,…" plays these one after another and prints how long each took to start.
     /// QT_STEP is the number of seconds between them. QT_REPORT=1 prints the player's state.
     /// QT_EVAL runs code in the player page after QT_AT seconds (8 if not set).
@@ -152,5 +162,6 @@ enum TestSupport {
     static func start(player: Player, library: Library, router: Router) {}
     static func heard(_ message: [String: Any]) {}
     static func markOpened() {}
+    static func writeLibrary() {}
     #endif
 }
