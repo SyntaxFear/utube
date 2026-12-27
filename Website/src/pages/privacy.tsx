@@ -13,7 +13,7 @@ export function Privacy() {
         <div className="words mx-auto max-w-[calc(var(--k)*46rem)] px-5 pt-12 pb-10 text-[calc(var(--k)*1.0625rem)] leading-relaxed">
         <p>Last updated 27 December 2026</p>
         <h2>What stays on your iPhone</h2>
-        <ul><li>Your history, recent searches and settings</li><li>What you block, your channel groups and the settings you keep for a channel</li><li>The music files you add</li><li>The sound of videos you download, or that Auto-download saves (from version 3.13)</li><li>Your YouTube sign-in, if you choose to sign in</li></ul>
+        <ul><li>Your history, recent searches and settings</li><li>What you block, your channel groups and the settings you keep for a channel</li><li>The music files you add</li><li>The sound of videos you download, or that Auto-download saves</li><li>Your YouTube sign-in, if you choose to sign in</li></ul>
         <h2>What leaves your iPhone</h2>
         <ul>
         <li><strong>YouTube and Google</strong> receive your searches, the videos you play, and technical details such as your IP address. If you sign in, this is linked to your Google account. If you hide AI videos, YouTube is also asked, without your account, whether the videos in your lists are labelled as AI. Auto-download, which is on at first, also asks them for the sound of videos you watched, without your account. You can switch it off in the Offline tab. See the <a href="https://policies.google.com/privacy">Google privacy policy</a>.</li>
