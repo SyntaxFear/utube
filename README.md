@@ -19,7 +19,7 @@ Without ads, and it plays on when you lock the phone.</p>
 
 Think of a radio that plays exactly what you want and never interrupts you. Search for a video or a song, press play, put the phone in your pocket, and it keeps going.
 
-The pictures show the real app. Only the videos in them are made up. 🆕 means: [new in 3.12](#get-the-app).
+The pictures show the real app. The videos in them are made up, and the play buttons on the Lock Screen were added by hand: Apple's simulated iPhone leaves them out, a real one shows them. 🆕 means: [new in 3.12](#get-the-app).
 
 ### Made for listening
 
