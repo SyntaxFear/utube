@@ -26,6 +26,7 @@ final class Library {
         var following: [Channel] = []
         var watched: [Watched] = []
         var searches: [String] = []
+        var rules = Rules()
 
         init() {}
         // A part that is missing, because an older version saved the file, is simply empty.
@@ -34,10 +35,15 @@ final class Library {
             following = try parts.decodeIfPresent([Channel].self, forKey: .following) ?? []
             watched = try parts.decodeIfPresent([Watched].self, forKey: .watched) ?? []
             searches = try parts.decodeIfPresent([String].self, forKey: .searches) ?? []
+            rules = (try? parts.decodeIfPresent(Rules.self, forKey: .rules)) ?? Rules()
         }
     }
 
     private var saved: Saved
+    /// Apart from the rest, so that lists are not drawn again each time a video notes its place.
+    private(set) var rules = Rules()
+    /// Called when other videos may be seen than before.
+    @ObservationIgnored var hidesChanged: () -> Void = {}
     private let file: URL
     private var canSave = true
 
@@ -47,6 +53,7 @@ final class Library {
         if let data = try? Data(contentsOf: file) {
             if let old = try? JSONDecoder().decode(Saved.self, from: data) {
                 saved = old
+                rules = old.rules
                 return
             }
             // Never overwrite a file that can't be read; keep it aside.
@@ -60,6 +67,9 @@ final class Library {
     var following: [Channel] { saved.following }
     var watched: [Watched] { saved.watched }
     var searches: [String] { saved.searches }
+
+    /// Your subscriptions, and the channels followed on this phone only.
+    func following(with subscriptions: [Channel]) -> [Channel] { subscriptions + saved.following.filter { !subscriptions.contains($0) } }
 
     func follows(_ channel: Channel) -> Bool { saved.following.contains(channel) }
 
@@ -109,8 +119,21 @@ final class Library {
 
     func forgetSearch(_ words: String) { saved.searches.removeAll { $0 == words }; save() }
 
+    /// Every rule is changed here, so it is also saved, and what plays next follows it.
+    func change(_ edit: (inout Rules) -> Void) {
+        var new = rules
+        edit(&new)
+        guard new != rules else { return }
+        let old = rules
+        rules = new
+        save()
+        if !new.hidesTheSame(as: old) { hidesChanged() }
+    }
+
     private func save() {
         guard canSave else { return }
+        var saved = saved
+        saved.rules = rules
         do { try JSONEncoder().encode(saved).write(to: file, options: .atomic) } catch {
             NSLog("UTube: could not save: \(error)")
         }

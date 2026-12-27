@@ -11,11 +11,13 @@ struct Video: Codable, Hashable, Identifiable {
     var length = ""
     var isLive = false
     var picture: URL?
+    /// The name that belongs to `channelID`, when two channels made the video together and `channel` names both.
+    var owner: String?
 
     var thumbnail: URL { picture ?? URL(string: "https://i.ytimg.com/vi/\(id)/hqdefault.jpg")! }
     var link: URL { URL(string: "https://youtu.be/\(id)")! }
     var details: String { [views, published].filter { !$0.isEmpty }.joined(separator: " · ") }
-    var channelLink: Channel? { channelID.map { Channel(id: $0, name: channel, avatar: avatar) } }
+    var channelLink: Channel? { channelID.map { Channel(id: $0, name: owner ?? channel, avatar: avatar) } }
 }
 
 struct Channel: Codable, Hashable, Identifiable {
@@ -35,6 +37,8 @@ struct Playlist: Hashable, Identifiable {
     var channel = ""
     var count = ""
     var picture: URL?
+    /// Of its maker, where YouTube tells.
+    var channelID: String?
 }
 
 enum FeedItem: Hashable, Identifiable {
@@ -83,6 +87,7 @@ extension Video {
         length = try parts.decodeIfPresent(String.self, forKey: .length) ?? ""
         isLive = try parts.decodeIfPresent(Bool.self, forKey: .isLive) ?? false
         picture = try parts.decodeIfPresent(URL.self, forKey: .picture)
+        owner = try parts.decodeIfPresent(String.self, forKey: .owner)
     }
 }
 

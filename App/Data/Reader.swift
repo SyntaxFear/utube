@@ -58,7 +58,13 @@ enum Reader {
             id: id, title: title, channel: byline["runs"][0]["text"].string ?? byline.text,
             channelID: byline.first("browseId").string, avatar: v["channelThumbnail"].first("thumbnail").picture,
             views: views.text, published: v["publishedTimeText"].text, length: v["lengthText"].text,
-            isLive: badge["style"].string == "LIVE", picture: v["thumbnail"].picture)
+            isLive: badge["style"].string == "LIVE", picture: v["thumbnail"].picture, owner: firstMaker(byline))
+    }
+
+    /// "MrBeast and Mark Rober" opens a list of both. The first one's id is the video's channel.
+    private static func firstMaker(_ byline: JSON) -> String? {
+        let name = byline.first("showSheetCommand").first("listItemViewModel")["title"].text
+        return name.isEmpty ? nil : name
     }
 
     /// YouTube's newer box, used for videos, playlists and radio stations.
@@ -84,12 +90,12 @@ enum Reader {
                 avatar: meta["image"].first("image").picture ?? meta["image"].first("avatarViewModel")["image"].picture,
                 views: facts.first ?? "", published: parts.first { $0.hasSuffix(" ago") } ?? "",
                 length: isLive ? "" : badges.map { $0["text"].text }.first { $0.contains(":") } ?? "",
-                isLive: isLive, picture: picture))
+                isLive: isLive, picture: picture, owner: firstMaker(meta["image"])))
         }
         // "RD" lists are endless mixes that only exist inside YouTube's own player.
         guard kind.hasSuffix("PLAYLIST") || kind.hasSuffix("PODCAST") || kind.hasSuffix("ALBUM"), !id.hasPrefix("RD") else { return nil }
         return .playlist(Playlist(id: id, title: title, channel: rows.first?.first ?? "",
-                                  count: badges.map { $0["text"].text }.first { !$0.isEmpty } ?? "", picture: picture))
+                                  count: badges.map { $0["text"].text }.first { !$0.isEmpty } ?? "", picture: picture, channelID: maker(meta["metadata"])))
     }
 
     private static func channel(_ c: JSON) -> Channel? {
@@ -102,8 +108,9 @@ enum Reader {
     private static func playlist(_ p: JSON) -> Playlist? {
         guard let id = p["playlistId"].string, !id.hasPrefix("RD") else { return nil }
         return Playlist(id: id, title: p["title"].text, channel: p["shortBylineText"]["runs"][0]["text"].string ?? "",
-                        count: p["videoCountText"].text, picture: p["thumbnail"].picture)
+                        count: p["videoCountText"].text, picture: p["thumbnail"].picture, channelID: maker(p["shortBylineText"]))
     }
+    private static func maker(_ byline: JSON) -> String? { byline.first("browseId").string.flatMap { $0.hasPrefix("UC") ? $0 : nil } }
 
     /// How your own library shows playlists.
     private static func playlistCard(_ p: JSON) -> Playlist? {
@@ -130,6 +137,11 @@ enum Reader {
             return SaveOption(id: id, title: option["title"].text, isPrivate: option["privacy"].string == "PRIVATE",
                               isIn: option["containsSelectedVideos"].string == "ALL")
         }
+    }
+
+    /// "Auto-dubbed" and "Captured with a camera" stand in the same place, so only the words themselves count.
+    static func isMadeWithAI(_ json: JSON) -> Bool {
+        json.all("howThisWasMadeSectionViewModel").contains { ["Made with AI", "Altered or synthetic content"].contains($0["bodyHeader"].text) }
     }
 
     static func watch(_ json: JSON) -> WatchInfo {
