@@ -68,7 +68,8 @@ struct UTubeApp: App {
         }
         let remote = WidgetRemote(player: player, songs: songs, store: store, saved: youtubeOffline, library: library, sleep: sleep)
         MusicButtons.press = { await remote.press($0) }
-        MusicButtons.open = { remote.goOn() }
+        MusicButtons.open = { Timings.note("the widget opened the app"); remote.goOn() }
+        MusicButtons.refused = { Timings.note("iOS did not open the app for the widget: \(($0 as NSError).domain) \(($0 as NSError).code)") }
         let card = PausedCard()
         card.pressed = {
             if $0 == .pause { InTheCar.shared.callOff(because: "Pause") }

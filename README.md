@@ -217,7 +217,7 @@ The files are on your iPhone, and UTube plays them with its own player. That is 
 
 **When you press a button outside the app**
 
-UTube writes a small note about what is playing. The widgets read that note, so they show the right song. Their buttons wake UTube in the background, and it does what you pressed.
+UTube writes a small note about what is playing. The widgets read that note, so they show the right song. Their buttons wake UTube in the background, and it does what you pressed. If iOS has closed UTube, Play opens the app to start a video.
 
 ```mermaid
 flowchart TB

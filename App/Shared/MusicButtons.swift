@@ -7,12 +7,17 @@ import AppIntents
     /// Set by the app. False: this can only go on with the app on screen.
     static var press: (Press) async -> Bool = { _ in true }
     static var open: () -> Void = {}
+    /// iOS would not open the app.
+    static var refused: (Error) -> Void = { _ in }
 }
 
 extension AudioPlaybackIntent {
     @MainActor func run(_ press: MusicButtons.Press) async throws -> some IntentResult {
         if await !MusicButtons.press(press) {
-            try await continueInForeground(alwaysConfirm: false)
+            do { try await continueInForeground(alwaysConfirm: false) } catch {
+                MusicButtons.refused(error)
+                throw error
+            }
             MusicButtons.open()
         }
         return .result()
