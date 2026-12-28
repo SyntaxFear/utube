@@ -29,6 +29,8 @@ import XCTest
     }
     /// The large one of "Music controls".
     private func addWidget() {
+        XCUIDevice.shared.press(.home) // Looking for it ended in the App Library, which can't be edited.
+        wait(2)
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.72)).press(forDuration: 2)
         see(home.buttons["Edit"].firstMatch).tap()
         see(home.buttons["Add Widget"].firstMatch).tap()
