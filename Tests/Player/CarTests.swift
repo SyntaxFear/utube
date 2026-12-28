@@ -260,6 +260,7 @@ import XCTest
         player.soundBreak.begin(now: .now.addingTimeInterval(-899.9))
         await settle(0.02)
         (asleep, othersPlay) = (true, false)
+        Thread.sleep(forTimeInterval: 0.15) // Nothing runs meanwhile, as when iOS puts the app to sleep.
         await settle(0.4)
         XCTAssertTrue(player.isPaused, "nobody expects music after that long")
         XCTAssertNil(player.soundBreak.began)
