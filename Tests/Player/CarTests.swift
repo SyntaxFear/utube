@@ -98,9 +98,29 @@ import XCTest
     }
     func testPlayOnTheWidgetSaysWhenNothingStarts() async {
         player.pause()
+        let start = Date()
         let worked = await remote().press(.play)
         XCTAssertFalse(worked, "so that the app opens")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3.2, "later than that, iOS refuses to open it")
         XCTAssertTrue(player.isPaused, "and the widget doesn't say that it plays")
+    }
+    func testPlayOnTheWidgetOpensTheAppAtOnceWhenItWasClosed() async {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = Library(folder: folder)
+        library.remember(Video(id: "a", title: "Song", channel: "Band", length: "3:20"))
+        library.note("a", seconds: 50, length: 200)
+        XCTAssertFalse(library.watched.isEmpty)
+        let player = Player(library: library, page: page) { _ in WatchInfo() } askSponsors: { _ in [] }
+        let store = SongStore(folder: folder.appending(path: "Music"), support: folder)
+        let remote = WidgetRemote(player: player, songs: SongPlayer(store: store, equalizer: Equalizer()), store: store,
+                                  saved: YouTubeOffline(folder: folder.appending(path: "YouTube")), library: library, sleep: SleepTimer())
+        let start = Date()
+        let worked = await remote.press(.play)
+        XCTAssertFalse(worked, "so that the app opens")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+        XCTAssertNil(player.video, "nothing seems to play meanwhile")
+        remote.goOn()
+        XCTAssertEqual(player.video?.id, "a", "and once it is open, the last video plays")
     }
     func testPlayOnTheWidgetLeavesAMovingVideoAlone() async {
         let press = Task { await remote().press(.play) }

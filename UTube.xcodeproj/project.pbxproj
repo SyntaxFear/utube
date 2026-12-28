@@ -62,6 +62,7 @@
 		9B1ED58155752F866F7B86FF /* ad-rules.json in Resources */ = {isa = PBXBuildFile; fileRef = 00A4FEF87D684B78347287BB /* ad-rules.json */; };
 		9C00F3D2573CCD836B4AD6BE /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = 46379BA1190F61644CDA9A44 /* background.js */; };
 		9E5A841B27D0ACCD5AAD5A25 /* ChannelActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10FC73D6EFB7DE8B50307DEB /* ChannelActions.swift */; };
+		9F7BA1E94A8FCD673C1F4947 /* WidgetScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52AF0B2617DE0B51090D4298 /* WidgetScreens.swift */; };
 		9FEB477BAC8E77ECFBAE9DC5 /* SaveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99311460C9FC0647DDF2A714 /* SaveView.swift */; };
 		A0DF9F241C63FAA7A733D71C /* OfflineYouTubeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEEBAC7EEB0882B2C503824F /* OfflineYouTubeTests.swift */; };
 		A43E55C2C009B592A459017A /* YouTubeAccount.swift in Sources */ = {isa = PBXBuildFile; fileRef = AECFE771A1F2A34335E245B1 /* YouTubeAccount.swift */; };
@@ -163,6 +164,7 @@
 		4F2E0C570581C00B6A61A3D8 /* ChipPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChipPages.swift; sourceTree = "<group>"; };
 		4F774D89E1AE561CD0F38F52 /* UTubeScreens.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = UTubeScreens.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		527B5AAC67B1A7B1BDD6718E /* MiniPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniPlayer.swift; sourceTree = "<group>"; };
+		52AF0B2617DE0B51090D4298 /* WidgetScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetScreens.swift; sourceTree = "<group>"; };
 		533F37F13519F46E90E78413 /* Sponsors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sponsors.swift; sourceTree = "<group>"; };
 		534F82DB4FF52486582523C9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		55D52B2D64C02D6E619615C2 /* Timings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Timings.swift; sourceTree = "<group>"; };
@@ -264,6 +266,7 @@
 				D3F7E996286A32D54D555C0E /* Pictures.swift */,
 				0849F5789479E1A69AC380D9 /* RulesScreens.swift */,
 				B415456479A302528F62DA1A /* Screens.swift */,
+				52AF0B2617DE0B51090D4298 /* WidgetScreens.swift */,
 			);
 			path = Screens;
 			sourceTree = "<group>";
@@ -654,6 +657,7 @@
 				40FFCF05D4289284F60FC1F7 /* Pictures.swift in Sources */,
 				7382CD23CA129CA9F0159065 /* RulesScreens.swift in Sources */,
 				BFE0A57A485A420A8937304D /* Screens.swift in Sources */,
+				9F7BA1E94A8FCD673C1F4947 /* WidgetScreens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

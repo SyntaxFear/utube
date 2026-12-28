@@ -2,6 +2,7 @@
 
 ## 3.14
 - **The widget tells the truth:** it no longer shows Pause for hours after iOS closed the app, and never mixes two videos. Pause on the widget never starts the music
+- Fixed: Play on the widget did nothing after iOS had closed the app, or when the video didn't start. Now UTube opens and plays it
 - Fixed: a pause just while the next video loads was forgotten, and sound started some seconds later
 - Fixed: a video that got stuck, or a page that started over, looked as if it was playing. Now it is loaded again
 - Fixed: a sleep timer that ran out during a call was lost, and the music played on after it

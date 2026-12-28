@@ -63,12 +63,16 @@ import UIKit
         return library.resumePoint(for: last.id)
     }
 
+    /// iOS opens the app for a press only for a short while. Measured in the simulator: after 3.2 s it still did, after
+    /// 4.2 s it refused (NSUserCancelledError), and then nothing at all happened.
+    static let patience = 2.5
+
     /// A button on the widget. Answers only when the music really changed: right after the answer, iOS may
     /// put an app that makes no sound to sleep. False when only the open app can go on.
     func press(_ button: MusicButtons.Press) async -> Bool {
         let start = Date()
         let worked = await act(on: button)
-        await LatestNote.finished()
+        if worked { await LatestNote.finished() } // It may still load a picture, and opening the app can't wait for that.
         tell()
         Timings.note("widget \(Self.name(button)): \(worked ? "done" : "needs the app") after \(Timings.milliseconds(since: start)) ms")
         LatestNote.drawAgain()
@@ -77,14 +81,13 @@ import UIKit
     private static func name(_ button: MusicButtons.Press) -> String { if case .jump = button { "jump" } else { "\(button)" } }
 
     private func act(on button: MusicButtons.Press) async -> Bool {
+        let giveUp = Date().addingTimeInterval(Self.patience)
         if songs.song == nil && player.video == nil {
             // iOS closed the app since then.
             if button == .sleep || button == .speed || button == .pause { return true }
-            guard await playLast() else {
-                // It didn't start in the background. Paused, so that opening the app starts it, and the widget doesn't say it plays.
-                if player.video != nil, player.soundBreak.began == nil { player.pause() }
-                return false
-            }
+            // Your own music the app can start by itself. A video needs the app on screen: on an iPhone, YouTube's page
+            // never began one in an app that iOS had started only for the button.
+            guard playLastSong() else { return false }
             if button == .play { return true }
         }
         switch button {
@@ -134,7 +137,7 @@ import UIKit
         case .ahead: player.seek(to: time + 15); return true
         case .sleep, .speed, .pause: return true
         }
-        let start = Task { await starts(changed, within: button == .play ? 15 : 7) }
+        let start = Task { await starts(changed, within: played ? 7 : giveUp.timeIntervalSinceNow) }
         // While it plays the app is awake anyway. The widget is drawn only after the answer, so answer at once.
         if played {
             Task {
@@ -152,7 +155,7 @@ import UIKit
 
     /// Whether the video really goes on. The page says where it is a few times a second.
     private func moves() async -> Bool {
-        let (time, end) = (player.time, Date().addingTimeInterval(1.5))
+        let (time, end) = (player.time, Date().addingTimeInterval(0.8))
         while Date() < end {
             if player.time != time { return player.isHeard }
             try? await Task.sleep(for: .milliseconds(60))
