@@ -48,6 +48,69 @@ import XCTest
         XCTAssertEqual(Latest.load()?.isPlaying, false)
     }
 
+    func testPlayingRunsOutWhenTheAppSaysNothingMore() {
+        let now = Date()
+        var note = Latest(kind: .video, title: "Test", isPlaying: true, position: 40, length: 240, speed: 2, noted: now)
+        XCTAssertTrue(note.plays(at: now.addingTimeInterval(110)))
+        XCTAssertFalse(note.plays(at: now.addingTimeInterval(121)), "100 seconds at double speed, and a little more")
+        XCTAssertFalse(note.plays(at: now.addingTimeInterval(-3600)), "the clock was set back")
+        (note.position, note.length) = (0, 0)
+        XCTAssertTrue(note.plays(at: now.addingTimeInterval(60)), "still loading")
+        XCTAssertFalse(note.plays(at: now.addingTimeInterval(130)), "it never started")
+        note.isLive = true
+        XCTAssertTrue(note.plays(at: now.addingTimeInterval(3600)))
+        note.isPlaying = false
+        XCTAssertFalse(note.plays(at: now))
+    }
+
+    func testTheNoteNeverMixesTwoVideos() {
+        let old = Latest.load()
+        defer { old?.save() }
+        Latest(kind: .video, title: "First", position: 90, length: 200).save()
+        LatestNote.set(.init(isPlaying: true, title: "Second", next: [], position: 5, length: 300))
+        XCTAssertEqual(Latest.load()?.length, 0, "the second one's bar doesn't belong to the first one's title")
+        LatestNote.set(.init(isPlaying: true, title: "First", next: [], position: 95, length: 200))
+        XCTAssertEqual(Latest.load()?.position, 95)
+        LatestNote.set(.init(goesOnAt: 0))
+        XCTAssertEqual(Latest.load()?.position, 0, "closed: the place where Play goes on")
+    }
+
+    private func remote(_ player: Player, _ library: Library, _ songs: SongPlayer, _ store: SongStore, _ folder: URL) -> WidgetRemote {
+        WidgetRemote(player: player, songs: songs, store: store, saved: YouTubeOffline(folder: folder.appending(path: "YouTube")), library: library, sleep: SleepTimer())
+    }
+    func testPauseOnTheWidgetNeverStartsTheMusic() async {
+        let old = Latest.load()
+        defer { old?.save() }
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = Library(folder: folder)
+        library.remember(Video(id: "a", title: "Song"))
+        Latest(kind: .video, title: "Song", isPlaying: true).save()
+        let player = Player(library: library) { _ in WatchInfo() } askSponsors: { _ in [] }
+        let store = SongStore(folder: folder.appending(path: "Music"), support: folder)
+        let remote = remote(player, library, SongPlayer(store: store, equalizer: Equalizer()), store, folder)
+        let worked = await remote.press(.pause)
+        XCTAssertTrue(worked)
+        XCTAssertNil(player.video, "iOS had closed the app: nothing was playing, so nothing starts")
+        XCTAssertEqual(Latest.load()?.isPlaying, false, "and the widget is told")
+    }
+
+    func testAnUnreadableHistoryComesBackWhole() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let before = Library(folder: folder)
+        before.remember(Video(id: "old", title: "Old"))
+        let (file, aside) = (folder.appending(path: "library.json"), folder.appending(path: "aside"))
+        try FileManager.default.moveItem(at: file, to: aside)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false) // There, but not readable.
+        let library = Library(folder: folder)
+        XCTAssertFalse(library.isRead)
+        library.remember(Video(id: "new", title: "New"))
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: aside, to: file)
+        library.readAgain()
+        XCTAssertEqual(library.watched.map(\.id), ["new", "old"])
+        XCTAssertEqual(Library(folder: folder).watched.map(\.id), ["new", "old"], "saved too")
+    }
+
     func testAsksInTheCarOnlyWhenItShould() async {
         let (old, before, car) = (Latest.load(), InTheCar.choice, InTheCar())
         defer { old?.save(); InTheCar.choice = before }

@@ -169,6 +169,30 @@ import XCTest
         player.close()
     }
 
+    func testItEndsWhenTheLastFileIsMissing() async throws {
+        for name in ["1.wav", "2.wav"] { try tone(name, seconds: 0.8) }
+        await store.look()
+        try FileManager.default.removeItem(at: folder.appending(path: "2.wav"))
+        let player = player()
+        player.repeats = .off
+        player.play(store.songs[0], in: store.songs)
+        await wait { player.isPaused }
+        XCTAssertTrue(player.isPaused, "it doesn't begin again from the first")
+        XCTAssertEqual(player.song?.title, "1")
+        player.close()
+    }
+
+    func testDeletingAPausedSongStartsNothing() async throws {
+        for name in ["1.wav", "2.wav"] { try tone(name, seconds: 5) }
+        await store.look()
+        let player = player()
+        player.play(store.songs[0], in: store.songs)
+        player.pause()
+        player.removed(store.songs[0])
+        XCTAssertNil(player.song)
+        XCTAssertTrue(player.isPaused)
+    }
+
     func testShuffleKeepsTheSongAndPlaysAll() async throws {
         for number in 1...6 { try tone("\(number).wav", seconds: 5) }
         await store.look()

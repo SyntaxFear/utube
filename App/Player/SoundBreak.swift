@@ -79,10 +79,13 @@ import UIKit
             var awake = Self.stayAwake()
             defer { UIApplication.shared.endBackgroundTask(awake) }
             while began != nil && !isTooLate {
-                let before = Date()
+                let (before, wasCalling) = (Date(), isCalling())
                 try? await Task.sleep(for: beat)
                 guard !Task.isCancelled, self.began != nil else { return }
                 if isAsleep(before) {
+                    // Asleep for longer than anyone waits for the music. A call counts from its end, which it slept through.
+                    if wasCalling { since = .now }
+                    if isTooLate { return end() }
                     // Awake again, and that lasts only a moment, unless it is asked for.
                     (left, wasAsleep, heardOne) = (times, true, true)
                     UIApplication.shared.endBackgroundTask(awake)
@@ -105,6 +108,7 @@ import UIKit
                     awake = .invalid
                 }
             }
+            if !Task.isCancelled && isTooLate { end() }
         }
     }
     /// Asks iOS for about half a minute.

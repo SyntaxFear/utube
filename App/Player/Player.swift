@@ -22,7 +22,9 @@ final class Player {
     private(set) var info: WatchInfo?
     /// Asking for it failed a few times. The app keeps asking, but says so.
     private(set) var infoFailed = false
-    private(set) var time = 0.0
+    private(set) var time = 0.0 { didSet { if abs(time - oldValue) > 3 { jumps += 1 } } }
+    /// Counts up when the place changes by more than playing, for the widget's bar.
+    private(set) var jumps = 0
     private(set) var length = 0.0
     private(set) var buffered = 0.0
     private(set) var isPaused = false { didSet { keepScreenOn() } }
@@ -30,6 +32,8 @@ final class Player {
     /// False until this video's own picture is there. Its thumbnail is shown until then.
     private(set) var hasStarted = false
     private(set) var isFinished = false
+    /// Sound is really coming, not only asked for.
+    var isHeard: Bool { video != nil && hasStarted && !isPaused && !isWaiting && problem == nil }
     private(set) var isUpright = false
     private(set) var isLive = false
     /// A live video that was paused and now runs behind.
@@ -108,7 +112,10 @@ final class Player {
     @ObservationIgnored private var wantsInCall = false
     /// Play was pressed in the car during a call. True when it waits for the end.
     @ObservationIgnored var waitsForCall: () -> Bool = { false }
+    /// Pause was pressed outside the app.
+    @ObservationIgnored var pausedOutside: () -> Void = {}
     @ObservationIgnored private var pausedAt = Date.distantPast
+    @ObservationIgnored private var resumedAt = Date.distantPast
     /// Exchanged in tests.
     @ObservationIgnored var isAway: () -> Bool = { UIApplication.shared.applicationState == .background }
 
@@ -140,7 +147,10 @@ final class Player {
         NotificationCenter.default.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] change in
             let reason = change.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
             guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue else { return }
-            MainActor.assumeIsolated { if self?.video != nil { self?.pause() } }
+            MainActor.assumeIsolated {
+                // Paused already: another app may be the one that was heard, and keeps its buttons.
+                if let self, self.video != nil, !self.isPaused || self.soundBreak.began != nil { self.pause() }
+            }
         }
         network.pathUpdateHandler = { [weak self] path in
             guard path.status == .satisfied else { return }
@@ -273,7 +283,9 @@ final class Player {
         soundBreak.end()
         wantsInCall = soundBreak.isCalling()
         let start = isFinished ? 0 : time
+        time = start
         isPaused = false
+        resumedAt = Date()
         isFinished = false
         if mustReload { return reload(from: start, because: "Play after the page was unloaded") }
         card?.give()
@@ -828,7 +840,7 @@ final class Player {
 
     /// On a locked phone: the chosen video was refused before it was known what comes next.
     private func leaveRefused() {
-        if problem?.isRefused == true && UIApplication.shared.applicationState != .active && refusals < 5 { moveOn() }
+        if problem?.isRefused == true && !isPaused && UIApplication.shared.applicationState != .active && refusals < 5 { moveOn() }
     }
 
     /// Only now it is known whose video this is. A change made before that was meant for this channel.
@@ -923,6 +935,11 @@ final class Player {
 
     private func received(_ message: [String: Any]) {
         TestSupport.heard(message)
+        // About a video that the app has left since then.
+        if message["ended"] != nil, let id = message["id"] as? String, id != video?.id {
+            if message["slept"] != nil { page.run(sleepCode) }
+            return
+        }
         if message["ready"] != nil {
             if let visitor = message["visitor"] as? String, !visitor.isEmpty { YouTube.visitor = visitor }
             if let version = message["version"] as? String, !version.isEmpty { YouTube.siteVersion = version }
@@ -930,9 +947,12 @@ final class Player {
             page.run(sleepCode)
             if !sponsors.parts.isEmpty { sendSponsors() }
             Timings.note("player ready \(Timings.sinceOpening) ms after opening")
+            if message["again"] != nil { pageStartedOver() }
         } else if let state = message["state"] as? [String: Any] {
             update(state)
         } else if let id = message["moved"] as? String {
+            // Closed, or another one chosen, just before this arrived.
+            guard let video, (message["from"] as? String ?? video.id) == video.id else { return }
             if message["over"] != nil { time = length } // Dragged to its end on the lock screen: it counts as watched.
             moved(to: id, skipped: message["skipped"] as? Bool ?? false, back: message["back"] as? Bool ?? false)
         } else if let refusal = message["refused"] as? String {
@@ -950,6 +970,7 @@ final class Player {
         } else if let from = message["sponsor"] as? Double, let until = message["until"] as? Double {
             skipped(from: from, until: until, at: message["at"] as? Double ?? from)
         } else if message["slept"] != nil && message["ended"] == nil {
+            soundBreak.end()
             isPaused = true
             note()
             endAskedTime()
@@ -969,10 +990,23 @@ final class Player {
         } else if message["crashed"] != nil {
             Timings.note("the page was unloaded")
             attempt = 0
-            if video == nil { page.open(Self.placeholder) } else if isPaused { waitToReload() } else { reload(from: time, because: "the page crashed") }
+            if video == nil { page.open(Self.placeholder) } else if isPaused || problem != nil { waitToReload() } else { reload(from: time, because: "the page crashed") }
         } else if let reason = message["offline"] as? String, video != nil {
             stop(with: Problem(title: "No connection to YouTube", detail: reason, isOffline: true))
         }
+    }
+
+    /// YouTube loaded its page again by itself. The new one knows nothing of the video.
+    private func pageStartedOver() {
+        guard video != nil, problem == nil else { return }
+        Timings.note("the page started over (\(whereabouts))")
+        if isPaused { return waitToReload() }
+        hasStarted = false
+        isWaiting = true
+        mustRestore = true
+        attempt = 0
+        askForTime()
+        load(from: time)
     }
 
     private func update(_ state: [String: Any]) {
@@ -984,10 +1018,17 @@ final class Player {
         let wide = state["wide"] as? Double ?? 0
         length = state["length"] as? Double ?? 0
         buffered = state["buffered"] as? Double ?? 0
-        isWaiting = state["waiting"] as? Bool ?? false
+        let waiting = state["waiting"] as? Bool ?? false
+        let starts = !hasStarted && !paused && !waiting && now > 0
+        // You paused before it was heard. The page remembers that also when it had just moved on to this video.
+        if !hasStarted && !isPaused && state["held"] as? Bool == true && Date().timeIntervalSince(resumedAt) > 0.5 {
+            isPaused = true
+            endAskedTime()
+        }
+        isWaiting = waiting || (!hasStarted && !starts && !isPaused)
         isLive = state["live"] as? Bool ?? false
         isBehind = state["behind"] as? Bool ?? false
-        if !hasStarted && !paused && !isWaiting && now > 0 {
+        if starts {
             started()
             // The call came while it was loading. Like music that was playing, it goes on after the call.
             if soundBreak.isCalling() && !wantsInCall { return stopForCall() }
@@ -1023,6 +1064,7 @@ final class Player {
         Timings.note("\(button) pressed outside the app (\(whereabouts))")
         soundBreak.end()
         if button == "pause" {
+            pausedOutside()
             isPaused = true
             note()
             endAskedTime()
@@ -1036,7 +1078,7 @@ final class Player {
         } else {
             isPaused = false
             isFinished = false
-            if !hasStarted { attempt = 0; watchStart(from: time) }
+            if hasStarted { watchResume() } else { attempt = 0; watchStart(from: time) }
         }
     }
 
@@ -1083,11 +1125,20 @@ final class Player {
 
     /// After a long break nobody expects sound to start by itself any more; then "Try again" is there.
     private func internetIsBack() {
-        guard problem?.isOffline == true, Date().timeIntervalSince(offlineSince) < 900 else { return }
+        guard problem?.isOffline == true else { return }
+        guard Date().timeIntervalSince(offlineSince) < 900 else {
+            problem?.detail = "Press Try again when you are back online."
+            return
+        }
+        // Another app is heard by now: it is not interrupted.
+        if !isPaused && soundBreak.othersPlay() { isPaused = true }
         if isPaused {
             // Paused meanwhile: it is ready to go on, but stays quiet.
             problem = nil
             waitToReload()
+        } else if card?.isOurs == true && isAway() {
+            // The app has the buttons and the sound, and has to give them back first.
+            wake { if $0.problem != nil && !$0.isPaused { $0.startAgain() } }
         } else { startAgain() }
     }
 
@@ -1098,6 +1149,6 @@ final class Player {
         // Without internet (no info either) every next one would fail as well.
         // Nor does it help to go on forever when YouTube refuses everything.
         if new.isRefused { refusals += 1 }
-        if UIApplication.shared.applicationState != .active && hasNext && info != nil && refusals < 5 { moveOn() }
+        if UIApplication.shared.applicationState != .active && !isPaused && hasNext && info != nil && refusals < 5 { moveOn() }
     }
 }

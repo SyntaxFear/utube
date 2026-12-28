@@ -251,6 +251,31 @@ import XCTest
         XCTAssertNil(player.soundBreak.began)
     }
 
+    func testStaysQuietWhenItSleptThroughTheLimit() async {
+        var asleep = false
+        player.soundBreak.isAsleep = { _ in asleep }
+        othersPlay = true
+        page.received(["interrupted": true])
+        player.soundBreak.end()
+        player.soundBreak.begin(now: .now.addingTimeInterval(-899.9))
+        await settle(0.02)
+        (asleep, othersPlay) = (true, false)
+        await settle(0.4)
+        XCTAssertTrue(player.isPaused, "nobody expects music after that long")
+        XCTAssertNil(player.soundBreak.began)
+    }
+
+    func testTheInternetComingBackDoesNotStopAnotherApp() {
+        page.received(["offline": "No internet"])
+        othersPlay = true
+        player.loadInfo()
+        let done = expectation(description: "answered")
+        Task { await settle(); done.fulfill() }
+        wait(for: [done], timeout: 2)
+        XCTAssertNil(player.problem)
+        XCTAssertTrue(player.isPaused)
+    }
+
     func testThePageGoingOnByItselfEndsTheBreak() {
         page.received(["interrupted": true])
         XCTAssertNotNil(player.soundBreak.began)
@@ -434,6 +459,19 @@ import XCTest
         plays = false
         XCTAssertFalse(car.pressedInACall(), "no call, so it plays at once")
     }
+    func testPauseTakesBackThePlayDuringTheCall() async {
+        InTheCar.choice = .off
+        isCalling = true
+        XCTAssertTrue(car.pressedInACall())
+        await settle(0.05)
+        car.callOff(because: "test")
+        await settle(0.05)
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 0)
+        XCTAssertFalse(held, "and the app may sleep")
+    }
+
     func testPlayOnThePhoneItselfDuringACallPlays() {
         isCalling = true
         places = []

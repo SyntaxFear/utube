@@ -11,6 +11,8 @@ final class SongPlayer {
     private(set) var song: Song?
     private(set) var isPaused = true
     private(set) var time = 0.0
+    /// Counts up when the place changes by more than playing, for the widget's bar.
+    private(set) var jumps = 0
     var isOpen = false
     var problem: String?
     private(set) var shuffles = false
@@ -50,6 +52,8 @@ final class SongPlayer {
     @ObservationIgnored let soundBreak = SoundBreak()
     /// A button in the car during a call. True when the music waits for the end.
     @ObservationIgnored var waitsForCall: () -> Bool = { false }
+    /// Pause was pressed outside the app.
+    @ObservationIgnored var pausedOutside: () -> Void = {}
     @ObservationIgnored private var buttons: [(MPRemoteCommand, Any)] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
@@ -116,7 +120,7 @@ final class SongPlayer {
     func seek(to seconds: Double) {
         guard let song else { return }
         time = min(max(0, seconds), max(0, song.length - 0.2))
-        if isPaused { tellLockScreen() } else { play(from: time) }
+        if isPaused { jumps += 1; tellLockScreen() } else { play(from: time) }
     }
 
     /// Exact also while the app is not on screen.
@@ -128,12 +132,13 @@ final class SongPlayer {
     private func move(by step: Int) {
         guard !order.isEmpty else { return }
         remember()
+        let old = place
         place += step
         if !order.indices.contains(place) {
             guard repeats != .off else { place = order.count - 1; return }
             place = step > 0 ? 0 : order.count - 1
         }
-        start(tries: order.count, forward: step > 0)
+        if !start(tries: order.count, forward: step > 0, stopsAtEdge: repeats == .off) { place = old }
     }
     /// Plays one from the list of what comes next.
     func jump(to song: Song) {
@@ -168,7 +173,8 @@ final class SongPlayer {
     func removed(_ gone: Song) {
         source.removeAll { $0.id == gone.id }
         if song?.id == gone.id {
-            if order.count > 1 && hasNext { next() } else { close() }
+            if !isPaused && order.count > 1 && hasNext { next() }
+            if song?.id == gone.id { close() } // Paused, or nothing else can be played.
         }
         order.removeAll { $0.id == gone.id }
         place = order.firstIndex { $0.id == song?.id } ?? 0
@@ -177,16 +183,21 @@ final class SongPlayer {
     // MARK: Inside
 
     /// Opens the song at `place`. One that can't be opened is passed over.
-    private func start(tries: Int, forward: Bool = true) {
-        guard order.indices.contains(place) else { return }
+    /// False when the list ended before one was found, and nothing changed.
+    @discardableResult
+    private func start(tries: Int, forward: Bool = true, stopsAtEdge: Bool = false) -> Bool {
+        guard order.indices.contains(place) else { return false }
         let new = order[place]
         do { file = try AVAudioFile(forReading: store.file(of: new)) } catch {
             if tries > 1 {
-                place = (place + (forward ? 1 : -1) + order.count) % order.count
-                return start(tries: tries - 1, forward: forward)
+                let new = place + (forward ? 1 : -1)
+                if stopsAtEdge && !order.indices.contains(new) { return false }
+                place = (new + order.count) % order.count
+                return start(tries: tries - 1, forward: forward, stopsAtEdge: stopsAtEdge)
             }
             problem = "This file can't be played. It may have been moved or deleted."
-            return close()
+            close()
+            return true
         }
         if song == nil { takesOver(); takeButtons(); takeButtonsAgain() }
         song = new
@@ -194,6 +205,7 @@ final class SongPlayer {
         useSpeed()
         play(from: resumePoint(for: new))
         playsNow(new)
+        return true
     }
 
     private func play(from seconds: Double) {
@@ -204,6 +216,10 @@ final class SongPlayer {
         chain.fit(file.processingFormat)
         let rate = file.processingFormat.sampleRate
         let first = AVAudioFramePosition(min(max(0, seconds), Double(file.length) / rate - 0.05) * rate)
+        // Known also when iOS refuses the sound, so that it goes on from here later.
+        begin = Double(max(0, first)) / rate
+        (time, lastNow) = (begin, begin)
+        jumps += 1
         do {
             // Said again each time, because the YouTube player's page has settings of its own.
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
@@ -220,9 +236,6 @@ final class SongPlayer {
             Task { @MainActor in self?.ended(mine) }
         }
         chain.song.play()
-        begin = Double(max(0, first)) / rate
-        time = begin
-        lastNow = begin
         isPaused = false
         soundBreak.end()
         tick()
@@ -240,7 +253,10 @@ final class SongPlayer {
             return slept()
         }
         if repeats == .one { return play(from: 0) }
-        if place + 1 < order.count || repeats == .all { return next() }
+        if place + 1 < order.count || repeats == .all {
+            next()
+            if turn != which { return } // Else the files after it are gone, and it ends here.
+        }
         isPaused = true
         chain.engine.pause()
         tellLockScreen()
@@ -255,10 +271,13 @@ final class SongPlayer {
     private func tick() {
         clock?.cancel()
         clock = Task { [weak self] in
+            var beats = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, !self.isPaused, !Task.isCancelled else { return }
                 self.lastNow = self.now
+                beats += 1
+                if beats % 60 == 0 { self.remember() } // Every 15 seconds, in case iOS closes the app.
                 // Nobody sees it in the background, and redrawing costs battery.
                 if UIApplication.shared.applicationState != .background { self.time = self.lastNow }
             }
@@ -267,7 +286,7 @@ final class SongPlayer {
 
     // MARK: Long recordings go on where you stopped
 
-    private func resumePoint(for song: Song) -> Double {
+    func resumePoint(for song: Song) -> Double {
         let old = (UserDefaults.standard.dictionary(forKey: "songPlaces") as? [String: Double])?[song.id] ?? 0
         return song.length > 420 && old > 15 && old < song.length * 0.95 ? old : 0
     }
@@ -326,7 +345,7 @@ final class SongPlayer {
         /// Only what would start the sound can have to wait.
         func waits(_ player: SongPlayer) -> Bool { player.isPaused && player.waitsForCall() }
         on(center.playCommand) { player, _ in if !waits(player) { player.resume() } }
-        on(center.pauseCommand) { player, _ in player.pause() }
+        on(center.pauseCommand) { player, _ in player.pausedOutside(); player.pause() }
         on(center.togglePlayPauseCommand) { player, _ in if !waits(player) { player.togglePlay() } }
         on(center.nextTrackCommand) { player, _ in if !waits(player) { player.next() } }
         on(center.previousTrackCommand) { player, _ in if !waits(player) { player.previous() } }

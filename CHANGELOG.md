@@ -1,5 +1,16 @@
 # What changed
 
+## 3.14
+- **The widget tells the truth:** it no longer shows Pause for hours after iOS closed the app, and never mixes two videos. Pause on the widget never starts the music
+- Fixed: a pause just while the next video loads was forgotten, and sound started some seconds later
+- Fixed: a video that got stuck, or a page that started over, looked as if it was playing. Now it is loaded again
+- Fixed: a sleep timer that ran out during a call was lost, and the music played on after it
+- Fixed: music could start hours after another app had interrupted it
+- Fixed: UTube could stop another app's music when you left it or when the internet came back
+- Pause during a call takes back a Play that was waiting for its end
+- Offline: "Only on Wi‑Fi" also holds when Wi‑Fi goes away in the middle, a damaged file no longer removes your downloads, deleting a paused song starts nothing, and long recordings keep their place if iOS closes the app
+- Auto-download leaves out very long videos (more than 150 MB), because unpacking them can make iOS close the app
+
 ## 3.13
 - **Auto-download:** the sound of videos you watch stays on the phone for offline. It is on at first, works only on Wi‑Fi and keeps the newest 200. Change it, or switch it off, in Offline with the arrow button
 - What you downloaded yourself is never removed by it, and a video you remove stays away until you watch it again

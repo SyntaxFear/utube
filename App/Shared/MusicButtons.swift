@@ -3,7 +3,7 @@ import AppIntents
 /// The buttons on the widget. iOS runs these inside the app itself, also while it is in the background,
 /// so the music changes without the app opening.
 @MainActor enum MusicButtons {
-    enum Press: Sendable, Equatable { case previous, playPause, next, back, ahead, sleep, speed, jump(String) }
+    enum Press: Sendable, Equatable { case previous, play, pause, next, back, ahead, sleep, speed, jump(String) }
     /// Set by the app. False: this can only go on with the app on screen.
     static var press: (Press) async -> Bool = { _ in true }
     static var open: () -> Void = {}
@@ -31,7 +31,11 @@ struct PlayPauseButton: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play or pause"
     static let isDiscoverable = false
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
-    @MainActor func perform() async throws -> some IntentResult { try await run(.playPause) }
+    /// What the button showed. The widget can be behind, and Pause must never start the music.
+    @Parameter(title: "Play") var plays: Bool
+    init() {}
+    init(plays: Bool) { self.plays = plays }
+    @MainActor func perform() async throws -> some IntentResult { try await run(plays ? .play : .pause) }
 }
 struct NextButton: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Next"

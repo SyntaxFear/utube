@@ -168,7 +168,7 @@ struct VideoRow: View {
                     .overlay {
                         if isPlaying {
                             Image(systemName: "waveform").font(.title2.bold()).foregroundStyle(.white)
-                                .symbolEffect(.variableColor.iterative, isActive: !player.isPaused)
+                                .symbolEffect(.variableColor.iterative, isActive: player.isHeard)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity).background(.black.opacity(0.45))
                         }
                     }

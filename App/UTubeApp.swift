@@ -36,10 +36,15 @@ struct UTubeApp: App {
         let youtubeOffline = YouTubeOffline()
         // Auto-download follows the watch history, and hears about every change to it.
         youtubeOffline.history = { [weak library] in library?.watched ?? [] }
-        library.noted = { [weak youtubeOffline] in youtubeOffline?.noted($0) }
+        youtubeOffline.knowsHistory = { [weak library] in library?.isRead ?? false }
+        if library.wasBroken { youtubeOffline.keepAll() } // Without the history, Auto-download would remove everything.
         youtubeOffline.autoChanged() // In case something watched before is not on the phone yet.
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak youtubeOffline] _ in
-            MainActor.assumeIsolated { youtubeOffline?.autoChanged() } // Opened again: Wi‑Fi or the internet may be back.
+        youtubeOffline.goOn()
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak youtubeOffline, weak library] _ in
+            MainActor.assumeIsolated {
+                library?.readAgain()
+                youtubeOffline?.autoChanged() // Opened again: Wi‑Fi or the internet may be back.
+            }
         }
         // YouTube and your own music never play at the same time.
         player.takesOver = { songs.close() }
@@ -47,7 +52,13 @@ struct UTubeApp: App {
         songs.letsGo = { player.comeBack() }
         let sleep = SleepTimer()
         sleep.changed = { player.sleep(at: sleep.ends, atEnd: sleep.choice == .end); songs.stopsAtEnd = sleep.choice == .end }
-        sleep.stop = { if player.video != nil && !player.isPaused { player.pause() }; Task { await songs.fadeOut() } }
+        sleep.stop = {
+            // Interrupted by a call or another app: it must not come back after that.
+            player.soundBreak.end()
+            songs.soundBreak.end()
+            if player.video != nil && !player.isPaused { player.pause() }
+            Task { await songs.fadeOut() }
+        }
         player.slept = { sleep.finished() }
         songs.slept = { sleep.finished() }
         player.playsNow = { LatestNote.write($0) }
@@ -59,10 +70,22 @@ struct UTubeApp: App {
         MusicButtons.press = { await remote.press($0) }
         MusicButtons.open = { remote.goOn() }
         let card = PausedCard()
-        card.pressed = { if player.video == nil { remote.pressedWithNothingLoaded($0) } else { player.pressed($0) } }
+        card.pressed = {
+            if $0 == .pause { InTheCar.shared.callOff(because: "Pause") }
+            if player.video == nil { remote.pressedWithNothingLoaded($0) } else { player.pressed($0) }
+        }
         player.card = card
         // iOS may have started the app only because Play was pressed in the car.
-        if let last = Latest.load() { card.standBy(.init(title: last.title, artist: last.subtitle, length: last.length ?? 0, position: last.position ?? 0, picture: last.picture)) }
+        if let last = Latest.load(), let place = remote.place(of: last) {
+            card.standBy(.init(title: last.title, artist: last.subtitle, length: last.length ?? 0, position: place, picture: last.picture))
+        }
+        library.noted = { [weak library, weak youtubeOffline] in
+            youtubeOffline?.noted($0)
+            // Cleared: nothing is left to go on with.
+            if $0 == nil, library?.watched.isEmpty == true, player.video == nil, Latest.load()?.kind == .video { LatestNote.forget() }
+        }
+        youtubeOffline.isPlaying = { songs.song?.id == $0 }
+        youtubeOffline.removed = { songs.removed($0) }
         InTheCar.shared.isPlaying = { remote.plays }
         InTheCar.shared.goOn = { await remote.playLast() }
         InTheCar.shared.hold = { card.hold() }
@@ -70,10 +93,12 @@ struct UTubeApp: App {
         InTheCar.shared.callOff = { if player.video != nil && !player.isPaused { player.pause() } }
         player.waitsForCall = { InTheCar.shared.pressedInACall() }
         songs.waitsForCall = { InTheCar.shared.pressedInACall() }
+        player.pausedOutside = { InTheCar.shared.callOff(because: "Pause") }
+        songs.pausedOutside = { InTheCar.shared.callOff(because: "Pause") }
         InTheCar.shared.answered = { if $0 != .cancel { remote.goOn(again: $0 == .again) } }
         InTheCar.shared.start()
         LatestNote.current = { remote.facts(for: $0) }
-        LatestNote.set(.init())
+        remote.tell()
         remote.watch()
         self.remote = remote
         _sleep = State(initialValue: sleep)

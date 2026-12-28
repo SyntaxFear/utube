@@ -19,6 +19,7 @@
   let sleepAt = null; // The time to stop by itself.
   let sleepAtEnd = false;
   let isOver = false; // Its end was jumped to, so the video is over although it stands before that.
+  let held = false; // Paused by you or the sleep timer, also while it still loads. Then nothing starts by itself.
   let sponsors = { id: null, parts: [] }; // { from, until, length, done } in seconds.
 
   const { play } = HTMLMediaElement.prototype;
@@ -83,7 +84,7 @@
     seek(0);
   }
   function load(id, start) {
-    isOver = false;
+    isOver = held = false;
     taken(false);
     isRunning = false;
     if (id !== wanted) sponsors = { id: null, parts: [] }; // Its own come from the app, and nothing counts as jumped over yet.
@@ -108,6 +109,7 @@
     if (!finish()) { youTube().pauseVideo(); endFiller(); }
   }
   const resume = () => {
+    held = false;
     taken(false);
     if (video()?.ended || isOver) restart();
     youTube()?.playVideo();
@@ -125,24 +127,26 @@
     const v = video();
     if (!wasRefused) before = { id: wanted, start: v && !v.ended && !isOver && v.duration > 420 ? v.currentTime : 0, speed: v?.playbackRate };
     const over = isOver;
+    const from = wanted;
     load(id, start);
     hurry(speed);
     skipsFailures = true;
-    tell({ moved: id, skipped: wasRefused, ...(over && { over }) });
+    tell({ moved: id, from, skipped: wasRefused, ...(over && { over }) });
     return true;
   }
   function goBack() {
-    if (isOver) return resume(); // Nothing came after it, so it begins again.
+    if (isOver || video()?.ended) return resume(); // Nothing came after it, so it begins again.
     // Five seconds in, Previous means "from the start". A live stream has no start to go to.
     const isLive = !!youTube()?.getVideoData?.().isLive;
     // An opening that was jumped over doesn't count as heard.
     const opening = sponsors.id === wanted ? sponsors.parts.find((p) => p.done && p.from < 1)?.until ?? 0 : 0;
     if (isLive ? !before : !before || video()?.currentTime > opening + 5) return isLive ? undefined : restart();
     const { id, start, speed } = before;
+    const from = wanted;
     before = null;
     load(id, start);
     hurry(speed);
-    tell({ moved: id, back: true });
+    tell({ moved: id, from, back: true });
   }
 
   // The page must not hear that a video ended, or it opens its own next one.
@@ -154,9 +158,9 @@
   }, true);
   // The next one starts, or it stops here. Says whether it goes on.
   function finish() {
-    if (sleepAtEnd) { sleepAtEnd = false; tell({ ended: true, slept: true }); return false; }
+    if (sleepAtEnd) { sleepAtEnd = false; tell({ ended: true, id: wanted, slept: true }); return false; }
     if (mayMoveOn && goNext()) return true;
-    tell({ ended: true });
+    tell({ ended: true, id: wanted });
     return false;
   }
 
@@ -179,7 +183,7 @@
   window.quietPlayer = {
     load, seek, resume, goNext, goBack,
     beginAfresh: () => { beginsAfresh = true; },
-    pause: () => { taken(false); youTube()?.pauseVideo(); endFiller(); },
+    pause: () => { held = true; taken(false); youTube()?.pauseVideo(); endFiller(); },
     // Closed by the user: from here nothing may start by itself again.
     stop: () => { taken(false); youTube()?.pauseVideo(); endFiller(); wanted = before = null; after = []; },
     around: (previous, next, automatic) => { before = previous; after = next; mayMoveOn = automatic; },
@@ -228,7 +232,7 @@
   function taken(value) { isTaken = value; background()?.taken(value); }
   function pausePressed() {
     if (isTaken) return;
-    const really = () => { pressEnds = null; taken(false); youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); };
+    const really = () => { pressEnds = null; held = true; taken(false); youTube()?.pauseVideo(); endFiller(); tell({ pressed: 'pause' }); };
     if (!isRunning) return really();
     taken(true); // Until it is known, nothing may start it again.
     clearTimeout(pressEnds);
@@ -240,7 +244,7 @@
     if (!pressEnds) return;
     clearTimeout(pressEnds);
     pressEnds = null;
-    if (!background()?.byIOS(event.target)) { taken(false); return tell({ pressed: 'pause' }); }
+    if (!background()?.byIOS(event.target)) { held = true; taken(false); return tell({ pressed: 'pause' }); }
     endFiller();
     tell({ interrupted: true });
   }, true);
@@ -287,6 +291,8 @@
   // Tells the app what is going on, a few times a second, but only when something changed.
   let ready = false;
   let last = '';
+  let place = -1; // Where it was, and since when.
+  let since = 0;
   function report() {
     const player = youTube();
     if (!ready && player?.loadVideoById && player.getVideoData && window.ytcfg?.get('INNERTUBE_CONTEXT')) {
@@ -299,6 +305,7 @@
     window._lact = Date.now();
     if (sleepAt && Date.now() >= sleepAt) {
       sleepAt = null;
+      held = true;
       player.pauseVideo();
       endFiller();
       tell({ slept: true });
@@ -310,7 +317,7 @@
     if (answer?.videoDetails?.videoId !== wanted && player.getVideoData().video_id !== wanted) return;
     if (status && status.status !== 'OK' && failedId !== wanted) {
       failedId = wanted;
-      if (skipsFailures && skipped < 5) {
+      if (skipsFailures && !held && skipped < 5) {
         skipped++;
         if (goNext()) return;
       }
@@ -322,10 +329,13 @@
     }
     if (!v) return;
     if (!v.paused && v.currentTime > 0 && v.readyState > 2) skipped = 0;
+    // Neither paused nor out of data, but standing still: that is waiting too, and the app then loads it again.
+    if (v.paused || v.ended || v.currentTime !== place) { place = v.currentTime; since = Date.now(); }
+    const isStuck = Date.now() - since > 3000;
     const buffered = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
     const state = {
       id: wanted, time: v.currentTime, length: Number.isFinite(v.duration) ? v.duration : 0, buffered,
-      paused: v.paused, waiting: !v.paused && v.readyState < 3, wide: v.videoWidth, high: v.videoHeight,
+      paused: v.paused, held, waiting: !v.paused && (v.readyState < 3 || isStuck), wide: v.videoWidth, high: v.videoHeight,
       live: !!player.getVideoData().isLive, behind: player.isAtLiveHead?.() === false,
     };
     const text = JSON.stringify(state);
