@@ -55,8 +55,8 @@ import XCTest
         XCTAssertFalse(note.plays(at: now.addingTimeInterval(121)), "100 seconds at double speed, and a little more")
         XCTAssertFalse(note.plays(at: now.addingTimeInterval(-3600)), "the clock was set back")
         (note.position, note.length) = (0, 0)
-        XCTAssertTrue(note.plays(at: now.addingTimeInterval(60)), "still loading")
-        XCTAssertFalse(note.plays(at: now.addingTimeInterval(130)), "it never started")
+        XCTAssertTrue(note.plays(at: now.addingTimeInterval(30)), "still loading")
+        XCTAssertFalse(note.plays(at: now.addingTimeInterval(50)), "it never started")
         note.isLive = true
         XCTAssertTrue(note.plays(at: now.addingTimeInterval(3600)))
         note.isPlaying = false

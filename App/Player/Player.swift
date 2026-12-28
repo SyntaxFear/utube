@@ -369,6 +369,19 @@ final class Player {
         guard video != nil, isPaused || problem != nil else { return }
         wake { $0.problem != nil ? $0.tryAgain() : $0.resume() }
     }
+    /// Play on the widget. Also when it should play already but nothing is heard, or when it never started.
+    func startOver() {
+        let start = time
+        wake { player in
+            if player.problem != nil { return player.tryAgain() }
+            if player.hasStarted || player.mustReload || player.isFinished { return player.resume() }
+            player.isPaused = false
+            player.resumedAt = Date()
+            player.attempt = 0
+            player.askedAt = Date()
+            if player.page.isReady { player.load(from: start) } else { player.reload(from: start, because: "Play, but nothing was heard") }
+        }
+    }
     private func goOn(afterBreak began: Date) {
         guard let video, isPaused else { return }
         if problem != nil || mustReload { return goOnFromOutside() }

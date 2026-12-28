@@ -69,6 +69,48 @@ import XCTest
         XCTAssertFalse(player.isPaused)
     }
 
+    // MARK: Play on the widget, as an iPhone's log showed it fail
+
+    private func remote() -> WidgetRemote {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = SongStore(folder: folder.appending(path: "Music"), support: folder)
+        return WidgetRemote(player: player, songs: SongPlayer(store: store, equalizer: Equalizer()), store: store,
+                            saved: YouTubeOffline(folder: folder.appending(path: "YouTube")), library: Library(folder: folder), sleep: SleepTimer())
+    }
+    func testPlayOnTheWidgetStartsWhatOnlySeemsToPlay() async {
+        XCTAssertFalse(player.isPaused)
+        let press = Task { await remote().press(.play) }
+        await settle(2)
+        XCTAssertEqual(page.count("quietPlayer.resume()"), 1, "it stood still, so Play really plays")
+        page.plays("a", at: 51)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+    }
+    func testPlayOnTheWidgetLoadsAgainWhatNeverStarted() async {
+        player.play(Video(id: "b", title: "Next", length: "3:00"), open: false)
+        let loads = page.count("load(\"b\"")
+        let press = Task { await remote().press(.play) }
+        await settle()
+        XCTAssertEqual(page.count("load(\"b\""), loads + 1)
+        page.plays("b", at: 1)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+    }
+    func testPlayOnTheWidgetSaysWhenNothingStarts() async {
+        player.pause()
+        let worked = await remote().press(.play)
+        XCTAssertFalse(worked, "so that the app opens")
+        XCTAssertTrue(player.isPaused, "and the widget doesn't say that it plays")
+    }
+    func testPlayOnTheWidgetLeavesAMovingVideoAlone() async {
+        let press = Task { await remote().press(.play) }
+        await settle()
+        page.plays("a", at: 50.4)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+        XCTAssertEqual(page.count("quietPlayer.resume()"), 0)
+    }
+
     func testTheButtonsStayWithThePageWhileTheAppIsOpen() {
         isAway = false
         player.pause()

@@ -80,20 +80,23 @@ import UIKit
         if songs.song == nil && player.video == nil {
             // iOS closed the app since then.
             if button == .sleep || button == .speed || button == .pause { return true }
-            guard await playLast() else { return false }
+            guard await playLast() else {
+                // It didn't start in the background. Paused, so that opening the app starts it, and the widget doesn't say it plays.
+                if player.video != nil, player.soundBreak.began == nil { player.pause() }
+                return false
+            }
             if button == .play { return true }
         }
         switch button {
         case .sleep: sleep.set(sleep.choice == nil ? .minutes(30) : nil); return true
         case .speed: changeSpeed(); return true
-        case .play where plays: return true
         case .pause: pause(); return true
         default: break
         }
         if songs.song != nil {
             switch button {
             case .previous: songs.previous()
-            case .play: songs.resume()
+            case .play: if songs.isPaused || !songs.isRunning { songs.resume() }
             case .next: songs.next()
             case .back: songs.seek(to: songs.place(after: -15))
             case .ahead: songs.seek(to: songs.place(after: 15))
@@ -102,15 +105,18 @@ import UIKit
             }
             return true
         }
-        let (old, time, played) = (player.video?.id, player.time, plays)
+        let (old, time, played) = (player.video?.id, player.time, plays && button != .play)
         var changed: () -> Bool = { true }
         switch button {
         case .previous:
             player.previous()
             changed = { [player] in player.video?.id != old || player.time < time || time < 1 }
         case .play:
-            if player.isPaused { player.pressed(.play) } else { player.togglePlay() }
-            if player.isPaused { return true }
+            // The app can believe that it plays while nothing is heard: iOS put it to sleep while the video was
+            // loading, or in the middle. Only a moving video counts.
+            if plays, player.hasStarted, await moves() { return true }
+            if player.waitsForCall() { return true }
+            player.startOver()
             changed = { [player] in player.time != time }
         case .next:
             guard let new = player.upcoming.first else { return true }
@@ -128,7 +134,7 @@ import UIKit
         case .ahead: player.seek(to: time + 15); return true
         case .sleep, .speed, .pause: return true
         }
-        let start = Task { await starts(changed) }
+        let start = Task { await starts(changed, within: button == .play ? 15 : 7) }
         // While it plays the app is awake anyway. The widget is drawn only after the answer, so answer at once.
         if played {
             Task {
@@ -141,6 +147,16 @@ import UIKit
         if await start.value { return true }
         // It didn't start in the background. Paused, so that opening the app starts it. Unless a call came first.
         if player.soundBreak.began == nil { player.pause() }
+        return false
+    }
+
+    /// Whether the video really goes on. The page says where it is a few times a second.
+    private func moves() async -> Bool {
+        let (time, end) = (player.time, Date().addingTimeInterval(1.5))
+        while Date() < end {
+            if player.time != time { return player.isHeard }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
         return false
     }
 

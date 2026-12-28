@@ -28,7 +28,7 @@ struct Latest: Codable, Equatable {
     /// out: a little after the end, or soon when it never really started.
     var runsOut: Date? {
         guard isPlaying == true, let noted else { return nil }
-        guard let length, length > 1 else { return noted.addingTimeInterval(isLive == true ? 4 * 3600 : 120) }
+        guard let length, length > 1 else { return noted.addingTimeInterval(isLive == true ? 4 * 3600 : 45) }
         return noted.addingTimeInterval(max(0, length - (position ?? 0)) / max(0.25, speed ?? 1) + 20)
     }
     func plays(at date: Date) -> Bool {
@@ -36,6 +36,9 @@ struct Latest: Codable, Equatable {
         guard let noted, let runsOut else { return true }
         return date < runsOut && date > noted.addingTimeInterval(-60) // Before it: the phone's clock was set back.
     }
+
+    /// Asked to play, but not heard yet.
+    func starts(at date: Date) -> Bool { plays(at: date) && isLive != true && noted != nil && (length ?? 0) <= 1 }
 
     func position(at date: Date) -> Double {
         let start = position ?? 0

@@ -58,6 +58,7 @@ struct ContinueView: View {
     let latest: Latest?
     let date: Date
     private var title: String { latest?.title ?? "Nothing played yet" }
+    private var subtitle: String? { latest?.starts(at: date) == true ? "Starting…" : latest?.subtitle }
 
     var body: some View {
         switch family {
@@ -79,7 +80,7 @@ struct ContinueView: View {
                 picture.frame(width: 122, height: 122).clipShape(.rect(cornerRadius: 16))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline).lineLimit(2)
-                    if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    if let text = subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                     Spacer(minLength: 4)
                     bar
                     HStack(spacing: 0) {
@@ -162,7 +163,7 @@ struct ContinueView: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.title3.weight(.semibold)).lineLimit(2)
-            if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+            if let text = subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
         }
     }
     private var allButtons: some View {
