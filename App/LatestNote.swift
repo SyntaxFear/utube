@@ -7,22 +7,33 @@ import WidgetKit
     /// What changes while the same thing plays.
     struct Facts {
         var isPlaying = false
+        /// Of what is loaded. Nil: nothing is.
+        var title: String?
         var sleeps = false
         /// Nil: nothing is loaded, and what the widget showed last stays.
         var next: [String]?
         var position = 0.0, length = 0.0, speed = 1.0
+        var isLive = false
+        /// Nothing is loaded: where Play would go on.
+        var goesOnAt: Double?
         var at = Date()
 
         /// The bar moves on by itself, so only a jump counts.
         func isLike(_ old: Facts) -> Bool {
             let expected = old.position + (old.isPlaying ? at.timeIntervalSince(old.at) * old.speed : 0)
-            return isPlaying == old.isPlaying && sleeps == old.sleeps && next == old.next && speed == old.speed
+            return isPlaying == old.isPlaying && title == old.title && isLive == old.isLive && sleeps == old.sleeps && next == old.next && speed == old.speed
                 && abs(length - old.length) < 1 && abs(position - expected) < 3
         }
         func put(in note: inout Latest) {
             (note.isPlaying, note.sleeps) = (isPlaying, sleeps)
-            guard let next else { return }
-            (note.next, note.position, note.length, note.speed, note.noted) = (next, position, length, speed, at)
+            guard let next else {
+                if let goesOnAt { note.position = goesOnAt }
+                return
+            }
+            // The note can still be about the one before. Then this one's place says nothing.
+            let isSame = title == nil || title == note.title
+            (note.next, note.position, note.length, note.speed, note.noted) = (next, isSame ? position : 0, isSame ? length : 0, speed, at)
+            note.isLive = isLive
         }
     }
     private static var facts: Facts?
@@ -31,10 +42,11 @@ import WidgetKit
 
     static func set(_ new: Facts) {
         if let facts, new.isLike(facts) { return }
-        facts = new
+        facts = nil // Only what was really saved counts as said.
         guard var note = Latest.load() else { return }
         new.put(in: &note)
-        note.save()
+        guard note.save() else { return Timings.note("the widget's note could not be saved") }
+        facts = new
         WidgetCenter.shared.reloadAllTimelines()
     }
     /// The Home Screen can keep the look from before a press until something else happens. A second drawing
@@ -51,11 +63,19 @@ import WidgetKit
         }
     }
 
+    /// The history was cleared, and with it what Play would go on with.
+    static func forget() {
+        last?.cancel()
+        facts = nil
+        Latest.forget()
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
     /// The title and picture of what was just started are saved too.
     static func finished() async { await last?.value }
 
     static func write(_ video: Video) {
-        write(Latest(kind: .video, title: video.title, subtitle: video.channel)) { (try? await URLSession.shared.data(from: video.thumbnail))?.0 }
+        write(Latest(kind: .video, title: video.title, subtitle: video.channel)) { (try? await URLSession.shared.data(for: URLRequest(url: video.thumbnail, timeoutInterval: 5)))?.0 }
     }
     static func write(_ song: Song, picture: URL) {
         UserDefaults.standard.set(song.id, forKey: "lastSong")
@@ -85,7 +105,7 @@ import WidgetKit
             let now = current(note.title)
             facts = now
             now.put(in: &note)
-            if !note.save() { Timings.note("the widget's note could not be saved") }
+            if !note.save() { facts = nil; Timings.note("the widget's note could not be saved") }
             WidgetCenter.shared.reloadAllTimelines()
         }
     }

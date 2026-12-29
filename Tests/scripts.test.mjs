@@ -187,7 +187,7 @@ test('the app hears about changes, and only about changes', () => {
   const run = playerPage();
   run(`tick(); quietPlayer.load('a')`);
   const state = JSON.parse(run('tick()'))[0].state;
-  assert.deepEqual(state, { id: 'a', time: 0, length: 100, buffered: 30, paused: false, waiting: false, wide: 16, high: 9, live: false, behind: false });
+  assert.deepEqual(state, { id: 'a', time: 0, length: 100, buffered: 30, paused: false, held: false, waiting: false, wide: 16, high: 9, live: false, behind: false });
   assert.equal(run('tick()'), '[]');
   run('quietPlayer.pause()');
   assert.equal(JSON.parse(run('tick()'))[0].state.paused, true);
@@ -198,17 +198,17 @@ test('at the end the next video starts inside the page, and YouTube never hears 
   run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true)`);
   assert.equal(run('end()'), true);
   assert.equal(run('id'), 'b');
-  assert.equal(run('JSON.stringify(told)'), '[{"moved":"b","skipped":false}]');
+  assert.equal(run('JSON.stringify(told)'), '[{"moved":"b","from":"a","skipped":false}]');
   run(`v.currentTime = 2; told = []; handlers.previoustrack()`);
   assert.equal(run('id'), 'a');
-  assert.equal(run('JSON.stringify(told)'), '[{"moved":"a","back":true}]');
+  assert.equal(run('JSON.stringify(told)'), '[{"moved":"a","from":"b","back":true}]');
 });
 
 test('without a next video it stops, and play starts it again from the beginning', () => {
   const run = playerPage();
   run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [])`);
   assert.equal(run('end()'), true);
-  assert.equal(run('JSON.stringify(told)'), '[{"ended":true}]');
+  assert.equal(run('JSON.stringify(told)'), '[{"ended":true,"id":"a"}]');
   run(`v.currentTime = 100; v.paused = true; handlers.play()`);
   assert.equal(run('v.currentTime'), 0);
   assert.equal(run('v.paused'), false);
@@ -249,7 +249,7 @@ test('moving on passes over videos that cannot be played, and previous still fin
   const run = playerPage();
   run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'bad', start: 0 }, { id: 'c', start: 0 }], true); end(); status = 'ERROR';`);
   assert.equal(run('id'), 'bad');
-  assert.equal(run('tick()'), '[{"moved":"c","skipped":true}]');
+  assert.equal(run('tick()'), '[{"moved":"c","from":"bad","skipped":true}]');
   run(`status = 'OK'; v.currentTime = 1; handlers.previoustrack()`);
   assert.equal(run('id'), 'a');
 });
@@ -265,7 +265,7 @@ test('Next on the lock screen without a next video changes nothing', () => {
 test('with automatic next switched off it stops at the end, but the Next button still works', () => {
   const run = playerPage();
   run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], false); end()`);
-  assert.equal(run('JSON.stringify(told)'), '[{"ended":true}]');
+  assert.equal(run('JSON.stringify(told)'), '[{"ended":true,"id":"a"}]');
   assert.equal(run('id'), 'a');
   run('handlers.nexttrack()');
   assert.equal(run('id'), 'b');
@@ -507,4 +507,35 @@ test('dragged to the end on the lock screen, the app hears that it is over', () 
   const run = playerPage();
   run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }], true); v.duration = 600; told = []; handlers.seekto({ seekTime: 600 })`);
   assert.ok(run('JSON.stringify(told)').includes('"over":true'));
+});
+
+test('a pause while the next video loads is not forgotten, and nothing else starts after it', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around(null, [{ id: 'b', start: 0 }, { id: 'c', start: 0 }], true); quietPlayer.goNext(); quietPlayer.pause()`);
+  assert.equal(JSON.parse(run('tick()'))[0].state.held, true);
+  run(`status = 'ERROR'`);
+  assert.equal(JSON.parse(run('tick()'))[0].failed, 'b', 'YouTube refuses it now, but you wanted silence');
+  assert.equal(run('v.paused'), true);
+  run(`status = 'OK'; quietPlayer.resume()`);
+  assert.equal(JSON.parse(run('tick()'))[0].state.held, false);
+});
+
+test('a video that stands still says that it waits', () => {
+  const run = playerPage();
+  run(`var time = 1000; Date = class { static now() { return time; } }; tick(); quietPlayer.load('a'); v.currentTime = 5; tick(); time += 2900`);
+  assert.equal(run('tick()'), '[]');
+  run('time += 200');
+  assert.equal(JSON.parse(run('tick()'))[0].state.waiting, true);
+  run('v.currentTime = 5.2');
+  assert.equal(JSON.parse(run('tick()'))[0].state.waiting, false);
+  run(`quietPlayer.pause(); tick(); time += 60000`);
+  assert.equal(run('tick()'), '[]', 'paused is not stuck');
+});
+
+test('Previous after the last video ended plays it again', () => {
+  const run = playerPage();
+  run(`tick(); quietPlayer.load('a'); quietPlayer.around({ id: 'z', start: 0 }, [], true); v.currentTime = 100; end(); v.paused = true; quietPlayer.goBack()`);
+  assert.equal(run('v.paused'), false);
+  assert.equal(run('v.currentTime'), 0);
+  assert.equal(run('id'), 'a');
 });

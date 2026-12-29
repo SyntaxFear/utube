@@ -82,6 +82,50 @@ import XCTest
         player.skips = [.sponsor]
     }
 
+    // MARK: Paused stays paused
+
+    private func says(_ id: String, held: Bool) {
+        page.says(["state": ["id": id, "time": 0.0, "length": 200.0, "buffered": 0.0, "paused": true, "held": held, "waiting": false, "wide": 16.0, "high": 9.0]])
+    }
+    func testAPauseJustBeforeTheNextOneArrivesIsKept() async {
+        await start("a")
+        player.next()
+        player.pause()
+        page.says(["moved": "s1", "from": "a", "skipped": false])
+        XCTAssertFalse(player.isPaused)
+        says("s1", held: true)
+        XCTAssertTrue(player.isPaused)
+        page.says(["failed": "s1", "reason": "Gone"])
+        XCTAssertEqual(player.video?.id, "s1", "a refusal starts nothing else then")
+    }
+    func testLoadingIsNotHeard() async {
+        player.play(video("a"), open: false)
+        says("a", held: false)
+        XCTAssertTrue(player.isWaiting)
+        XCTAssertFalse(player.isHeard)
+        page.plays("a", at: 1)
+        XCTAssertTrue(player.isHeard)
+        page.plays("a", at: 2, waiting: true)
+        XCTAssertFalse(player.isHeard)
+    }
+    func testLateNewsOfAnotherVideoIsIgnored() async {
+        await start("a")
+        player.play(video("x"), open: false)
+        page.says(["moved": "s1", "from": "a", "skipped": false])
+        XCTAssertEqual(player.video?.id, "x")
+        page.says(["ended": true, "id": "a"])
+        XCTAssertFalse(player.isFinished)
+        player.close()
+        page.says(["moved": "s1", "from": "x", "skipped": false])
+        XCTAssertNil(player.video, "closed stays closed")
+    }
+    func testAPageThatStartsOverGetsItsVideoAgain() async {
+        await start("a", at: 70)
+        page.says(["ready": true, "again": true])
+        XCTAssertTrue(page.lastLoad.contains("load(\"a\", 70"))
+        XCTAssertFalse(player.isHeard)
+    }
+
     // MARK: Your rules
 
     private let one = Channel(id: "UC1", name: "One"), two = Channel(id: "UC2", name: "Two")

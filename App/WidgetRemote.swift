@@ -27,6 +27,7 @@ import UIKit
 
     /// Play in the car, on the lock screen or on headphones, after iOS had closed the app.
     func pressedWithNothingLoaded(_ press: PausedCard.Press) {
+        if case .seek = press { return } // Moving the place is not Play.
         guard press != .pause, !player.waitsForCall() else { return }
         Timings.note("play pressed outside the app, nothing loaded")
         Task { if await !playLast(), player.soundBreak.began == nil { player.pause() } }
@@ -48,19 +49,30 @@ import UIKit
 
     private func playLastSong() -> Bool {
         guard Latest.load()?.kind == .song else { return false }
-        if let last = store.lastPlayed { songs.play(last, in: store.songs); return true }
-        let id = UserDefaults.standard.string(forKey: "lastSong")
-        guard let last = saved.songs.first(where: { $0.id == id }) else { return false }
-        songs.play(last, in: saved.songs, from: saved)
-        return true
+        if let last = store.lastPlayed { songs.play(last, in: store.songs) } else if let last = lastSaved { songs.play(last, in: saved.songs, from: saved) }
+        return songs.song != nil // Its file may be gone.
     }
+    private var lastSaved: Song? {
+        let id = UserDefaults.standard.string(forKey: "lastSong")
+        return saved.songs.first { $0.id == id }
+    }
+    /// Where Play goes on after iOS closed the app. Nil when what the note says can't be played any more.
+    func place(of note: Latest) -> Double? {
+        if note.kind == .song { return (store.lastPlayed ?? lastSaved).map { songs.resumePoint(for: $0) } }
+        guard let last = library.watched.first, last.video.title == note.title else { return nil }
+        return library.resumePoint(for: last.id)
+    }
+
+    /// iOS opens the app for a press only for a short while. Measured in the simulator: after 3.2 s it still did, after
+    /// 4.2 s it refused (NSUserCancelledError), and then nothing at all happened.
+    static let patience = 2.5
 
     /// A button on the widget. Answers only when the music really changed: right after the answer, iOS may
     /// put an app that makes no sound to sleep. False when only the open app can go on.
     func press(_ button: MusicButtons.Press) async -> Bool {
         let start = Date()
         let worked = await act(on: button)
-        await LatestNote.finished()
+        if worked { await LatestNote.finished() } // It may still load a picture, and opening the app can't wait for that.
         tell()
         Timings.note("widget \(Self.name(button)): \(worked ? "done" : "needs the app") after \(Timings.milliseconds(since: start)) ms")
         LatestNote.drawAgain()
@@ -69,38 +81,45 @@ import UIKit
     private static func name(_ button: MusicButtons.Press) -> String { if case .jump = button { "jump" } else { "\(button)" } }
 
     private func act(on button: MusicButtons.Press) async -> Bool {
+        let giveUp = Date().addingTimeInterval(Self.patience)
         if songs.song == nil && player.video == nil {
             // iOS closed the app since then.
-            if button == .sleep || button == .speed { return true }
-            guard await playLast() else { return false }
-            if button == .playPause { return true }
+            if button == .sleep || button == .speed || button == .pause { return true }
+            // Your own music the app can start by itself. A video needs the app on screen: on an iPhone, YouTube's page
+            // never began one in an app that iOS had started only for the button.
+            guard playLastSong() else { return false }
+            if button == .play { return true }
         }
         switch button {
         case .sleep: sleep.set(sleep.choice == nil ? .minutes(30) : nil); return true
         case .speed: changeSpeed(); return true
+        case .pause: pause(); return true
         default: break
         }
         if songs.song != nil {
             switch button {
             case .previous: songs.previous()
-            case .playPause: songs.togglePlay()
+            case .play: if songs.isPaused || !songs.isRunning { songs.resume() }
             case .next: songs.next()
             case .back: songs.seek(to: songs.place(after: -15))
             case .ahead: songs.seek(to: songs.place(after: 15))
             case .jump(let name): if let song = songs.order.dropFirst(songs.place + 1).first(where: { $0.title == name }) { songs.jump(to: song) }
-            case .sleep, .speed: break
+            case .sleep, .speed, .pause: break
             }
             return true
         }
-        let (old, time, played) = (player.video?.id, player.time, plays)
+        let (old, time, played) = (player.video?.id, player.time, plays && button != .play)
         var changed: () -> Bool = { true }
         switch button {
         case .previous:
             player.previous()
             changed = { [player] in player.video?.id != old || player.time < time || time < 1 }
-        case .playPause:
-            if player.isPaused { player.pressed(.play) } else { player.togglePlay() }
-            if player.isPaused { return true }
+        case .play:
+            // The app can believe that it plays while nothing is heard: iOS put it to sleep while the video was
+            // loading, or in the middle. Only a moving video counts.
+            if plays, player.hasStarted, await moves() { return true }
+            if player.waitsForCall() { return true }
+            player.startOver()
             changed = { [player] in player.time != time }
         case .next:
             guard let new = player.upcoming.first else { return true }
@@ -116,18 +135,38 @@ import UIKit
             changed = { [player] in player.video?.id != old }
         case .back: player.seek(to: time - 15); return true
         case .ahead: player.seek(to: time + 15); return true
-        case .sleep, .speed: return true
+        case .sleep, .speed, .pause: return true
         }
-        let start = Task { await starts(changed) }
+        let start = Task { await starts(changed, within: played ? 7 : giveUp.timeIntervalSinceNow) }
         // While it plays the app is awake anyway. The widget is drawn only after the answer, so answer at once.
         if played {
-            Task { _ = await start.value; tell() } // Previous may only have gone back to the start.
+            Task {
+                // It didn't come: the widget already shows its title, so it is told what is really there.
+                if await !start.value, let video = player.video { LatestNote.write(video) }
+                tell() // Previous may only have gone back to the start.
+            }
             return true
         }
         if await start.value { return true }
         // It didn't start in the background. Paused, so that opening the app starts it. Unless a call came first.
         if player.soundBreak.began == nil { player.pause() }
         return false
+    }
+
+    /// Whether the video really goes on. The page says where it is a few times a second.
+    private func moves() async -> Bool {
+        let (time, end) = (player.time, Date().addingTimeInterval(0.8))
+        while Date() < end {
+            if player.time != time { return player.isHeard }
+            try? await Task.sleep(for: .milliseconds(60))
+        }
+        return false
+    }
+
+    private func pause() {
+        InTheCar.shared.callOff(because: "Pause on the widget")
+        if songs.song != nil { return songs.pause() }
+        if !player.isPaused || player.soundBreak.began != nil { player.pause() }
     }
 
     /// Keeps the app awake until the video plays.
@@ -158,7 +197,7 @@ import UIKit
     /// Whoever changes it, here, on the lock screen or on the headphones: the widget shows it.
     func watch() {
         withObservationTracking {
-            _ = (plays, next, player.length, player.hasStarted, songs.song, songs.speed, player.options.speed, sleep.choice)
+            _ = (plays, next, player.length, player.hasStarted, player.isWaiting, player.jumps, songs.jumps, songs.song, songs.speed, player.options.speed, sleep.choice)
         } onChange: {
             Task { @MainActor in self.tell(); self.watch() }
         }
@@ -167,21 +206,29 @@ import UIKit
         if songs.song != nil { return songs.order.dropFirst(songs.place + 1).prefix(5).map(\.title) }
         return player.video == nil ? nil : player.upcoming.prefix(5).map(\.title)
     }
-    private func tell() { LatestNote.set(facts) }
+    func tell() {
+        // A video that never started, so its title was never noted.
+        if songs.song == nil, let video = player.video, !plays, !video.title.isEmpty, Latest.load()?.title != video.title { return LatestNote.write(video) }
+        LatestNote.set(facts)
+    }
     /// Something that was only just asked for has no place in time yet.
     func facts(for title: String) -> LatestNote.Facts {
         var facts = facts
-        if (songs.song?.title ?? player.video?.title) != title { (facts.position, facts.length) = (0, 0) }
+        if facts.title != title { (facts.position, facts.length) = (0, 0) }
         return facts
     }
     private var facts: LatestNote.Facts {
         var facts = LatestNote.Facts(isPlaying: plays, sleeps: sleep.choice != nil)
         facts.next = next
+        facts.title = songs.song?.title ?? player.video?.title
         if let song = songs.song {
             (facts.position, facts.length, facts.speed) = (songs.place(after: 0), song.length, songs.speed)
-        } else if player.video != nil, !player.isLive {
-            (facts.position, facts.length, facts.speed) = (player.time, player.length, player.options.speed)
-        }
+        } else if player.video != nil {
+            facts.isLive = player.isLive
+            facts.speed = player.options.speed
+            // Before it is heard, its bar would already move.
+            if !player.isLive && player.hasStarted { (facts.position, facts.length) = (player.time, player.length) }
+        } else { facts.goesOnAt = Latest.load().flatMap { place(of: $0) } }
         return facts
     }
 }

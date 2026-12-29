@@ -126,8 +126,9 @@ class PlayerPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func tellPage(_ code: String) { webView.evaluateJavaScript(code) }
 
     func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard hasArrived, let body = message.body as? [String: Any] else { return }
+        guard hasArrived, var body = message.body as? [String: Any] else { return }
         if body["ready"] != nil {
+            if isReady { body["again"] = true } // The page loaded itself again.
             isReady = true
             waiting.forEach(run)
             waiting = []

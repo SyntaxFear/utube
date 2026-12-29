@@ -69,6 +69,68 @@ import XCTest
         XCTAssertFalse(player.isPaused)
     }
 
+    // MARK: Play on the widget, as an iPhone's log showed it fail
+
+    private func remote() -> WidgetRemote {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let store = SongStore(folder: folder.appending(path: "Music"), support: folder)
+        return WidgetRemote(player: player, songs: SongPlayer(store: store, equalizer: Equalizer()), store: store,
+                            saved: YouTubeOffline(folder: folder.appending(path: "YouTube")), library: Library(folder: folder), sleep: SleepTimer())
+    }
+    func testPlayOnTheWidgetStartsWhatOnlySeemsToPlay() async {
+        XCTAssertFalse(player.isPaused)
+        let press = Task { await remote().press(.play) }
+        await settle(2)
+        XCTAssertEqual(page.count("quietPlayer.resume()"), 1, "it stood still, so Play really plays")
+        page.plays("a", at: 51)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+    }
+    func testPlayOnTheWidgetLoadsAgainWhatNeverStarted() async {
+        player.play(Video(id: "b", title: "Next", length: "3:00"), open: false)
+        let loads = page.count("load(\"b\"")
+        let press = Task { await remote().press(.play) }
+        await settle()
+        XCTAssertEqual(page.count("load(\"b\""), loads + 1)
+        page.plays("b", at: 1)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+    }
+    func testPlayOnTheWidgetSaysWhenNothingStarts() async {
+        player.pause()
+        let start = Date()
+        let worked = await remote().press(.play)
+        XCTAssertFalse(worked, "so that the app opens")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 3.2, "later than that, iOS refuses to open it")
+        XCTAssertTrue(player.isPaused, "and the widget doesn't say that it plays")
+    }
+    func testPlayOnTheWidgetOpensTheAppAtOnceWhenItWasClosed() async {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let library = Library(folder: folder)
+        library.remember(Video(id: "a", title: "Song", channel: "Band", length: "3:20"))
+        library.note("a", seconds: 50, length: 200)
+        XCTAssertFalse(library.watched.isEmpty)
+        let player = Player(library: library, page: page) { _ in WatchInfo() } askSponsors: { _ in [] }
+        let store = SongStore(folder: folder.appending(path: "Music"), support: folder)
+        let remote = WidgetRemote(player: player, songs: SongPlayer(store: store, equalizer: Equalizer()), store: store,
+                                  saved: YouTubeOffline(folder: folder.appending(path: "YouTube")), library: library, sleep: SleepTimer())
+        let start = Date()
+        let worked = await remote.press(.play)
+        XCTAssertFalse(worked, "so that the app opens")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+        XCTAssertNil(player.video, "nothing seems to play meanwhile")
+        remote.goOn()
+        XCTAssertEqual(player.video?.id, "a", "and once it is open, the last video plays")
+    }
+    func testPlayOnTheWidgetLeavesAMovingVideoAlone() async {
+        let press = Task { await remote().press(.play) }
+        await settle()
+        page.plays("a", at: 50.4)
+        let worked = await press.value
+        XCTAssertTrue(worked)
+        XCTAssertEqual(page.count("quietPlayer.resume()"), 0)
+    }
+
     func testTheButtonsStayWithThePageWhileTheAppIsOpen() {
         isAway = false
         player.pause()
@@ -249,6 +311,32 @@ import XCTest
         await settle()
         XCTAssertTrue(player.isPaused)
         XCTAssertNil(player.soundBreak.began)
+    }
+
+    func testStaysQuietWhenItSleptThroughTheLimit() async {
+        var asleep = false
+        player.soundBreak.isAsleep = { _ in asleep }
+        othersPlay = true
+        page.received(["interrupted": true])
+        player.soundBreak.end()
+        player.soundBreak.begin(now: .now.addingTimeInterval(-899.9))
+        await settle(0.02)
+        (asleep, othersPlay) = (true, false)
+        Thread.sleep(forTimeInterval: 0.15) // Nothing runs meanwhile, as when iOS puts the app to sleep.
+        await settle(0.4)
+        XCTAssertTrue(player.isPaused, "nobody expects music after that long")
+        XCTAssertNil(player.soundBreak.began)
+    }
+
+    func testTheInternetComingBackDoesNotStopAnotherApp() {
+        page.received(["offline": "No internet"])
+        othersPlay = true
+        player.loadInfo()
+        let done = expectation(description: "answered")
+        Task { await settle(); done.fulfill() }
+        wait(for: [done], timeout: 2)
+        XCTAssertNil(player.problem)
+        XCTAssertTrue(player.isPaused)
     }
 
     func testThePageGoingOnByItselfEndsTheBreak() {
@@ -434,6 +522,19 @@ import XCTest
         plays = false
         XCTAssertFalse(car.pressedInACall(), "no call, so it plays at once")
     }
+    func testPauseTakesBackThePlayDuringTheCall() async {
+        InTheCar.choice = .off
+        isCalling = true
+        XCTAssertTrue(car.pressedInACall())
+        await settle(0.05)
+        car.callOff(because: "test")
+        await settle(0.05)
+        isCalling = false
+        await settle()
+        XCTAssertEqual(started, 0)
+        XCTAssertFalse(held, "and the app may sleep")
+    }
+
     func testPlayOnThePhoneItselfDuringACallPlays() {
         isCalling = true
         places = []

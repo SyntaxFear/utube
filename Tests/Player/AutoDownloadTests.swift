@@ -80,6 +80,60 @@ import XCTest
     }
     private func watchFully(_ id: String, length: Double = 600, live: Bool = false) { watch(id, seconds: length * 0.3, length: length, live: live) }
 
+    // MARK: Nothing is lost
+
+    func testWithoutTheHistoryNothingIsRemoved() async {
+        store.autoLimit = 25
+        watchFully("a")
+        await waiting { self.store.isSaved("a") }
+        store.knowsHistory = { false }
+        store.history = { [] }
+        store.noted(nil)
+        await settled(1)
+        XCTAssertEqual(auto(), ["a"])
+        store.keepAll()
+        store.knowsHistory = { true }
+        store.noted(nil)
+        await settled(1)
+        XCTAssertTrue(store.isSaved("a"), "after a damaged history they are yours")
+    }
+    func testWhatPlaysIsNotRemoved() async {
+        store.autoLimit = 25
+        watchFully("a")
+        await waiting { self.store.isSaved("a") }
+        store.isPlaying = { $0 == "yt-a.ogg" }
+        library.forgetAllWatched()
+        await settled(1)
+        XCTAssertTrue(store.isSaved("a"))
+        store.isPlaying = { _ in false }
+        store.autoChanged()
+        await waiting { !self.store.isSaved("a") }
+        XCTAssertFalse(store.isSaved("a"))
+    }
+    func testWiFiGoingAwayStopsADownloadUntilItIsBack() async {
+        store.autoLimit = 25
+        refused = ["a"]
+        store.retryDelay = 0.3
+        watchFully("a")
+        await waiting { self.store.isSaving("a") }
+        wifi = false
+        await waiting { !self.store.isSaving("a") }
+        XCTAssertFalse(store.isSaved("a"))
+        (wifi, refused) = (true, [])
+        store.autoChanged()
+        await waiting { self.store.isSaved("a") }
+        XCTAssertTrue(store.isSaved("a"), "it begins again")
+    }
+    func testAnUnreadableListIsKeptAside() throws {
+        let place = folder.appending(path: "broken")
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        try Data("no list".utf8).write(to: place.appending(path: "videos.json"))
+        let settings = UserDefaults(suiteName: "AutoDownloadTests-\(UUID())")!
+        settings.set(0, forKey: "offlineAuto")
+        _ = YouTubeOffline(folder: place, settings: settings)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: place.path()).contains { $0.hasPrefix("videos-unreadable") })
+    }
+
     // MARK: The rule
 
     func testOnByDefaultKeepingTheNewest200() {

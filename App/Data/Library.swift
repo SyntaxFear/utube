@@ -53,6 +53,10 @@ final class Library {
     @ObservationIgnored var noted: (Watched?) -> Void = { _ in }
     private let file: URL
     private var canSave = true
+    /// False while the file is there but can't be read, so what is remembered seems empty.
+    var isRead: Bool { canSave }
+    /// The file was damaged and set aside, so this began empty.
+    private(set) var wasBroken = false
 
     init(folder: URL = .applicationSupportDirectory) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -64,11 +68,27 @@ final class Library {
                 return
             }
             // Never overwrite a file that can't be read; keep it aside.
+            wasBroken = true
             try? FileManager.default.moveItem(at: file, to: folder.appending(path: "library-unreadable-\(Int(Date().timeIntervalSince1970)).json"))
         }
         // There, but not readable right now (a phone just restarted and still locked): leave it alone.
         canSave = !FileManager.default.fileExists(atPath: file.path())
         saved = Saved()
+    }
+
+    /// Tried again when the app is opened, because the phone is unlocked then.
+    func readAgain() {
+        guard !canSave, let data = try? Data(contentsOf: file), let old = try? JSONDecoder().decode(Saved.self, from: data) else { return }
+        let new = saved
+        saved = old
+        // What was done meanwhile comes first.
+        saved.following = new.following + old.following.filter { !new.following.contains($0) }
+        saved.watched = Array((new.watched + old.watched.filter { one in !new.watched.contains { $0.id == one.id } }).prefix(500))
+        saved.searches = Array((new.searches + old.searches.filter { !new.searches.contains($0) }).prefix(20))
+        if rules == Rules() { rules = old.rules }
+        canSave = true
+        save()
+        hidesChanged()
     }
 
     var following: [Channel] { saved.following }

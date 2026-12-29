@@ -18,6 +18,8 @@ import UIKit
     struct Facts: Equatable { var title = "", artist = "", length = 0.0, position = 0.0, speed = 1.0; var picture: Data? }
 
     var pressed: (Press) -> Void = { _ in }
+    /// Exchanged in tests.
+    var othersPlay: () -> Bool = { AVAudioSession.sharedInstance().isOtherAudioPlaying }
     private(set) var isOurs = false
     private var isShared = false
     private var isSilencing = false
@@ -42,12 +44,13 @@ import UIKit
             for wait in [0.2, 0.5, 1, 2, 3, 4] {
                 try? await Task.sleep(for: .seconds(wait))
                 guard !Task.isCancelled, isOurs, !isHolding else { return }
+                if othersPlay() { continue } // Its sound and its buttons stay with it.
                 guard haveSound(), silence?.play() == true else { continue }
                 Timings.note("the app has the buttons")
                 show(last, isPlaying: true)
                 try? await Task.sleep(for: .milliseconds(500))
-                guard !Task.isCancelled else { return }
-                silence?.pause()
+                if !isSilencing && !isHolding { silence?.pause() }
+                guard !Task.isCancelled, isOurs else { return } // The page plays again meanwhile.
                 return show(last, isPlaying: false)
             }
             Timings.note("the page kept the buttons")

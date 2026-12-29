@@ -25,6 +25,7 @@ import UserNotifications
     private var waiting: Task<Void, Never>?
     /// You pressed Play, so it plays after the call, whatever you chose for the car.
     private var isPressed = false
+    private var isCalledOff = false
 
     // Exchanged in tests.
     var isCalling: () -> Bool = { PhoneCalls.isOn }
@@ -79,9 +80,15 @@ import UserNotifications
     /// True when the music waits for the end of the call.
     func pressedInACall() -> Bool {
         guard isCalling(), !places().isEmpty else { return false }
-        isPressed = true
+        (isPressed, isCalledOff) = (true, false)
         waitForTheCall()
         return true
+    }
+    /// Pause takes back the Play that you pressed during the call.
+    func callOff(because why: String) {
+        guard waiting != nil, isPressed else { return }
+        Timings.note("in the car: nothing plays after the call (\(why))")
+        isCalledOff = true
     }
 
     /// False when a call came in between. Right after a call, iOS can refuse the first start.
@@ -108,7 +115,7 @@ import UserNotifications
             repeat { guard await callIsOver() else { break } } while await !begin(tries: 3)
             letGo()
             UIApplication.shared.endBackgroundTask(awake)
-            (waiting, isPressed) = (nil, false)
+            (waiting, isPressed, isCalledOff) = (nil, false, false)
         }
     }
 
@@ -122,7 +129,7 @@ import UserNotifications
             if beats < 20 { car.formUnion(places()) }
             try? await Task.sleep(for: beat)
             beats += 1
-            if isPlaying() || (Self.choice == .off && !isPressed) { return false }
+            if isPlaying() || isCalledOff || (Self.choice == .off && !isPressed) { return false }
             if isCalling() { quiet = 0; continue }
             quiet += 1
             // Another call can follow at once, and the sound needs a moment to come back to the car. Music that the call

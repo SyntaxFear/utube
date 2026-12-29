@@ -25,7 +25,7 @@ struct ClassicView: View {
     let latest: Latest?
     let date: Date
     private var isBlack: Bool { scheme == .dark }
-    private var isPlaying: Bool { latest?.isPlaying == true }
+    private var isPlaying: Bool { latest?.plays(at: date) == true }
 
     var body: some View {
         GeometryReader { space in
@@ -140,9 +140,9 @@ struct ClassicView: View {
             part(MenuButton(), "Open UTube", touch) { Text("MENU").font(.custom("Helvetica-Bold", size: max(8, size * 0.075))) }.offset(y: -reach)
             part(PreviousButton(), "Previous", touch) { Image(systemName: "backward.end.alt.fill").font(.system(size: icon)) }.offset(x: -reach)
             part(NextButton(), "Next", touch) { Image(systemName: "forward.end.alt.fill").font(.system(size: icon)) }.offset(x: reach)
-            part(PlayPauseButton(), isPlaying ? "Pause" : "Play", touch) { Image(systemName: "playpause.fill").font(.system(size: icon)) }.offset(y: reach)
+            part(PlayPauseButton(plays: !isPlaying), isPlaying ? "Pause" : "Play", touch) { Image(systemName: "playpause.fill").font(.system(size: icon)) }.offset(y: reach)
             // The middle one works too: it is the easiest to hit.
-            Button(intent: PlayPauseButton()) { Color.clear.frame(width: size * 0.36, height: size * 0.36).contentShape(.circle) }
+            Button(intent: PlayPauseButton(plays: !isPlaying)) { Color.clear.frame(width: size * 0.36, height: size * 0.36).contentShape(.circle) }
                 .buttonStyle(MiddleStyle(isBlack: isBlack)).accessibilityLabel(isPlaying ? "Pause" : "Play")
         }
         .foregroundStyle(ink)

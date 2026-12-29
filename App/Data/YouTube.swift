@@ -121,6 +121,8 @@ enum YouTube {
         var seconds: Double
         /// Opus 48 kHz stereo from its WebM file, or AAC as it comes.
         var isOpus: Bool
+        /// Not over mobile data, also when Wi‑Fi goes away in the middle.
+        var wifiOnly = false
     }
 
     /// Asked as YouTube's own Vision headset app would, without an account and without any cookies.

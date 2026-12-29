@@ -36,14 +36,20 @@ struct Source: TimelineProvider {
     /// The app says when something new plays. In between only the bar moves, in steps: a bar that iOS moves
     /// by itself (`timerInterval`) kept the Home Screen from drawing what a button changed.
     func getTimeline(in context: Context, completion: @escaping (Timeline<Moment>) -> Void) {
-        let (now, latest) = (Date(), Latest.load())
+        let now = Date()
         var dates = [now]
-        if let latest, latest.isPlaying == true, let length = latest.length, length > 1 {
+        // Not readable, for example before the phone is unlocked for the first time: looks again later.
+        guard let latest = Latest.load() else { return completion(Timeline(entries: [Moment(date: now, latest: nil)], policy: .after(now.addingTimeInterval(900)))) }
+        let plays = latest.plays(at: now)
+        if plays, let length = latest.length, length > 1 {
             let left = (length - latest.position(at: now)) / max(0.25, latest.speed ?? 1)
             let step = max(5, left / 40)
             dates += stride(from: step, through: max(step, left), by: step).map { now.addingTimeInterval($0) }
         }
-        completion(Timeline(entries: dates.map { Moment(date: $0, latest: latest) }, policy: .never))
+        // Heard nothing new from the app by then: it shows Play again.
+        let end = plays ? latest.runsOut : nil
+        if let end { dates = dates.filter { $0 < end } + [end] }
+        completion(Timeline(entries: dates.map { Moment(date: $0, latest: latest) }, policy: end.map { .after($0) } ?? .never))
     }
 }
 
@@ -52,6 +58,7 @@ struct ContinueView: View {
     let latest: Latest?
     let date: Date
     private var title: String { latest?.title ?? "Nothing played yet" }
+    private var subtitle: String? { latest?.starts(at: date) == true ? "Starting…" : latest?.subtitle }
 
     var body: some View {
         switch family {
@@ -73,7 +80,7 @@ struct ContinueView: View {
                 picture.frame(width: 122, height: 122).clipShape(.rect(cornerRadius: 16))
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title).font(.headline).lineLimit(2)
-                    if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    if let text = subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
                     Spacer(minLength: 4)
                     bar
                     HStack(spacing: 0) {
@@ -156,7 +163,7 @@ struct ContinueView: View {
     private var names: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.title3.weight(.semibold)).lineLimit(2)
-            if let text = latest?.subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+            if let text = subtitle, !text.isEmpty { Text(text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
         }
     }
     private var allButtons: some View {
@@ -196,9 +203,9 @@ struct ContinueView: View {
             .background(isOn ? AnyShapeStyle(.red) : AnyShapeStyle(Color(.secondarySystemFill)), in: .capsule)
     }
 
-    private var isPlaying: Bool { latest?.isPlaying == true }
+    private var isPlaying: Bool { latest?.plays(at: date) == true }
     private func playPause(size: CGFloat) -> some View {
-        Button(intent: PlayPauseButton()) { disc(isPlaying ? "pause.fill" : "play.fill", size) }
+        Button(intent: PlayPauseButton(plays: !isPlaying)) { disc(isPlaying ? "pause.fill" : "play.fill", size) }
             .buttonStyle(PressStyle()).accessibilityLabel(isPlaying ? "Pause" : "Play")
     }
     private func disc(_ icon: String, _ size: CGFloat) -> some View {
